@@ -22,7 +22,8 @@ const scene = new Backdrop($('backdrop'), () => {
   const b = $('action').getBoundingClientRect();
   return b.width && !root.classList.contains('opening') ? [b.x + b.width / 2, b.y + b.height / 2, b.width / 2] : null;
 }); 
-$('brand').innerHTML = lockup(); const sides = $('brand').querySelectorAll('.sides rect');
+$('brand').innerHTML = lockup();
+const sides = $('brand').querySelectorAll('.sides rect');
 // Fewer frames while a model works or the window is not in front. Behind a meeting the scene stands still: drawing it takes most of a processor core, and
 // the words need that.
 function pace() {
@@ -42,7 +43,9 @@ const wantsDark = theme => (theme === 'auto' ? prefersDark.matches : theme === '
 // The new look opens as a circle from the control that asked for it.
 let painted = null;
 function paint(dark, from) {
-  const theme = dark ? 'dark' : 'light'; if (painted === theme) return; painted = theme; // the attribute changes a moment later, so it cannot tell
+  const theme = dark ? 'dark' : 'light';
+  if (painted === theme) return;
+  painted = theme; // the attribute changes a moment later, so it cannot tell
   const flip = () => { root.dataset.theme = theme; labelTheme(); colours = null; scene.set({ dark: dark ? 1 : 0 }); };
   if (!root.dataset.theme || !state?.settings.motion || !visible) return flip();
   const b = (from ?? $('theme-switch')).getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2;
@@ -89,7 +92,8 @@ function renderList() {
         : [dayOf(r.start), timeOf(r.start), length(r.seconds)].filter(Boolean).join(' · '),
       }));
       if (r.job && r.job.step !== 'queued') b.append(make('progress', { max: 1, value: along(r.job) }));
-      b.dataset.id = r.id; return b;
+      b.dataset.id = r.id;
+      return b;
     }) : [make('p', { className: 'foot', textContent: t.empty })]));
     known = new Set(state.recordings.map(r => r.id));
   }
@@ -112,7 +116,8 @@ setInterval(() => {
   const r = document.hidden || !state ? null : state.recordings.find(x => x.job && x.job.step !== 'queued');
   if (!r || inRecording()) return;
   const b = [...$('list').children].find(x => x.dataset.id === r.id), bar = b?.querySelector('progress');
-  if (bar) { put(b.querySelector('.job'), jobText(r.job, true)); bar.value = along(r.job); } if (open === r.id) texts.progress(r.job);
+  if (bar) { put(b.querySelector('.job'), jobText(r.job, true)); bar.value = along(r.job); }
+  if (open === r.id) texts.progress(r.job);
 }, 250);
 
 // ---- one recording ----
@@ -149,7 +154,8 @@ function release() { playing = null; $('video').removeAttribute('src'); $('video
 api.on('release', id => { if (open === id && $('video').paused) release(); });
 player();
 $('d-show').onclick = () => api.show(open);
-let edge = null; const sizes = new ResizeObserver(() => { edge = null; }); sizes.observe($('stage')); sizes.observe($('detail'));
+let edge = null; const sizes = new ResizeObserver(() => { edge = null; });
+sizes.observe($('stage')); sizes.observe($('detail'));
 $('detail').onscroll = e => $('detail').classList.toggle('scrolled', e.target.scrollTop > (edge ??= document.querySelector('.text').offsetTop + 10));
 $('d-name').onkeydown = e => {
   if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
@@ -165,10 +171,13 @@ $('d-name').onblur = e => {
 // ---- everything ----
 
 function render(s) {
-  const before = state, has = id => s.recordings.some(r => r.id === id); state = s; t = strings(s.settings.lang); const { phase, settings } = s;
+  const before = state, has = id => s.recordings.some(r => r.id === id);
+  state = s; t = strings(s.settings.lang);
+  const { phase, settings } = s;
   // show the running recording; what was being typed is saved first
   if (phase === 'recording' && before?.phase !== 'recording') { document.activeElement?.blur(); open = null; }
-  if (open && !has(open)) open = null; if (open === null) texts.reset();
+  if (open && !has(open)) open = null;
+  if (open === null) texts.reset();
   if (s.last && s.last !== before?.last && open === null && has(s.last)) open = s.last; // just finished, or renamed
   root.lang = settings.lang;
   root.toggleAttribute('data-still', !settings.motion);
@@ -193,9 +202,14 @@ function render(s) {
   liveView(s); $('auto-note').textContent = s.startBlocked ? t.startBlocked : t.autoStartNote; $('auto-note').classList.toggle('bad', Boolean(s.startBlocked));
   $('notice').hidden = !s.notice; put($('notice'), s.notice ?? '');
   $('folder').textContent = settings.folder; $('known').textContent = s.known.length ? s.known.join(', ') : t.voicesNone; $('forget').hidden = !s.known.length;
-  for (const id of SWITCHES) $(id).checked = settings[id]; choiceView(settings, s.display); waysView(s);
-  $('home').hidden = open !== null; $('detail').hidden = open === null; if (open === null) $('video').pause();
-  renderList(); if (open !== null) renderDetail(); placeThumbs(); pace(); if (!before) begin(s);
+  for (const id of SWITCHES) $(id).checked = settings[id];
+  choiceView(settings, s.display); waysView(s);
+  $('home').hidden = open !== null; $('detail').hidden = open === null;
+  if (open === null) $('video').pause();
+  renderList();
+  if (open !== null) renderDetail();
+  placeThumbs(); pace();
+  if (!before) begin(s);
   if (!rec) for (const r of sides) r.style.transform = '';
 }
 
@@ -210,7 +224,8 @@ api.on('live', live => { if (state) liveView(Object.assign(state, { live })); })
 // The logo is drawn when the app starts, but never keeps anyone from a meeting that is already running.
 let shownOnce; const onScreen = new Promise(done => { shownOnce = done; });
 async function begin({ opening, shown, settings, phase }) {
-  if (shown) shownOnce(); setTimeout(() => { if (!recorder) warmUp(); }, opening ? 5000 : 1000);
+  if (shown) shownOnce();
+  setTimeout(() => { if (!recorder) warmUp(); }, opening ? 5000 : 1000);
   if (!opening || !settings.motion || phase !== 'waiting') return root.classList.remove('opening');
   $('brand').style.visibility = 'hidden';
   await Promise.race([onScreen, new Promise(done => setTimeout(done, 1500))]);
@@ -289,7 +304,8 @@ const setMic = on => { if (!recorder) return; $('mic-live').checked = on; record
 $('mic-live').onchange = e => setMic(e.target.checked);
 
 // Asked for in the menu at the notification area.
-let listening = false; api.on('listen', v => { listening = v; });
+let listening = false;
+api.on('listen', v => { listening = v; });
 api.on('go', ({ settings, id, mic }) => {
   if (mic !== undefined) return setMic(mic);
   if (settings) return openSheet();
@@ -326,7 +342,8 @@ async function add(file) {
           worker.postMessage({});
         }
       } catch (e) { bad(e); } };
-      let opened; worker.postMessage({ file });
+      let opened;
+      worker.postMessage({ file });
     });
     await api.addEnd(false); note('');
   } catch (e) { console.warn(e); if (began) await api.addEnd(true).catch(() => {}); say(e.message === 'sound' ? t.addNoSound : t.addFailed); }
@@ -368,7 +385,8 @@ function glide(now) {
 }
 setInterval(() => {
   if (!recorder?.ready) return;
-  const l = recorder.levels(), now = Date.now(), at = performance.now(); if (l.system > 0 || !recorder.inputs.system.on) silentSince = now;
+  const l = recorder.levels(), now = Date.now(), at = performance.now();
+  if (l.system > 0 || !recorder.inputs.system.on) silentSince = now;
   if (now - silentSince > 90000 && !warned) { warned = true; api.warn('silent'); }
   const loud = v => Math.max(0, (v - 0.22) / 0.7) ** 1.25, voice = Math.min(1, Math.max(loud(l.system), loud(l.mic)));
   let due = Math.floor((at - born) / BEAT);
@@ -379,9 +397,11 @@ setInterval(() => {
   // the logo speaks along
   if (visible && state.settings.motion) sides.forEach((r, i) => { r.style.transform = `scaleY(${(0.6 + voice * 1.5 * (i ? 0.8 : 1)).toFixed(2)})`; });
   if (listening && (told = !told)) api.level(voice);
-  if (!showsWave()) return; if (!gliding) { gliding = true; requestAnimationFrame(glide); }
+  if (!showsWave()) return;
+  if (!gliding) { gliding = true; requestAnimationFrame(glide); }
   $('silent').hidden = now - silentSince < 30000;
-  const text = short(state.since ? Math.floor((now - state.since) / 1000) : 0); if ($('clock').textContent !== text) $('clock').textContent = text;
+  const text = short(state.since ? Math.floor((now - state.since) / 1000) : 0);
+  if ($('clock').textContent !== text) $('clock').textContent = text;
 }, 50);
 let told = false;
 
@@ -404,12 +424,14 @@ api.on('rec:start', async options => {
     $('mic-live').checked = options.mic;
     await r.start(options); r.ready = true; api.started(r.headset());
     await r.done; // rejects when the encoder fails
-  } catch (e) { r.stop().catch(() => {}); if (recorder === r) recorder = null; api.finished(e.message); }
+  } catch (e) { r.stop().catch(() => {}); if (recorder === r) recorder = null; api.finished({ error: e.message }); }
 });
 api.on('rec:switch', () => recorder?.openPicture()); api.on('rec:blind', () => recorder?.noPicture());
 api.on('rec:stop', async () => {
-  const r = recorder; if (!r) return; recorder = null;
-  try { await r.stop(); api.finished(null); } catch (e) { api.finished(e.message); }
+  const r = recorder;
+  if (!r) return;
+  recorder = null;
+  try { api.finished(await r.stop() ?? {}); } catch (e) { api.finished({ error: e.message }); }
 });
 
 // ---- the sound of a recording, small for keeping and large for the model ----

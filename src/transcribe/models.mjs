@@ -45,5 +45,10 @@ const MODELS = {
   ],
 };
 
-export const files = () => Object.entries(MODELS).flatMap(([id, list]) => { const [repo, version] = id.split('@'); return list.map(([name, size, sha]) => ({ url: `https://huggingface.co/${repo}/resolve/${version}/${name}`, file: path.join(FOLDER, repo, name), name: `${repo}/${name}`, size, sha })); });
+export const files = () => Object.entries(MODELS).flatMap(([id, list]) => {
+  const [repo, version] = id.split('@');
+  return list.map(([name, size, sha]) => ({
+    url: `https://huggingface.co/${repo}/resolve/${version}/${name}`, file: path.join(FOLDER, repo, name), name: `${repo}/${name}`, size, sha,
+  }));
+});
 export const missing = () => files().filter(f => { try { return fs.statSync(f.file).size !== f.size; } catch { return true; } });

@@ -50,7 +50,9 @@ export async function openWhisper(dir, { cache, device = hasGraphics() ? 'GPU' :
     decoder = await part(asks),
     offered = (await part(offers)).createInferRequest();
   let hurried = null;
-  const never = new Uint8Array(VOCAB); for (const t of settings.suppress_tokens) never[t] = 1; never[settings.no_timestamps_token_id] = 1;
+  const never = new Uint8Array(VOCAB);
+  for (const t of settings.suppress_tokens) never[t] = 1;
+  never[settings.no_timestamps_token_id] = 1;
   const languages = settings.lang_to_id, encode = text => tokenizer.encode(text, { add_special_tokens: false }).ids;
   // a letter such as ş may be spread over two tokens
   const bytes = byteTable(), pieces = [];
@@ -96,10 +98,12 @@ export async function openWhisper(dir, { cache, device = hasGraphics() ? 'GPU' :
         return a.data.slice(from, from + WIDTH);
       });
       if (token === END) { asked.push(at); break; }
-      tokens.push(token); sure.push(p); asked.push(at); if (token >= TIMES) time = token; else sum += Math.log(p);
+      tokens.push(token); sure.push(p); asked.push(at);
+      if (token >= TIMES) time = token; else sum += Math.log(p);
       if (pass.used >= 439 || loops(tokens)) { asked.push(at); break; }
       // lets the process answer meanwhile
-      scores = pass.step([token]); if (tokens.length % 16 === 0) { alive(tokens.length); await new Promise(r => setImmediate(r)); }
+      scores = pass.step([token]);
+      if (tokens.length % 16 === 0) { alive(tokens.length); await new Promise(r => setImmediate(r)); }
     }
     offered.infer({ encoder_hidden_states: heard });
     const sound = HEADS.map(([layer, head]) => offered.getTensor(`offers${layer}`).data.subarray(head * LAST_TIME * WIDTH, (head + 1) * LAST_TIME * WIDTH)),
@@ -176,7 +180,8 @@ function attend(asked, sound, to, start, T) {
 // Tokens -> words with times. The attention of six heads says where in the sound each token was heard; the cheapest path through it that never goes back
 // gives the times.
 function words(tokens, sure, follow, T, pieces, heads) {
-  const N = tokens.length; if (!N) return [];
+  const N = tokens.length;
+  if (!N) return [];
   const rows = N + 1, cost = new Float32Array(rows * T), part = new Float32Array(rows * T);
   for (let h = 0; h < heads; h++) {
     for (let r = 0; r < rows; r++) { const f = follow[r]; middle(f, h * T, T, part, r * T); }
@@ -189,7 +194,8 @@ function words(tokens, sure, follow, T, pieces, heads) {
       for (let r = 0; r < rows; r++) cost[r * T + t] -= (part[r * T + t] - m) / v / heads;
     }
   }
-  const sum = new Float64Array((rows + 1) * (T + 1)).fill(Infinity), way = new Uint8Array((rows + 1) * (T + 1)), W = T + 1; sum[0] = 0;
+  const sum = new Float64Array((rows + 1) * (T + 1)).fill(Infinity), way = new Uint8Array((rows + 1) * (T + 1)), W = T + 1;
+  sum[0] = 0;
   for (let r = 1; r <= rows; r++) for (let t = 1; t <= T; t++) {
     const a = sum[(r - 1) * W + t - 1], b = sum[(r - 1) * W + t], c = sum[r * W + t - 1];
     let v = a, w = 0;
@@ -213,7 +219,8 @@ function words(tokens, sure, follow, T, pieces, heads) {
       mark = null;
     } else { cur.bytes.push(...b); cur.end = start[i + 1]; cur.p = Math.min(cur.p, sure[i]); }
   }
-  flush(); return out.filter(w => w.text.trim());
+  flush();
+  return out.filter(w => w.text.trim());
 }
 
 // The middle one of seven neighbours: takes away single spikes.

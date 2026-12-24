@@ -36,7 +36,8 @@ export function pick(anchor, { title, hint, addAs, people, known = [], nobody = 
     if (rows[i]) input.setAttribute('aria-activedescendant', rows[i].node.id);
   };
   const fill = () => {
-    const typed = input.value.trim(), fits = n => low(n).includes(low(typed)); rows = [];
+    const typed = input.value.trim(), fits = n => low(n).includes(low(typed));
+    rows = [];
     if (nobody && !typed) rows.push({ value: { nobody: true }, text: nobody });
     for (const p of people) if (fits(p.name)) rows.push({ value: { who: p.who, name: p.name }, text: p.name, me: p.me });
     for (const n of others.filter(fits).slice(0, 5)) rows.push({ value: { name: n }, text: n });
@@ -48,7 +49,9 @@ export function pick(anchor, { title, hint, addAs, people, known = [], nobody = 
       );
     });
     list.replaceChildren(...rows.map(r => r.node));
-    const same = rows.findIndex(r => low(r.text) === low(typed)); mark(typed ? (same >= 0 ? same : 0) : -1); if (!box.hidden) place(box, anchor);
+    const same = rows.findIndex(r => low(r.text) === low(typed));
+    mark(typed ? (same >= 0 ? same : 0) : -1);
+    if (!box.hidden) place(box, anchor);
   };
   return new Promise(done => {
     const outside = e => { if (!box.contains(e.target)) closing(null); };
@@ -84,7 +87,9 @@ export function pick(anchor, { title, hint, addAs, people, known = [], nobody = 
 let timer = 0;
 // buttons: [[label, action], ...]. Stays while the pointer or the keyboard is on it.
 export function toast(text, buttons = []) {
-  const box = $('toast'); clearTimeout(timer); const wait = () => { clearTimeout(timer); timer = setTimeout(hideToast, 8000); };
+  const box = $('toast');
+  clearTimeout(timer);
+  const wait = () => { clearTimeout(timer); timer = setTimeout(hideToast, 8000); };
   box.replaceChildren(make('span', { textContent: text }), ...buttons.map(([textContent, act]) => make('button', {
     className: 'button', textContent, onclick: () => {
       hideToast();

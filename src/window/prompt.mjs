@@ -7,7 +7,8 @@ $('mark').innerHTML = mark({ ...THEMED, small: true });
 const answer = record => api.answer({ record, edited, name: $('name').value, source: $('source').value });
 
 api.on('ask', ({ app, name, sources, lang, motion }) => {
-  const t = strings(lang); document.documentElement.lang = lang; document.documentElement.toggleAttribute('data-still', !motion);
+  const t = strings(lang);
+  document.documentElement.lang = lang; document.documentElement.toggleAttribute('data-still', !motion);
   $('title').textContent = app ? `${app} ${t.askTitle}` : t.askManual;
   $('l-name').textContent = t.askName;
   $('l-source').textContent = t.askSource;

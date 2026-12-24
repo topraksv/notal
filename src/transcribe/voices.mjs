@@ -20,7 +20,8 @@ export async function openVoices(models, { threads } = {}) {
       const input = new Float32Array(BATCH * WINDOW), own = jobs.slice(k, k + BATCH), loud = own.map(({ sound }) => sound.some(x => x > 0.002 || x < -0.002));
       if (!loud.includes(true)) continue;
       own.forEach(({ sound }, i) => { if (loud[i]) input.set(sound, i * WINDOW); }); await cutter.inferAsync([tensor('f32', [BATCH, 1, WINDOW], input)]);
-      const scores = cutter.getOutputTensor().data; loud.forEach((yes, i) => { if (yes) out[k + i] = localVoices(scores, i * CUTS * 7); });
+      const scores = cutter.getOutputTensor().data;
+      loud.forEach((yes, i) => { if (yes) out[k + i] = localVoices(scores, i * CUTS * 7); });
     }
     return out;
   };

@@ -39,7 +39,7 @@ export class Recorder {
         if (data.chunk) this.onChunk(data.chunk);
         else if (data.started) begun(); else if (data.strain) this.onStrain(); else if (data.blind !== undefined) this.onBlind(data.blind);
         else if (data.ended === this.picture) this.openPicture(); // window was closed: look for the next one
-        else if (data.done) { this.stats = data.done; resolve(); } else if (data.error) reject(new Error(data.error));
+        else if (data.done) resolve(data.done); else if (data.error) reject(new Error(data.error));
       };
       this.encoder.onerror = e => reject(new Error(e.message || 'encoder'));
     });
@@ -63,7 +63,8 @@ export class Recorder {
   }
 
   async openPicture() {
-    clearTimeout(this.retry); if (this.blind) return;
+    clearTimeout(this.retry);
+    if (this.blind) return;
     try {
       // Chromium looks for a new picture a little later than asked, each time; asked twice as often it misses none. An unchanged window gives no picture,
       // and the encoder keeps to the rate.
@@ -146,9 +147,9 @@ export class Recorder {
 
   // Loudness of each input, 0 to 1, for the meters.
   levels() {
-    const out = {};
+    const out = {}, data = this.loudness ??= new Float32Array(1024);
     for (const [name, { meter }] of Object.entries(this.inputs)) {
-      const data = new Float32Array(meter.fftSize); meter.getFloatTimeDomainData(data);
+      meter.getFloatTimeDomainData(data);
       const rms = Math.sqrt(data.reduce((s, x) => s + x * x, 0) / data.length);
       out[name] = Math.max(0, Math.min(1, 1 + Math.log10(rms + 1e-6) / 3)); // -60 dB .. 0 dB
     }
@@ -161,7 +162,7 @@ export class Recorder {
     clearTimeout(this.retry); navigator.mediaDevices.removeEventListener('devicechange', this.onDevices);
     this.tap?.port.postMessage('flush');
     if (this.recording) this.encoder.postMessage({ stop: true });
-    try { if (this.recording) await this.done; } finally {
+    try { if (this.recording) return await this.done; } finally {
       this.track?.stop(); this.encoder?.terminate();
       for (const { stream } of Object.values(this.inputs)) stream?.getTracks().forEach(t => t.stop());
       await Promise.all([this.audio.close(), this.speech?.close()]);

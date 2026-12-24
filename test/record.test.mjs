@@ -156,7 +156,7 @@ test('live work: starts late, follows the recording, rests on strain, gives up w
   live.tick();
   assert.equal(engines.length, 1);
   assert.deepEqual(posts.at(-1), { written: 144000 });
-  engines[0].o.onState({ state: { written: 7 } });
+  engines[0].o.onState({ written: 7 });
   assert.deepEqual(live.state(), { at: 7, later: false });
   live.strain();
   assert.ok(posts.some(p => p.pause === true));
@@ -196,8 +196,11 @@ test('the disk: a word first, then no picture, at the very end no recording', as
     }),
     w = watch();
   await w.ready;
-  for (const mb of [1800, 1700, 500, 400, 100, 50]) { free = mb * 2 ** 20; await w.look(); } assert.deepEqual(said, [35, 'picture', 'full']); w.stop();
-  free = 800 * 2 ** 20; const other = watch(); await other.ready; assert.equal(said.at(-1), 'start'); other.stop();
+  for (const mb of [1800, 1700, 500, 400, 100, 50]) { free = mb * 2 ** 20; await w.look(); }
+  assert.deepEqual(said, [35, 'picture', 'full']); w.stop();
+  free = 800 * 2 ** 20;
+  const other = watch();
+  await other.ready; assert.equal(said.at(-1), 'start'); other.stop();
 });
 test('what is left to do is known after a crash', () => {
   const dir = tmp();

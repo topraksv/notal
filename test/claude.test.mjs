@@ -11,7 +11,8 @@ import { readInfo, writeInfo, writeJson } from '../src/main/library.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'notal-test-'));
 function meeting(root, id = 'Haftalık 24.12.2026') {
-  const dir = path.join(root, id); fs.mkdirSync(dir, { recursive: true }); writeInfo(dir, { name: 'Haftalık', start: '2026-12-24T07:00:00.000Z', seconds: 60 });
+  const dir = path.join(root, id);
+  fs.mkdirSync(dir, { recursive: true }); writeInfo(dir, { name: 'Haftalık', start: '2026-12-24T07:00:00.000Z', seconds: 60 });
   writeJson(dir, 'machine', {
     language: 'tr', names: { me: 'Ben', 0: 'Ayşe' }, prints: {},
     phrases: [
@@ -19,7 +20,8 @@ function meeting(root, id = 'Haftalık 24.12.2026') {
       { c: 0, who: 'me', start: 20, end: 24, text: 'Tamam, yayını pazartesi yapıyoruz.' },
     ],
   });
-  writeJson(dir, 'edits', []); writeTexts(dir, 'tr'); return dir;
+  writeJson(dir, 'edits', []); writeTexts(dir, 'tr');
+  return dir;
 }
 // Talks to the extension the way the Claude app does.
 const talk = (root, ...calls) => new Promise((done, fail) => {
@@ -131,7 +133,8 @@ test('the Claude app is found with the profile the user works with', async () =>
     `"${exe}" --user-data-dir="C:\\a b\\work"`, `"${exe}" "--user-data-dir=C:\\c d"`, `"${exe}" --user-data-dir=C:\\e --x`,
     `"${exe}" --type=gpu-process --user-data-dir="C:\\no"`, `"${exe}"`, 'C:\\x\\claude-code\\claude.exe --user-data-dir=C:\\no', '',
   ]), ['C:\\a b\\work', 'C:\\c d', 'C:\\e', null]);
-  const { LOCALAPPDATA, APPDATA } = process.env; process.env.LOCALAPPDATA = process.env.APPDATA = root; // not the real one of this computer
+  const { LOCALAPPDATA, APPDATA } = process.env;
+  process.env.LOCALAPPDATA = process.env.APPDATA = root; // not the real one of this computer
   assert.equal(isLinked(at), false); put(at, 'something else'); assert.equal(isLinked(at), false);
   assert.deepEqual(await findClaude(null, async () => [at]), { at, linked: false }); put(other, 'notal'); assert.equal(isLinked(other), true);
   assert.deepEqual(await findClaude(other, async () => [at]), { at: other, linked: true });

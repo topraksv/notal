@@ -71,9 +71,12 @@ app.whenReady().then(async () => {
   const { COLOURS, WORDMARK, icon, mark } = await import('../src/shared/brand/logo.mjs'), win = new BrowserWindow({ show: false });
   await win.loadURL('data:text/html,<p>');
   const png = async options => Buffer.from(await win.webContents.executeJavaScript(`(async () => { const i = new Image(); i.src = 'data:image/svg+xml;base64,${Buffer.from(icon(options)).toString('base64')}'; await i.decode(); const c = new OffscreenCanvas(${options.size}, ${options.size}); c.getContext('2d').drawImage(i, 0, 0); return [...new Uint8Array(await (await c.convertToBlob()).arrayBuffer())]; })()`));
-  const sizes = [16, 24, 32, 48, 64, 256], images = []; for (const size of sizes) images.push(await png({ size }));
+  const sizes = [16, 24, 32, 48, 64, 256], images = [];
+  for (const size of sizes) images.push(await png({ size }));
   // ICO: a header, one 16-byte entry per picture, then the PNG files.
-  const head = Buffer.alloc(6 + 16 * sizes.length); head.writeUInt16LE(1, 2); head.writeUInt16LE(sizes.length, 4); let at = head.length;
+  const head = Buffer.alloc(6 + 16 * sizes.length);
+  head.writeUInt16LE(1, 2); head.writeUInt16LE(sizes.length, 4);
+  let at = head.length;
   images.forEach((data, i) => {
     const o = 6 + 16 * i;
     head[o] = head[o + 1] = sizes[i] % 256;
@@ -88,7 +91,8 @@ app.whenReady().then(async () => {
     for (const [size, scale] of [[16, ''], [20, '@1.25x'], [24, '@1.5x'], [32, '@2x']])
       fs.writeFileSync(path.join(out, `${name}${scale}.png`), await png({ size, badge }));
   // Mark and name side by side for the README, on a clear ground, for a light and a dark page.
-  const wide = path.join(import.meta.dirname, '../assets/brand'), [, , w, h] = WORDMARK.box.split(' ').map(Number); fs.mkdirSync(wide, { recursive: true });
+  const wide = path.join(import.meta.dirname, '../assets/brand'), [, , w, h] = WORDMARK.box.split(' ').map(Number);
+  fs.mkdirSync(wide, { recursive: true });
   for (const [name, colours] of [['light', COLOURS], ['dark', { ink: '#f2ece6', side: '#bf6542', leaf: ['#a5b09c', '#7b8872'] }]]) {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360"><svg x="60" y="30" width="405" height="300" viewBox="40 96 432 320">${mark(colours)}</svg><svg x="520" y="${180 - 96}" width="${192 / h * w}" height="192" viewBox="${WORDMARK.box}"><path fill="${colours.ink}" d="${WORDMARK.d}"/></svg></svg>`;
     fs.writeFileSync(

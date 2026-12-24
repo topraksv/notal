@@ -1,36 +1,41 @@
 // Main process: watches for meetings, asks, tells the window to record, writes the files, then hands them to the after-meeting jobs.
-import { app, BrowserWindow, Menu, Tray, clipboard, desktopCapturer, dialog, ipcMain, nativeTheme, powerMonitor, powerSaveBlocker, screen, session, shell } from 'electron';
+import {
+  app, BrowserWindow, clipboard, desktopCapturer, dialog, ipcMain, nativeTheme, powerMonitor, powerSaveBlocker, screen, session, shell,
+} from 'electron';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { messagesMarkdown } from '../chat/messages.mjs';
+import { teamsMeeting } from '../chat/teams-lookup.mjs';
 import { watchZoomChat } from '../chat/zoom.mjs';
 import { APPS, MeetingTracker, bestWindow, calendarName, meetingName, meetingOpen, windowScore } from '../detect/meetings.mjs';
-import { teamsMeeting } from '../chat/teams-lookup.mjs';
 import { todaysCalendar, watchMeetings } from '../detect/watcher.mjs';
-import { prepare, prepared, startEngine } from '../transcribe/engine.mjs';
-import { silence } from '../transcribe/patience.mjs';
-import { messagesMarkdown } from '../chat/messages.mjs';
-import { watchDisk } from './disk.mjs';
-import { createMeetingFolder, folderName, renameMeetingFolder } from './files.mjs';
-import { findClaude, isLinked, launch, makeExtension, requestLink, takeAll, watchFolder } from './claude.mjs';
-import { Jobs } from './jobs.mjs';
-import { missing } from '../transcribe/models.mjs';
-import { clearBroken, importFile } from './import.mjs';
-import { ALL, FILES, expired, fileOf, has, listRecordings, readInfo, recordingDir, unfinished, writeFile, writeInfo, writeJson } from './library.mjs';
-import { goLive } from './live.mjs';
 import { NAME } from '../shared/brand/logo.mjs';
 import { box, perHour, videoBitrate } from '../shared/quality.mjs';
+import { strings } from '../shared/strings.mjs';
+import { prepare, prepared, startEngine } from '../transcribe/engine.mjs';
+import { missing } from '../transcribe/models.mjs';
+import { silence } from '../transcribe/patience.mjs';
+import { findClaude, isLinked, launch, makeExtension, requestLink, takeAll, watchFolder } from './claude.mjs';
+import { watchDisk } from './disk.mjs';
+import { createMeetingFolder, folderName, renameMeetingFolder } from './files.mjs';
+import { clearBroken, importFile } from './import.mjs';
+import { clean, cleanEdit, cleanNote } from './input.mjs';
+import { Jobs } from './jobs.mjs';
+import { isUser, like, loadVoices, remember, saveVoices } from './known.mjs';
+import { ALL, FILES, expired, fileOf, has, listRecordings, readInfo, recordingDir, unfinished, writeFile, writeInfo, writeJson } from './library.mjs';
+import { goLive } from './live.mjs';
 import { change, draftOf, flush, forget, load as readRecord, undo, view, writeTexts } from './record.mjs';
 import { cleanSettings, loadSettings, saveSettings } from './settings.mjs';
 import { keptSound } from './sound.mjs';
-import { strings } from '../shared/strings.mjs';
-import { isUser, like, loadVoices, remember, saveVoices } from './known.mjs';
+import { makeTray } from './tray.mjs';
 
 const WINDOW = path.join(import.meta.dirname, '../window'), BRAND = path.join(import.meta.dirname, '../shared/brand');
 // compared as paths: Node and Chromium write some characters differently in a URL
 const ourPage = url => { try { return path.dirname(fileURLToPath(url)) === WINDOW; } catch { return false; } };
 const HIDDEN = '--hidden'; // started with Windows
+const TEST = Boolean(process.env.RECORDING_APP_TEST); // nothing outside the app is opened or changed
 
 app.setName(NAME);
 // the name until December 2026: settings and known voices are there
@@ -54,23 +59,24 @@ let battery = { level: 1, charging: true }, asleep = null; // asleep: the record
 
 const t = () => strings(settings.lang);
 const liveApp = () => Object.keys(APPS).find(a => tracker.isLive(a)) ?? null;
-const appPhase = () => (rec ? (rec.stopping ? 'saving' : 'recording') : liveApp() ? 'live' : 'waiting');
+const look = () => ({ phase: rec ? (rec.stopping ? 'saving' : 'recording') : liveApp() ? 'live' : 'waiting', app: APPS[rec ? rec.app : liveApp()] ?? null });
+const set = patch => { settings = cleanSettings({ ...settings, ...patch }, settings); saveSettings(settingsFile, settings); };
+const names = () => voices.filter(v => !v.me).map(v => v.name);
+const recordings = () => listRecordings(settings.folder).map(r => ({ ...r, dir: path.join(settings.folder, r.id) })).filter(r => r.dir !== rec?.dir);
 
 function pushState() {
   if (!main || main.isDestroyed()) return;
   const now = jobs.now;
   main.webContents.send('state', {
-    phase: appPhase(), app: APPS[rec ? rec.app : liveApp()] ?? null, name: rec?.name ?? null, since: rec?.since ?? null, small: rec?.small ?? false, live: rec?.live?.state() ?? null, notice, settings, opening, shown: main.isVisible(), display: display(), last, known: voices.filter(v => !v.me)
-      .map(v => v.name), startBlocked, linked,
-    recordings: listRecordings(settings.folder).filter(r => path.join(settings.folder, r.id) !== rec?.dir).map(r => {
-      const dir = path.join(settings.folder, r.id);
-      return {
-        ...r, video: r.video ? pathToFileURL(path.join(dir, FILES.video)).href : null,
-        job: now?.dir === dir ? { step: now.step, ...barOf(now), short: now.short, opening: now.opening } : jobs.waiting(dir) ? { step: 'queued' } : null,
-      };
-    }),
+    ...look(), name: rec?.name ?? null, since: rec?.since ?? null, small: rec?.small ?? false, live: rec?.live?.state() ?? null,
+    notice, settings, opening, shown: main.isVisible(), display: display(), last, known: names(), startBlocked, linked,
+    recordings: recordings().map(({ dir, ...r }) => ({
+      ...r, video: r.video ? pathToFileURL(path.join(dir, FILES.video)).href : null,
+      job: now?.dir === dir ? { step: now.step, ...barOf(now), short: now.short, opening: now.opening } : jobs.waiting(dir) ? { step: 'queued' } : null,
+    })),
   });
-  drawTray(); if (menu?.isVisible()) showMenuState();
+  tray.draw();
+  tray.update();
 }
 const showMain = () => { if (main.isMinimized()) main.restore(); main.show(); };
 
@@ -85,7 +91,7 @@ function display() {
 function fromClaude() {
   const done = takeAll(settings.folder, settings.lang, dir => dir === rec?.dir || jobs.touches(dir));
   if (done.length) {
-    if (!settings.claude) { settings = { ...settings, claude: true }; saveSettings(settingsFile, settings); }
+    if (!settings.claude) set({ claude: true });
     last = path.basename(done[0]);
     pushState();
   }
@@ -98,7 +104,7 @@ let linked = false, looking = 0;
 const lookLinked = () => { const now = isLinked(settings.claudeAt); if (now === linked) return false; linked = now; return true; };
 async function lookClaude() {
   const { at, linked: now } = await findClaude(settings.claudeAt);
-  if (now && at !== settings.claudeAt) { settings = { ...settings, claudeAt: at }; saveSettings(settingsFile, settings); }
+  if (now && at !== settings.claudeAt) set({ claudeAt: at });
   if (now !== linked) { linked = now; pushState(); }
   return at;
 }
@@ -106,14 +112,14 @@ function awaitLink(at) {
   clearInterval(looking);
   const until = Date.now() + 600000;
   looking = setInterval(() => {
-    if (isLinked(at)) { settings = { ...settings, claudeAt: at, claude: true }; saveSettings(settingsFile, settings); linked = true; pushState(); }
+    if (isLinked(at)) { set({ claudeAt: at, claude: true }); linked = true; pushState(); }
     if (linked || Date.now() > until) clearInterval(looking);
   }, 1000);
 }
 async function askClaude(dir) {
   const at = await lookClaude();
   if (!linked) return 'connect';
-  if (process.env.RECORDING_APP_TEST) return 'open';
+  if (TEST) return 'open';
   const link = requestLink(path.basename(dir), settings.lang);
   if (await launch(at, link)) return 'open';
   if (!app.getApplicationNameForProtocol('claude://')) return 'missing';
@@ -127,9 +133,10 @@ let offered = null;
 function offerClaude(dir) {
   if (!settings.claude || !linked || quitting || !readRecord(dir).machine?.phrases.length) return;
   offered = dir;
-  tray?.displayBalloon({ title: t().claudeOffer.replace('{name}', readInfo(dir).name ?? path.basename(dir)), content: t().claudeOfferNote, iconType: 'info' });
+  tray.tell(t().claudeOfferNote, { title: t().claudeOffer.replace('{name}', readInfo(dir).name ?? path.basename(dir)) });
 }
-let unwatch = () => {}; const watchClaude = () => { unwatch(); unwatch = watchFolder(settings.folder, fromClaude); };
+let unwatch = () => {};
+const watchClaude = () => { unwatch(); unwatch = watchFolder(settings.folder, fromClaude); };
 
 const barOf = ({ progress, next, ms, told, base, since }) => ({ progress, next, ms, told, base, since }); // what along() needs to move the bar
 let progressTimer = null; // progress arrives many times a second; the full state only when a step changes
@@ -139,7 +146,7 @@ const jobsChanged = progress => {
     progressTimer = null;
     const n = jobs.now;
     if (n) main.webContents.send('progress', { id: path.basename(n.dir), step: n.step, ...barOf(n) });
-    if (menu?.isVisible()) showMenuState();
+    tray.update();
   }, 250);
 };
 
@@ -148,10 +155,11 @@ function tell(text) {
   notice = text;
   offered = null;
   pushState();
-  if (!main.isVisible() || main.isMinimized()) tray?.displayBalloon({ title: NAME, content: text, iconType: 'warning' });
+  aside(text);
 }
+const aside = text => { if (!main.isVisible() || main.isMinimized()) tray.tell(text, { icon: 'warning' }); };
 
-// Local notes for finding out why a meeting was missed. Never leaves the computer.
+// Local notes for finding out why something went wrong. Never leaves the computer.
 function note(text) {
   const file = path.join(app.getPath('userData'), 'algilama.log');
   try { if (fs.statSync(file).size > 300000) fs.renameSync(file, file + '.old'); } catch { /* no file yet */ }
@@ -168,15 +176,17 @@ function page(file, options) {
       backgroundThrottling: false,
     },
   });
-  win.removeMenu(); win.loadFile(path.join(WINDOW, file));
+  win.removeMenu();
+  win.loadFile(path.join(WINDOW, file));
   return win;
 }
 
 const overlay = () => ({ color: '#00000000', symbolColor: nativeTheme.shouldUseDarkColors ? '#ffffff' : '#1d1d1f', height: 46 });
 
 function createMain() {
+  const room = screen.getPrimaryDisplay().workAreaSize;
   main = page('index.html', {
-    width: 1080, height: 720, minWidth: 720, minHeight: 440, title: NAME, icon: path.join(BRAND, 'notal.ico'),
+    width: Math.min(1080, room.width), height: Math.min(720, room.height), minWidth: 720, minHeight: 440, title: NAME, icon: path.join(BRAND, 'notal.ico'),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f1419' : '#eef0ee', backgroundMaterial: 'none', titleBarStyle: 'hidden', titleBarOverlay: overlay(),
   });
   if (!process.argv.includes(HIDDEN)) main.once('ready-to-show', () => main.show());
@@ -186,10 +196,12 @@ function createMain() {
     main.on(event, () => main.webContents.send('visible', main.isVisible() && !main.isMinimized()));
   main.on('focus', () => { lookLinked(); fromClaude() || pushState(); }); // folders may have been moved or deleted meanwhile
   main.on('close', e => { // the recorder lives in this window
-    if (quitting) return; e.preventDefault(); main.hide(); if (settings.toldTray) return;
-    settings = { ...settings, toldTray: true };
-    saveSettings(settingsFile, settings);
-    tray?.displayBalloon({ title: NAME, content: t().stillHere, iconType: 'info' });
+    if (quitting) return;
+    e.preventDefault();
+    main.hide();
+    if (settings.toldTray) return;
+    set({ toldTray: true });
+    tray.tell(t().stillHere);
   });
   main.webContents.on('render-process-gone', () => { if (rec) finish('render-process-gone'); startAgain(); });
 }
@@ -201,7 +213,8 @@ const list = type => desktopCapturer.getSources({ types: [type], thumbnailSize: 
 
 async function openAsk(appId) {
   if (rec || asking) return prompt?.focus();
-  asking = { app: appId }; if (appId) asked.add(appId);
+  asking = { app: appId };
+  if (appId) asked.add(appId);
   const entries = appId ? todaysCalendar() : null;
   const screens = await list('screen'), others = appId ? [] : await list('window');
   if (!asking) return; // the meeting ended meanwhile
@@ -225,7 +238,8 @@ async function openAsk(appId) {
     prompt.webContents.send('ask', { app: APPS[appId] ?? null, name, sources, lang: settings.lang, motion: settings.motion });
     if (appId) prompt.showInactive(); else prompt.show(); // never take the keyboard away from the meeting
     if (!entries) return;
-    calendar = await entries; const known = calendarName(appId, calendar, Date.now());
+    calendar = await entries;
+    const known = calendarName(appId, calendar, Date.now());
     if (known && prompt && asking?.app === appId) prompt.webContents.send('ask:name', known);
   });
 }
@@ -237,15 +251,20 @@ const generic = appId => `${APPS[appId]} ${t().meeting}`;
 // "Record" pressed by hand. In a meeting it starts at once; the calendar or Teams gives the name later. Otherwise it asks what to record.
 function recordNow() {
   if (rec) return;
-  const appId = liveApp() ?? openApps()[0]; if (!appId) return openAsk(null);
-  tracker.adopt(appId, Date.now()); asked.add(appId);
-  if (asking) { asking = null; prompt?.close(); }
+  const appId = liveApp() ?? openApps()[0];
+  if (!appId) return openAsk(null);
+  tracker.adopt(appId, Date.now());
+  asked.add(appId);
+  dropQuestion();
   startRecording({ app: appId, name: meetingName(appId, windows, generic(appId)), edited: false, source: 'auto' });
 }
 
+const dropQuestion = () => { if (asking) { asking = null; prompt?.close(); } };
+
 // The meeting window to record. The app's main window (chats, calendar) is only taken while no meeting window has been seen yet.
 function autoWindow() {
-  const w = bestWindow(windows, rec?.app); if (!w) return null;
+  const w = bestWindow(windows, rec?.app);
+  if (!w) return null;
   if (meetingOpen([w], rec.app)) { rec.hadMeeting = true; return w; }
   return rec.hadMeeting || Date.now() - rec.begun < 8000 ? null : w;
 }
@@ -259,31 +278,38 @@ function startRecording({ app: appId, name, edited, source }) {
       app: appId, name, edited, dir, file, sound, source, begun: +begun, since: null, bytes: 0, current: null, stopping: false,
       blocker: powerSaveBlocker.start('prevent-app-suspension'),
     };
-    file.on('error', e => finish(e.message)); sound?.on('error', () => { if (rec) rec.sound = null; });
+    file.on('error', e => finish(e.message));
+    sound?.on('error', () => { if (rec) rec.sound = null; });
     writeInfo(dir, { name, app: appId, start: begun.toISOString() });
-  } catch (e) { rec = null; note(`start: ${e.message}`); notice = t().errStart; main.show(); return pushState(); }
+  } catch (e) {
+    rec = null;
+    note(`start: ${e.message}`);
+    notice = t().errStart;
+    main.show();
+    return pushState();
+  }
   // read while it is on the screen: Zoom keeps no chat of its own
   if (appId === 'zoom') rec.chat = watchZoomChat({ me: t().me, note, documents: app.getPath('documents') });
   if (rec.sound) {
     const mine = rec, { sound, dir } = rec;
     rec.live = goLive({
       start: options => startEngine('transcribe', { ...jobs.hearing(dir), live: true, device: 'CPU', threads: 2 }, { ...options, onLog: note }),
-      samples: () => Math.floor(sound.bytesWritten / 4), power: () => battery.charging || battery.level > 0.25,
-      onChange: state => {
-        if (rec === mine) main.webContents.send('live', state);
-      },
+      samples: () => Math.floor(sound.bytesWritten / 4),
+      power: () => battery.charging || battery.level > 0.25,
+      onChange: state => { if (rec === mine) main.webContents.send('live', state); },
+      log: note,
     });
   }
   rec.disk = watchDisk({
-    folder: settings.folder, perHour: perHour(settings), onLow: minutes => tell(t().diskLow.replace('{n}', minutes)),
-    onNoPicture: first => {
-      main.webContents.send('rec:blind');
-      tell(first ? t().diskNone : t().diskSoundOnly);
-    },
+    folder: settings.folder, perHour: perHour(settings),
+    onLow: minutes => tell(t().diskLow.replace('{n}', minutes)),
+    onNoPicture: first => { main.webContents.send('rec:blind'); tell(first ? t().diskNone : t().diskSoundOnly); },
     onFull: () => { tell(t().diskFull); stopRecording(); },
   });
   if (appId && !edited) todaysCalendar().then(list => { calendar = list; });
-  last = notice = null; micOn = settings.mic; note(`record ${appId} source=${source === 'auto' ? 'auto' : 'chosen'}`);
+  last = notice = null;
+  micOn = settings.mic;
+  note(`record ${appId} source=${source === 'auto' ? 'auto' : 'chosen'}`);
   watcher.keepTimer(true);
   const mine = rec,
     how = {
@@ -291,7 +317,8 @@ function startRecording({ app: appId, name, edited, source }) {
       settle: source === 'auto' && grows(autoWindow()) ? 2500 : 300, systemAudio: settings.systemAudio, mic: settings.mic,
     };
   // the window may be on its way back after a fault
-  ready.then(() => { if (rec === mine && !mine.stopping) main.webContents.send('rec:start', how); }); pushState();
+  ready.then(() => { if (rec === mine && !mine.stopping) main.webContents.send('rec:start', how); });
+  pushState();
 }
 
 // A meeting window too small for the chosen quality is maximized once.
@@ -299,7 +326,9 @@ const grows = w => Boolean(settings.enlarge && w && !w.min && w.h < box(settings
 
 function stopRecording() {
   if (!rec || rec.stopping) return;
-  rec.stopping = true; main.webContents.send('rec:stop'); pushState();
+  rec.stopping = true;
+  main.webContents.send('rec:stop');
+  pushState();
   // what was written so far is a whole recording; time asleep does not count
   const mine = rec, quiet = silence(), watch = setInterval(() => {
     if (rec !== mine) return clearInterval(watch);
@@ -328,30 +357,45 @@ function keepChat(dir, teams) {
 
 // "Konuşmacı 2" gets a name, or turns out to be someone else. The voice is remembered with it, unless it sounds like someone different.
 function nameSpeaker(dir, who, name) {
-  const { machine } = readRecord(dir), print = machine?.prints?.[who]; if (!print || !name || /^(me|room\d+)$/.test(who)) return;
-  const known = voices.find(v => v.name === name); if (known && like(known.print, print) < 0.35) return;
-  const before = voices; voices = remember(voices, name, print); saveVoices(voicesFile, voices); learned = { dir, before, after: voices };
+  const print = readRecord(dir).machine?.prints?.[who];
+  if (!print || !name || /^(me|room\d+)$/.test(who)) return;
+  const known = voices.find(v => v.name === name);
+  if (known && like(known.print, print) < 0.35) return;
+  learned = { dir, before: voices };
+  keepVoices(remember(voices, name, print));
+  learned.after = voices;
 }
+const keepVoices = list => { voices = list; saveVoices(voicesFile, voices); };
 const taught = []; // spellings made a rule in this session, for when they are taken back
 let learned = null; // the last voice, for when the name is taken back
 
 async function finish(error) {
   if (!rec) return;
-  const r = rec, live = r.live?.finish(Boolean(liveApp())) ?? null; rec = null; powerSaveBlocker.stop(r.blocker); watcher.keepTimer(false); r.disk?.stop();
+  const r = rec, live = r.live?.finish(Boolean(liveApp())) ?? null;
+  rec = null;
+  powerSaveBlocker.stop(r.blocker);
+  watcher.keepTimer(false);
+  r.disk?.stop();
   if (error) main.webContents.send('rec:stop');
   const close = s => new Promise(done => (!s || s.destroyed ? done() : s.end(done)));
   await Promise.all([close(r.file), close(r.sound)]);
   if (live) live.post({ written: Math.floor((r.sound?.bytesWritten ?? 0) / 4), ended: true });
   try {
-    // nothing was recorded: leave no empty folder
-    if (!r.bytes) { live?.stop(); r.chat?.stop(); await fs.promises.rm(r.dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
-    else {
-      writeInfo(r.dir, { seconds: Math.round((Date.now() - (r.since ?? r.begun)) / 1000), todo: ALL }); last = path.basename(r.dir);
+    if (!r.bytes) { // nothing was recorded: leave no empty folder
+      live?.stop();
+      r.chat?.stop();
+      await fs.promises.rm(r.dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    } else {
+      writeInfo(r.dir, { seconds: Math.round((Date.now() - (r.since ?? r.begun)) / 1000), todo: ALL });
+      last = path.basename(r.dir);
       const facts = (async () => { // name, people and chat; the transcript waits for them, the folder gets its final name after it
         const teams = r.app === 'teams' && !quitting ? await teamsMeeting(r.begun, Date.now(), r.seenName) : null, zoom = await r.chat?.stop();
-        writeInfo(r.dir, { name: finalName(r, teams) }); if (teams) keepChat(r.dir, teams); keepMessages(r.dir, zoom);
+        writeInfo(r.dir, { name: finalName(r, teams) });
+        if (teams) keepChat(r.dir, teams);
+        keepMessages(r.dir, zoom);
       })();
-      if (!quitting) jobs.add(r.dir, ALL, live, facts.catch(() => {})); await facts;
+      if (!quitting) jobs.add(r.dir, ALL, live, facts.catch(() => {}));
+      await facts;
     }
   } catch (e) { error ??= e.message; } // a full disk must still end in a message, not in a window that says "recording"
   // warnings about a recording end with it
@@ -370,14 +414,17 @@ async function finish(error) {
 async function named(dir) {
   const { name, start } = readInfo(dir), date = new Date(start ?? Date.now());
   if (!name || path.basename(dir).replace(/ \(\d+\)$/, '') === folderName(name, date)) return dir;
-  main.webContents.send('release', path.basename(dir)); flush(); let to = dir;
-  // a virus scanner may hold a new file for a moment
-  for (let i = 0; i < 12 && to === dir; i++) {
+  main.webContents.send('release', path.basename(dir));
+  flush();
+  let to = dir;
+  for (let i = 0; i < 12 && to === dir; i++) { // a virus scanner may hold a new file for a moment
     await new Promise(r => setTimeout(r, 250));
     if (!fs.existsSync(dir)) return dir;
     to = renameMeetingFolder(dir, name, date);
   }
-  forget(dir); if (last === path.basename(dir)) last = path.basename(to); return to;
+  forget(dir);
+  if (last === path.basename(dir)) last = path.basename(to);
+  return to;
 }
 
 // ---- sleep ----
@@ -386,21 +433,23 @@ async function named(dir) {
 function sleep() {
   if (!rec || rec.stopping) return;
   const { app: a, name, edited, source } = rec;
-  asleep = { app: a, name, edited, source: a && source.startsWith('window:') ? 'auto' : source, since: Date.now() };
+  asleep = { app: a, name, edited, source: a && source.startsWith('window:') ? 'auto' : source };
   rec.slept = true;
   note('sleep');
   stopRecording();
 }
 function wake() {
-  const before = asleep; asleep = null; if (!before) return; note('awake'); const until = Date.now() + 180000; // the meeting needs a moment to connect again
+  const before = asleep, until = Date.now() + 180000; // the meeting needs a moment to connect again
+  asleep = null;
+  if (!before) return;
+  note('awake');
   const look = setInterval(() => {
     if (quitting || Date.now() > until || rec && !rec.stopping) return clearInterval(look);
     if (rec) return;
     if (before.app && !openApps().includes(before.app)) return;
     clearInterval(look);
-    asked.add(before.app);
-    if (before.app) tracker.adopt(before.app, Date.now());
-    if (asking) { asking = null; prompt?.close(); }
+    if (before.app) { asked.add(before.app); tracker.adopt(before.app, Date.now()); }
+    dropQuestion();
     startRecording(before);
     tell(t().sleptPart);
   }, 3000);
@@ -415,28 +464,31 @@ async function lineUp(kind, screens) {
     tell(t().errWindow);
   }
   if (rec.source !== 'auto') return { video: { id: rec.source, name: '' } };
-  const w = autoWindow(); rec.current = w;
+  const w = rec.current = autoWindow();
   if (!w || w.min) return null;
   if (!rec.enlarged && grows(w)) { rec.enlarged = true; watcher.maximize(w.hwnd); }
   return { video: { id: `window:${w.hwnd}:0`, name: w.title } };
 }
 
 // Models are built for this computer once, while nothing else is going on; anything that begins meanwhile comes first.
-let building = null, built = false; const started = Date.now();
+const started = Date.now();
+let building = null, built = false;
 function buildModels() {
   const idle = !rec && !liveApp() && !asking && !jobs.now, room = os.freemem() / 2 ** 30;
-  // the building itself takes memory: only a real shortage ends it, and then for good
-  if (building) { if (idle && room > 1) return; if (idle) { built = true; note('models: short of memory'); } building.stop(); building = null; return; }
-  if (built || !idle || room < 8 || Date.now() - started < 45000 || !settings.transcript) return; if (prepared()) { built = true; return; }
+  if (building) { // the building itself takes memory: only a real shortage ends it, and then for good
+    if (idle && room > 1) return;
+    if (idle) { built = true; note('models: short of memory'); }
+    building.stop();
+    building = null;
+    return;
+  }
+  if (built || !idle || room < 8 || Date.now() - started < 45000 || !settings.transcript) return;
+  if (prepared()) { built = true; return; }
   // a failure is not repeated before the next start
   const mine = building = prepare({ onLog: note });
   note('models: building');
-  mine.done.then(() => {
-    built = true;
-    note('models: ready');
-  }, e => { if (building === mine) { built = true; note(`models: ${e.message}`); } }).finally(() => {
-    if (building === mine) building = null;
-  });
+  mine.done.then(() => { built = true; note('models: ready'); }, e => { if (building === mine) { built = true; note(`models: ${e.message}`); } })
+    .finally(() => { if (building === mine) building = null; });
 }
 
 // ---- detector ----
@@ -447,10 +499,9 @@ function onEvents(events) {
     if (type === 'start') {
       if (rec && !rec.app) { rec.app = a; asked.add(a); } // recording began before joining: it ends with this meeting
       else if (!rec && !asking) openAsk(a);
-    }
-    else {
+    } else {
       asked.delete(a);
-      if (asking?.app === a) { asking = null; prompt?.close(); }
+      if (asking?.app === a) dropQuestion();
       if (rec?.app === a) stopRecording();
     }
   }
@@ -474,72 +525,30 @@ function onReport(report) {
   if (small !== Boolean(rec.small)) { rec.small = small; pushState(); }
 }
 
-// ---- tray, start with Windows ----
+// ---- icon next to the clock ----
 
-let trayKey = null, menu = null, menuHidden = 0, menuEnd = null, menuFallback = null;
-function drawTray() {
-  const live = liveApp(), key = [appPhase(), live, settings.lang].join(); if (key === trayKey) return; trayKey = key;
-  const image = name => path.join(BRAND, `${name}.png`);
-  tray ??= new Tray(image('tray')).on('click', showMain).on('right-click', openMenu).on('balloon-click', async () => {
-    const dir = offered;
-    offered = null;
-    if (!dir || !fs.existsSync(dir)) return showMain();
-    if (await askClaude(dir) !== 'open') { showMain(); main.webContents.send('go', { id: path.basename(dir) }); }
-  });
-  tray.setImage(image(rec ? 'tray-rec' : live ? 'tray-live' : 'tray'));
-  tray.setToolTip(`${NAME}: ${rec ? t().recording : live ? `${APPS[live]} ${t().live}` : t().waiting}`);
-}
-
-// Windows' own menu, for the case that ours does not open.
-const plainMenu = () => Menu.buildFromTemplate([
-  { label: t().openApp, click: showMain }, rec ? { label: t().stop, click: stopRecording }
-  : { label: t().recordNow, click: recordNow }, { type: 'separator' }, { label: t().quit, click: () => app.quit() },
-]);
-
-function showMenuState(open = true) {
-  const now = jobs.now, id = now && path.basename(now.dir), newest = listRecordings(settings.folder).find(r => path.join(settings.folder, r.id) !== rec?.dir);
-  menu?.webContents.send('menu', {
-    open, phase: appPhase(), app: APPS[rec ? rec.app : liveApp()] ?? null, name: rec?.name ?? null, since: rec?.since ?? null, mic: micOn, lang: settings.lang,
-    motion: settings.motion, last: newest ? { id: newest.id, name: newest.name } : null,
+function menuState() {
+  const now = jobs.now, id = now && path.basename(now.dir), newest = recordings()[0];
+  return {
+    ...look(), name: rec?.name ?? null, since: rec?.since ?? null, mic: micOn, lang: settings.lang, motion: settings.motion,
+    last: newest ? { id: newest.id, name: newest.name } : null,
     job: now ? { id, name: readInfo(now.dir).name ?? id, step: now.step, ...barOf(now), short: now.short, opening: now.opening } : null,
-  });
+  };
 }
 
-// The window is made for the first right-click and thrown away a minute after the last one, so that it costs nothing in between.
-function openMenu() {
-  if (menu?.isVisible() || Date.now() - menuHidden < 250) return hideMenu(); // the click that closed it, or a second click on the icon
-  clearTimeout(menuEnd); clearTimeout(menuFallback);
-  menuFallback = setTimeout(() => { if (!menu?.isVisible()) { menu?.destroy(); tray.popUpContextMenu(plainMenu()); } }, 1500);
-  if (menu) return showMenuState();
-  menu = page('tray.html', { width: 300, height: 320, frame: false, resizable: false, skipTaskbar: true, alwaysOnTop: true, title: NAME });
-  menu.setAlwaysOnTop(true, 'pop-up-menu'); menu.setContentProtection(true); // never part of a recording of the whole screen
-  menu.on('blur', () => { if (!menu.webContents.isDevToolsOpened()) hideMenu(); }); menu.on('closed', () => { menu = null; });
-  menu.webContents.once('did-finish-load', () => showMenuState());
-}
-function hideMenu() {
-  if (!menu?.isVisible()) return; menuHidden = Date.now(); showMenuState(false); main.webContents.send('listen', false);
-  setTimeout(() => menu?.hide(), settings.motion ? 100 : 0); clearTimeout(menuEnd); menuEnd = setTimeout(() => menu?.destroy(), 60000);
-}
-
-// The page has measured itself: stand above the icon, at the edge where the taskbar is.
-function placeMenu(tall) {
-  const icon = tray.getBounds(),
-    at = icon.width ? { x: icon.x + icon.width / 2, y: icon.y + icon.height / 2 } : screen.getCursorScreenPoint(),
-    { bounds, workArea: a } = screen.getDisplayNearestPoint({ x: Math.round(at.x), y: Math.round(at.y) });
-  // taskbar at the top
-  const width = 300,
-    height = Math.min(a.height - 24, Math.ceil(tall)),
-    clamp = (v, low, high) => Math.round(Math.max(low, Math.min(high, v))),
-    below = a.y > bounds.y;
-  menu.setBounds({ x: clamp(at.x - width / 2, a.x + 12, a.x + a.width - width - 12), y: below ? a.y + 12 : a.y + a.height - height - 12, width, height });
-  if (menu.isVisible()) return; clearTimeout(menuFallback); menu.show(); main.webContents.send('listen', Boolean(rec));
-}
-
+const openFolder = () => { fs.mkdirSync(settings.folder, { recursive: true }); shell.openPath(settings.folder); };
+const goTo = what => { showMain(); main.webContents.send('go', what); };
 const MENU = {
-  record: recordNow, stop: stopRecording, open: showMain, quit: () => app.quit(), close: () => {},
-  folder: () => { fs.mkdirSync(settings.folder, { recursive: true }); shell.openPath(settings.folder); },
-  settings: () => { showMain(); main.webContents.send('go', { settings: true }); }, show: ({ id }) => { showMain(); main.webContents.send('go', { id }); },
+  record: recordNow, stop: stopRecording, open: showMain, quit: () => app.quit(), close: () => {}, folder: openFolder,
+  settings: () => goTo({ settings: true }), show: ({ id }) => goTo({ id }),
 };
+
+async function onBalloon() {
+  const dir = offered;
+  offered = null;
+  if (!dir || !fs.existsSync(dir)) return showMain();
+  if (await askClaude(dir) !== 'open') goTo({ id: path.basename(dir) });
+}
 
 // What an earlier run left: transcripts and summaries, and the chat of Teams meetings that ended with the app.
 async function resume() {
@@ -549,26 +558,32 @@ async function resume() {
     if (!readInfo(dir).seconds && has(dir, 'sound')) writeInfo(dir, { seconds: Math.round(fs.statSync(fileOf(dir, 'sound')).size / 64000) });
     jobs.add(dir);
   }
-  for (const r of listRecordings(settings.folder)) {
-    const dir = path.join(settings.folder, r.id), i = readInfo(dir);
-    if (r.app !== 'teams' || i.chatRead || !i.start || !i.seconds || dir === rec?.dir) continue;
+  for (const { dir, app: a } of recordings()) {
+    const i = readInfo(dir);
+    if (a !== 'teams' || i.chatRead || !i.start || !i.seconds) continue;
     const from = Date.parse(i.start), teams = await teamsMeeting(from, from + i.seconds * 1000);
     if (teams && fs.existsSync(dir)) { keepChat(dir, teams); pushState(); }
+    else if (Date.now() - from > 3 * 864e5) writeInfo(dir, { chatRead: true }); // Teams no longer has it
   }
 }
 
 let startBlocked = false; // Windows itself can forbid it, in the task manager
 function applyAutoStart(asked) {
-  if (process.env.RECORDING_APP_TEST) return; const entry = { path: process.execPath, args: [app.getAppPath(), HIDDEN] };
+  if (TEST) return;
+  const entry = { path: process.execPath, args: [app.getAppPath(), HIDDEN] };
   const blocked = () => settings.autoStart && app.getLoginItemSettings(entry).launchItems?.some(i => i.name === NAME && !i.enabled) === true;
-  startBlocked = blocked(); if (startBlocked && !asked) return; // writing the entry would lift the block, and that is for the user to decide
-  app.setLoginItemSettings({ openAtLogin: settings.autoStart, name: NAME, ...entry }); startBlocked = blocked(); // Electron adds the quotes
+  startBlocked = blocked();
+  if (startBlocked && !asked) return; // writing the entry would lift the block, and that is for the user to decide
+  app.setLoginItemSettings({ openAtLogin: settings.autoStart, name: NAME, ...entry }); // Electron adds the quotes
+  startBlocked = blocked();
 }
 
 const applyTheme = () => { nativeTheme.themeSource = settings.theme === 'auto' ? 'system' : settings.theme; };
 
 // Old videos go to the Recycle Bin, never deleted for good. Transcript and summary stay.
-async function tidyVideos() { for (const file of expired(settings.folder, settings.keepVideo, Date.now())) await shell.trashItem(file).catch(() => {}); }
+async function tidyVideos() {
+  for (const file of expired(settings.folder, settings.keepVideo, Date.now())) await shell.trashItem(file).catch(() => {});
+}
 
 // ---- the window's part of keeping the sound: it can turn samples into a small file and back ----
 
@@ -577,7 +592,8 @@ let converting = null, ready, isReady;
 const loading = () => { const before = isReady; ready = new Promise(r => { isReady = () => { before?.(); r(); }; }); };
 loading();
 // a worker that was given up must not write into the next recording
-let conversion = 0; const inTime = id => { if (converting?.id !== id) throw new Error('over'); };
+let conversion = 0;
+const inTime = id => { if (converting?.id !== id) throw new Error('over'); };
 const sound = keptSound(async kind => {
   await ready; // a job left over from last time begins before the window is there
   await new Promise((done, bad) => {
@@ -586,31 +602,14 @@ const sound = keptSound(async kind => {
     main.webContents.send('sound', { id: conversion, kind, size: sound.size() });
   });
 });
-const converted = error => { const c = converting; converting = null; clearInterval(c?.watch); if (error) c?.bad(new Error(String(error))); else c?.done(); };
+const converted = error => {
+  const c = converting;
+  converting = null;
+  clearInterval(c?.watch);
+  if (error) c?.bad(new Error(String(error))); else c?.done();
+};
 
 // ---- wiring ----
-
-// What comes from the window is only believed as far as it has the expected form.
-const clean = s => String(s ?? '').replace(/[*[\]:\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60),
-  line = s => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 2000);
-function cleanEdit(e) {
-  const at = { c: e.c ? 1 : 0, start: Number(e.start), end: Number(e.end), was: e.was === undefined ? undefined : String(e.was) };
-  if (e.op === 'name') return { op: 'name', who: String(e.who), name: clean(e.name) };
-  if (e.op === 'same') return { op: 'same', who: String(e.who), as: String(e.as) };
-  if (!Number.isFinite(at.start) || !Number.isFinite(at.end)) throw new Error('edit');
-  if (e.op === 'who') return { op: 'who', ...at, who: String(e.who), ...(e.name ? { name: clean(e.name) } : {}) };
-  if (e.op === 'text' && e.old) return { op: 'text', ...at, old: line(e.old), text: line(e.text) };
-  throw new Error('edit');
-}
-function cleanNote(n) {
-  if ('overview' in n) return { overview: line(n.overview) };
-  if (n.add) return { add: ['task', 'decision', 'open'].includes(n.add) ? n.add : 'task', text: line(n.text) };
-  return {
-    id: Number(n.id), ...('text' in n ? { text: line(n.text) } : {}),
-    ...('who' in n ? { who: n.who === null ? null : String(n.who), name: n.name ? clean(n.name) : null } : {}),
-    ...('due' in n ? { due: /^\d{4}-\d\d-\d\d$/.test(n.due) ? n.due : null } : {}), ...('deleted' in n ? { deleted: Boolean(n.deleted) } : {}),
-  };
-}
 
 const from = (win, fn) => (e, data) => { if (e.sender === win()?.webContents && ourPage(e.senderFrame?.url)) return fn(data); };
 const onMain = (channel, fn) => ipcMain.on(channel, from(() => main, fn));
@@ -619,21 +618,23 @@ const onRecording = (channel, fn) => ipcMain.handle(channel, from(() => main, ({
   const dir = recordingDir(settings.folder, id);
   return dir ? fn(dir, rest) : null;
 }));
-const seen = dir => ({ ...view(dir), known: voices.filter(v => !v.me).map(v => v.name) });
+const seen = dir => ({ ...view(dir), known: names() });
 
 function wire() {
   onMain('ready', () => { isReady(); pushState(); opening = false; });
   onMain('settings', patch => {
-    const before = settings.autoStart; settings = cleanSettings({ ...settings, ...patch }, settings); saveSettings(settingsFile, settings);
+    const before = settings.autoStart;
+    set({ ...patch, folder: settings.folder }); // the folder is only chosen in the dialog
     if (settings.autoStart !== before) applyAutoStart(true);
-    applyTheme(); pushState();
+    applyTheme();
+    pushState();
   });
   onMain('folder:pick', async () => {
     const r = await dialog.showOpenDialog(main, { defaultPath: settings.folder, properties: ['openDirectory', 'createDirectory'] });
-    if (!r.canceled) { settings = { ...settings, folder: r.filePaths[0] }; saveSettings(settingsFile, settings); watchClaude(); pushState(); }
+    if (!r.canceled) { set({ folder: r.filePaths[0] }); watchClaude(); pushState(); }
   });
-  onMain('folder:open', () => { fs.mkdirSync(settings.folder, { recursive: true }); shell.openPath(settings.folder); });
-  onMain('show', withRecording(dir => shell.showItemInFolder(path.join(dir, fs.existsSync(path.join(dir, FILES.video)) ? FILES.video : FILES.transcript))));
+  onMain('folder:open', openFolder);
+  onMain('show', withRecording(dir => shell.showItemInFolder(fileOf(dir, has(dir, 'video') ? 'video' : 'transcript'))));
   onMain('copy', ({ text, html }) => clipboard.write({ text: String(text), ...(html ? { html: String(html) } : {}) }));
   onMain('retry', withRecording(dir => { writeInfo(dir, { error: null, tries: 0 }); jobs.add(dir); pushState(); }));
   ipcMain.handle('texts', from(() => main, withRecording(seen)));
@@ -647,28 +648,27 @@ function wire() {
     if (edit?.op === 'name') nameSpeaker(dir, String(edit.who), clean(edit.name));
     if (spell) {
       taught.push({ dir, to: spell.to, from: spell.from, before: settings.spellings.find(x => x.from === spell.from) });
-      settings = cleanSettings({ ...settings, spellings: [...settings.spellings.filter(x => x.from !== spell.from), spell] }, settings);
-      saveSettings(settingsFile, settings);
+      set({ spellings: [...settings.spellings.filter(x => x.from !== spell.from), spell] });
     }
-    if (edit?.op === 'name' || spell) pushState(); return { ...seen(dir), places };
+    if (edit?.op === 'name' || spell) pushState();
+    return { ...seen(dir), places };
   });
   onRecording('undo', dir => {
     if (!jobs.settled(dir)) return null;
     const what = undo(dir, settings.lang);
-    if (what?.name && learned?.dir === dir && learned.after === voices) { voices = learned.before; saveVoices(voicesFile, voices); }
+    if (what?.name && learned?.dir === dir && learned.after === voices) keepVoices(learned.before);
     const rule = what?.spell && taught.findLast(x => x.dir === dir);
     if (rule) {
       taught.splice(taught.indexOf(rule), 1);
-      settings = cleanSettings({
-        ...settings, spellings: [...settings.spellings.filter(x => x.from !== rule.from), ...(rule.before ? [rule.before] : [])],
-      }, settings);
-      saveSettings(settingsFile, settings);
+      set({ spellings: [...settings.spellings.filter(x => x.from !== rule.from), ...(rule.before ? [rule.before] : [])] });
     }
-    if (what?.name || what?.spell) pushState(); return seen(dir);
+    if (what?.name || what?.spell) pushState();
+    return seen(dir);
   });
   onRecording('again', (dir, { steps, speech, terms }) => {
-    if (jobs.touches(dir)) return false; if (steps === 'summary') writeInfo(dir, { wanted: true });
-    if (typeof terms === 'string') { settings = cleanSettings({ ...settings, terms }, settings); saveSettings(settingsFile, settings); }
+    if (jobs.touches(dir)) return false;
+    if (steps === 'summary') writeInfo(dir, { wanted: true });
+    if (typeof terms === 'string') set({ terms });
     if (['tr', 'en'].includes(speech)) writeInfo(dir, { speech });
     writeInfo(dir, { error: null, tries: 0 });
     jobs.add(dir, steps === 'summary' ? ['summary'] : ['restore', ...ALL]);
@@ -677,8 +677,10 @@ function wire() {
   });
   // A message to send by hand: the text is on the clipboard, the program it goes to opens. Nothing is sent from here.
   onRecording('draft', (dir, { owner, to }) => {
-    const d = draftOf(dir, settings.lang, owner ? String(owner) : null, to === 'copy'); if (!d) return false; clipboard.write({ text: d.text, html: d.html });
-    if (['mail', 'teams'].includes(to) && !process.env.RECORDING_APP_TEST)
+    const d = draftOf(dir, settings.lang, owner ? String(owner) : null, to === 'copy');
+    if (!d) return false;
+    clipboard.write({ text: d.text, html: d.html });
+    if (['mail', 'teams'].includes(to) && !TEST)
       shell.openExternal(to === 'teams' ? 'msteams:' : `mailto:?subject=${encodeURIComponent(d.subject)}`).catch(() => {});
     return true;
   });
@@ -688,21 +690,23 @@ function wire() {
     try {
       const file = await makeExtension(app.getPath('downloads'), { NOTAL_SETTINGS: settingsFile, NOTAL_FOLDER: settings.folder }), at = await lookClaude();
       awaitLink(at);
-      if (process.env.RECORDING_APP_TEST) return 'open';
-      if (await launch(at, file)) return 'open'; shell.showItemInFolder(file); return 'missing';
+      if (TEST || await launch(at, file)) return 'open';
+      shell.showItemInFolder(file);
+      return 'missing';
     } catch (e) { note(`claude: ${e.message}`); return 'failed'; }
   }));
   onRecording('claude', askClaude);
   ipcMain.handle('sound:read', from(() => main, ({ id, range }) => { inTime(id); return sound.read(range); }));
   ipcMain.handle('sound:write', from(() => main, ({ id, piece }) => { inTime(id); return sound.write(piece); }));
   onMain('sound:done', ({ id, error }) => { if (converting?.id === id) converted(error); });
-  onMain('sound:progress', ({ id, at }) => { if (converting?.id !== id) return; converting.quiet.reset(); jobs.progress(Number(at) || 0); });
+  onMain('sound:progress', ({ id, at }) => { if (converting?.id === id) { converting.quiet.reset(); jobs.progress(Number(at) || 0); } });
   onMain('rec:strain', () => rec?.live?.strain());
   onMain('rec:ended', seconds => { if (rec) writeInfo(rec.dir, { videoEnd: Math.round(Number(seconds) || 0) }); });
   onMain('battery', b => { battery = { level: Number(b.level), charging: Boolean(b.charging) }; });
   onMain('ask:open', recordNow);
   onMain('rename', ({ id, name }) => {
-    const dir = recordingDir(settings.folder, id), wanted = String(name).trim().slice(0, 80); if (!dir || !wanted || jobs.touches(dir)) return pushState();
+    const dir = recordingDir(settings.folder, id), wanted = String(name).trim().slice(0, 80);
+    if (!dir || !wanted || jobs.touches(dir)) return pushState();
     flush();
     const to = renameMeetingFolder(dir, wanted, new Date(readInfo(dir).start ?? fs.statSync(dir).birthtime));
     writeInfo(to, { name: wanted });
@@ -711,52 +715,52 @@ function wire() {
     last = path.basename(to);
     pushState();
   });
-  onMain('mic', on => { micOn = Boolean(on); if (menu?.isVisible()) showMenuState(); });
-  onMain('level', v => { if (menu?.isVisible()) menu.webContents.send('level', Number(v) || 0); });
-  ipcMain.on('menu:height', from(() => menu, placeMenu));
-  ipcMain.on('menu:do', from(() => menu, ({ act, id }) => {
+  onMain('mic', on => { micOn = Boolean(on); tray.update(); });
+  onMain('level', v => tray.level(Number(v) || 0));
+  ipcMain.on('menu:height', from(tray.window, tray.place));
+  ipcMain.on('menu:do', from(tray.window, ({ act, id }) => {
     if (act === 'mic') return main.webContents.send('go', { mic: !micOn });
     if (!Object.hasOwn(MENU, act)) return;
-    hideMenu();
+    tray.hide();
     MENU[act]({ id });
   }));
-  for (const [step, run] of Object.entries(importFile({ folder: () => settings.folder, onDone: dir => {
-    last = path.basename(dir);
-    jobs.add(dir);
-    pushState();
-  } }))) ipcMain.handle(`import:${step}`, from(() => main, run));
+  const adding = importFile({ folder: () => settings.folder, onDone: dir => { last = path.basename(dir); jobs.add(dir); pushState(); } });
+  for (const [step, run] of Object.entries(adding)) ipcMain.handle(`import:${step}`, from(() => main, run));
   onMain('voices:forget', () => { voices = []; fs.rmSync(voicesFile, { force: true }); pushState(); });
   onMain('stop', stopRecording);
   onMain('rec:started', headset => { if (rec) { rec.since = Date.now(); writeInfo(rec.dir, { room: settings.mic && !headset }); pushState(); } });
-  onMain('rec:chunk', bytes => { if (rec && !rec.file.destroyed) { rec.bytes += bytes.byteLength; rec.file.write(Buffer.from(bytes)); } });
-  onMain('rec:sound', s => { if (rec?.sound && !rec.sound.destroyed) rec.sound.write(Buffer.from(s.buffer, s.byteOffset, s.byteLength)); });
-
-  onMain('rec:finished', finish);
+  const bytesOf = b => Buffer.from(b.buffer, b.byteOffset, b.byteLength); // without copying
+  onMain('rec:chunk', b => { if (rec && !rec.file.destroyed) { rec.bytes += b.byteLength; rec.file.write(bytesOf(b)); } });
+  onMain('rec:sound', s => { if (rec?.sound && !rec.sound.destroyed) rec.sound.write(bytesOf(s)); });
+  onMain('rec:finished', ({ error, frames, dropped }) => { if (frames) note(`pictures ${frames}, lost ${dropped}`); finish(error); });
   // the window shows the silence itself, for as long as it lasts
   onMain('rec:warn', kind => {
     if (!rec) return;
     if (kind !== 'silent') return tell({ mic: t().errMic, system: t().errSystem }[kind] ?? t().errRecord);
-    if (!main.isVisible() || main.isMinimized()) tray?.displayBalloon({ title: NAME, content: t().silent, iconType: 'warning' });
+    aside(t().silent);
   });
   ipcMain.handle('rec:source', from(() => main, async kind => {
     if (!rec) return false;
     const screens = kind === 'sound' ? await list('screen') : [];
-    grant = rec && await lineUp(kind, screens); return Boolean(grant);
+    grant = rec && await lineUp(kind, screens);
+    return Boolean(grant);
   }));
   ipcMain.on('ask:height', from(() => prompt, h => {
     const b = prompt.getBounds(), height = Math.min(500, Math.ceil(h));
     prompt.setBounds({ ...b, y: b.y + b.height - height, height });
   }));
   ipcMain.on('ask:answer', from(() => prompt, a => {
-    const appId = asking?.app ?? null; asking = null; prompt.close();
+    const appId = asking?.app ?? null;
+    dropQuestion();
     if (a.record && !rec) startRecording({ app: appId, name: String(a.name).trim() || t().manualName, edited: Boolean(a.edited), source: String(a.source) });
   }));
 
   session.defaultSession.setDisplayMediaRequestHandler((_, cb) => { const g = grant; grant = null; cb(g ?? {}); });
   // Recordings stay on this computer: the app has no reason to reach the network, so nothing in it can.
   session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (_, cb) => cb({ cancel: true }));
-  session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(wc === main?.webContents
-    && ['media', 'display-capture', 'fullscreen'].includes(permission)));
+  const allowed = (wc, permission) => wc === main?.webContents && ['media', 'display-capture', 'fullscreen'].includes(permission);
+  session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(allowed(wc, permission)));
+  session.defaultSession.setPermissionCheckHandler(allowed);
   app.on('web-contents-created', (_, wc) => { wc.on('will-navigate', e => e.preventDefault()); wc.setWindowOpenHandler(() => ({ action: 'deny' })); });
 }
 
@@ -766,27 +770,38 @@ else {
   app.on('window-all-closed', () => {});
   app.on('before-quit', e => { if (rec) { e.preventDefault(); quitting = true; stopRecording(); } else { quitting = true; jobs?.quit(); } });
   app.on('will-quit', () => { flush(); watcher?.stop(); rec?.live?.cancel(); });
+  for (const event of ['uncaughtException', 'unhandledRejection']) process.on(event, e => note(`${event}: ${e?.stack ?? e}`)); // a recording goes on
   app.whenReady().then(() => { // top-level await would deadlock Electron's ES module loader
     settingsFile = path.join(app.getPath('userData'), 'settings.json');
     voicesFile = path.join(app.getPath('userData'), 'sesler.json');
     voices = loadVoices(voicesFile);
     settings = loadSettings(settingsFile, { folder: path.join(app.getPath('videos'), 'Toplantı Kayıtları') });
     jobs = new Jobs({
-      settings: () => settings, busy: () => Boolean(rec), calm: () => Boolean(liveApp()), names: () => ({
-        me: t().me, others: t().others, speaker: t().speaker, room: t().inRoom,
-      }), voices: () => voices, engine: startEngine, first: () => !prepared(), sound, log: note,
-      onChange: jobsChanged, onDone: offerClaude, onNamed: named, onLost: () => setTimeout(resume, 2000), learn: print => {
-        voices = remember(voices, '', print);
-        saveVoices(voicesFile, voices);
-      },
+      settings: () => settings, busy: () => Boolean(rec), calm: () => Boolean(liveApp()), voices: () => voices, first: () => !prepared(),
+      names: () => ({ me: t().me, others: t().others, speaker: t().speaker, room: t().inRoom }),
+      engine: startEngine, sound, log: note,
+      onChange: jobsChanged, onDone: offerClaude, onNamed: named, onLost: () => setTimeout(resume, 2000),
+      learn: print => keepVoices(remember(voices, '', print)),
     });
-    applyTheme(); wire(); createMain(); drawTray(); applyAutoStart();
+    tray = makeTray({
+      page, brand: BRAND, t, look, state: menuState, act: MENU, onBalloon, onShown: on => main.webContents.send('listen', on && Boolean(rec)),
+    });
+    applyTheme();
+    wire();
+    createMain();
+    tray.draw();
+    applyAutoStart();
     if (missing().length) { notice = t().errModels; pushState(); }
     watcher = watchMeetings({ onReport, onError: () => { notice = t().errDetector; pushState(); } });
     setInterval(tick, 1000);
     powerMonitor.on('suspend', sleep);
     powerMonitor.on('resume', wake);
     main.on('session-end', () => { quitting = true; jobs.quit(); });
-    lookLinked(); fromClaude(); watchClaude(); resume(); tidyVideos(); setInterval(tidyVideos, 6 * 3600000);
+    lookLinked();
+    fromClaude();
+    watchClaude();
+    resume();
+    tidyVideos();
+    setInterval(tidyVideos, 6 * 3600000);
   });
 }

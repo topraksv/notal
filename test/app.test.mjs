@@ -19,23 +19,27 @@ test('ends seconds after the meeting window and the microphone are gone', () => 
   assert.deepEqual(types(t.update([], [], 3000)), ['end zoom']); assert.equal(t.isLive('zoom'), false);
 });
 test('a headset change does not end the meeting while its window is open', () => {
-  const t = new MeetingTracker(); t.update(['zoom'], ['zoom'], 0);
+  const t = new MeetingTracker();
+  t.update(['zoom'], ['zoom'], 0);
   assert.deepEqual(t.update([], ['zoom'], 9000), []); assert.deepEqual(t.update(['zoom'], ['zoom'], 9500), []);
   assert.deepEqual(t.update([], ['zoom'], 69000), []); assert.deepEqual(types(t.update([], ['zoom'], 69500)), ['end zoom']);
 });
 test('ends when the window closes even if the app keeps the microphone, and does not ask again', () => {
-  const t = new MeetingTracker(); t.update(['teams'], ['teams'], 0);
+  const t = new MeetingTracker();
+  t.update(['teams'], ['teams'], 0);
   assert.deepEqual(types(t.update(['teams'], [], 3000)), ['end teams']); assert.equal(t.isLive('teams'), false);
   assert.deepEqual(t.update(['teams'], [], 60000), []);
   assert.deepEqual(types(t.update(['teams'], ['teams'], 61000)), ['start teams']);
 });
 test('a meeting joined without sound, recorded by hand, ends with its window', () => {
-  const t = new MeetingTracker(); t.adopt('zoom', 0); assert.equal(t.isLive('zoom'), true);
+  const t = new MeetingTracker();
+  t.adopt('zoom', 0); assert.equal(t.isLive('zoom'), true);
   assert.deepEqual(t.update([], ['zoom'], 600000), []); assert.deepEqual(types(t.update([], [], 603000)), ['end zoom']);
   t.adopt('zoom', 700000); assert.deepEqual(t.update(['zoom'], ['zoom'], 701000), []); // the microphone comes on later: still the same meeting
 });
 test('without a known meeting window only the microphone decides', () => {
-  const t = new MeetingTracker(); t.update(['teams'], [], 0);
+  const t = new MeetingTracker();
+  t.update(['teams'], [], 0);
   assert.deepEqual(t.update(['teams'], [], 50000), []); assert.deepEqual(types(t.update([], [], 60000)), ['end teams']);
 });
 test('tells the meeting window from the main window (titles seen on this computer)', () => {
@@ -84,7 +88,8 @@ test('library lists recordings newest first and finds unfinished ones', () => {
     writeInfo(dir, { name: n, start: new Date(2026, 11, day).toISOString() });
   }
   fs.mkdirSync(path.join(root, 'boş')); assert.deepEqual(listRecordings(root).map(r => r.name), ['B', 'A']);
-  const dir = path.join(root, 'A 01.12.2026'); fs.writeFileSync(path.join(dir, FILES.sound), 'x'); assert.deepEqual(unfinished(root), [dir]);
+  const dir = path.join(root, 'A 01.12.2026');
+  fs.writeFileSync(path.join(dir, FILES.sound), 'x'); assert.deepEqual(unfinished(root), [dir]);
   // interrupted twice is not failed twice
   writeInfo(dir, { tries: 2 }); assert.deepEqual(unfinished(root), [dir]); writeInfo(dir, { error: 'x' }); assert.deepEqual(unfinished(root), []);
   const b = path.join(root, 'B 02.12.2026');
@@ -92,10 +97,12 @@ test('library lists recordings newest first and finds unfinished ones', () => {
   assert.deepEqual(unfinished(root), [b]);
   writeInfo(b, { todo: [] });
   assert.deepEqual(unfinished(root), []);
-  fs.writeFileSync(path.join(b, FILES.transcript), 'x'); const late = Date.parse('2027-03-20');
+  fs.writeFileSync(path.join(b, FILES.transcript), 'x');
+  const late = Date.parse('2027-03-20');
   assert.deepEqual(expired(root, 0, late), []); assert.deepEqual(expired(root, 30, late), [path.join(b, FILES.video)]); // A still has work to do
   fs.rmSync(path.join(b, FILES.video)); assert.equal(listRecordings(root).find(r => r.name === 'B').video, false);
-  assert.equal(recordingDir(root, 'A 01.12.2026'), dir); for (const bad of ['..', '../x', 'yok', null]) assert.equal(recordingDir(root, bad), null);
+  assert.equal(recordingDir(root, 'A 01.12.2026'), dir);
+  for (const bad of ['..', '../x', 'yok', null]) assert.equal(recordingDir(root, bad), null);
   fs.rmSync(root, { recursive: true });
 });
 test('settings survive a round trip and a damaged file', () => {

@@ -21,7 +21,8 @@ function bend(w, h, radius, rim) {
     const s = Math.max(0, 1 - Math.max(0, deep) / edge), m = 1 - Math.sqrt(1 - Math.min(1, s) ** 2); // the slope of a round rim
     d[i] = 128 - Math.sign(px) * nx * m * 127; d[i + 1] = 128 - Math.sign(py) * ny * m * 127; d[i + 2] = 128; d[i + 3] = 255;
   }
-  x.putImageData(image, 0, 0); return c;
+  x.putImageData(image, 0, 0);
+  return c;
 }
 const url = async c => {
   const bytes = new Uint8Array(await (await c.convertToBlob()).arrayBuffer());
@@ -42,11 +43,15 @@ function add(pane) {
     in: 'SourceGraphic', in2: 'map', scale: pane.dataset.bend ?? 36, xChannelSelector: 'R', yChannelSelector: 'G',
   }));
   defs.append(filter);
-  const one = { image, filter, made: '', timer: 0 }; panes.set(pane, one);
+  const one = { image, filter, made: '', timer: 0 };
+  panes.set(pane, one);
   new ResizeObserver(() => {
-    const w = pane.offsetWidth, h = pane.offsetHeight; if (!w || !h) return;
+    const w = pane.offsetWidth, h = pane.offsetHeight;
+    if (!w || !h) return;
     for (const e of [image, filter]) { e.setAttribute('width', w); e.setAttribute('height', h); }
-    const key = `${w} ${h}`; if (key === one.made) return; clearTimeout(one.timer); // while it changes size the old map is stretched
+    const key = `${w} ${h}`;
+    if (key === one.made) return;
+    clearTimeout(one.timer); // while it changes size the old map is stretched
     one.timer = setTimeout(async () => {
       one.made = key;
       const map = await url(bend(w, h, parseFloat(getComputedStyle(pane).borderTopLeftRadius) || 0, Number(pane.dataset.rim ?? 14)));
@@ -64,9 +69,12 @@ export function glass(root = document) {
 // The highlight on the rim turns towards the pointer.
 let pointer = null;
 addEventListener('pointermove', e => {
-  if (pointer) { pointer = e; return; } pointer = e;
+  if (pointer) { pointer = e; return; }
+  pointer = e;
   requestAnimationFrame(() => {
-    const { clientX: x, clientY: y } = pointer; pointer = null; if (document.documentElement.hasAttribute('data-still')) return;
+    const { clientX: x, clientY: y } = pointer;
+    pointer = null;
+    if (document.documentElement.hasAttribute('data-still')) return;
     const all = [...panes.keys()].map(p => [p, p.getBoundingClientRect()]).filter(([, b]) => b.width);
     for (const [p, b] of all) {
       const away = Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom));

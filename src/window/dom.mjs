@@ -5,7 +5,8 @@ export const make = (tag, props = {}, ...kids) => {
   const { data, role, ...rest } = props, e = Object.assign(document.createElement(tag), rest);
   if (role) e.setAttribute('role', role);
   if (data) Object.assign(e.dataset, data);
-  e.append(...kids.filter(k => k !== null && k !== undefined)); return e;
+  e.append(...kids.filter(k => k !== null && k !== undefined));
+  return e;
 };
 
 // Only when it changed: a screen reader reads a status again whenever it is written.

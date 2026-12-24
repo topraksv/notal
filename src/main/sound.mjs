@@ -4,17 +4,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { FILES } from './library.mjs';
 
-export function keptSound(run) { // run(kind, dir): asks the window, answers when done
+export function keptSound(run) { // run(kind): asks the window, answers when done
   let now = null;
-  const file = (dir, f) => path.join(dir, FILES[f]), begin = o => {
-      if (now) throw new Error('busy');
-      now = o;
-    }, end = () => { const o = now; now = null; if (o?.in !== undefined) fs.closeSync(o.in); if (o?.out !== undefined) fs.closeSync(o.out); return o; };
-  const open = (from, to) => ({ in: fs.openSync(from, 'r'), size: fs.statSync(from).size, out: fs.openSync(to, 'w'), to });
+  const file = (dir, f) => path.join(dir, FILES[f]);
   const convert = async (kind, from, to) => {
-    const part = `${to}.part`; fs.mkdirSync(path.dirname(to), { recursive: true }); begin(open(from, part)); let done = false;
-    try { await run(kind); done = true; } finally { end(); if (!done) fs.rmSync(part, { force: true }); }
-    if (!fs.statSync(part).size) { fs.rmSync(part, { force: true }); throw new Error('sound'); } fs.renameSync(part, to);
+    if (now) throw new Error('busy');
+    const part = `${to}.part`;
+    let done = false;
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    now = { in: fs.openSync(from, 'r'), size: fs.statSync(from).size, out: fs.openSync(part, 'w') };
+    try { await run(kind); done = fs.fstatSync(now.out).size > 0; if (!done) throw new Error('sound'); }
+    finally { fs.closeSync(now.in); fs.closeSync(now.out); now = null; if (!done) fs.rmSync(part, { force: true }); }
+    fs.renameSync(part, to);
   };
   return {
     // Samples to the small file; the samples go once it is there.

@@ -37,8 +37,11 @@ export function readItem({ name = '', texts = [] }) {
   const rest = [];
   if (parts.length > 1) {
     for (const p of parts) {
-      const onlyTime = !bare(p.replace(TIME, '')); if (onlyTime) { clock ??= clockOf(p); continue; }
-      const s = !who && p.length < 140 ? senderOf(p) : null; if (s) { who = s; clock ??= clockOf(p); continue; } rest.push(p);
+      const onlyTime = !bare(p.replace(TIME, ''));
+      if (onlyTime) { clock ??= clockOf(p); continue; }
+      const s = !who && p.length < 140 ? senderOf(p) : null;
+      if (s) { who = s; clock ??= clockOf(p); continue; }
+      rest.push(p);
     }
     if (!who && rest.length > 1 && rest[0].length <= 60) who = rest.shift(); // name and message as two texts of their own
     if (rest[0] && /^(to|kime:?)$/i.test(rest[0])) rest.splice(0, 2);
@@ -49,7 +52,8 @@ export function readItem({ name = '', texts = [] }) {
     if (at > 0) { who = senderOf(whole.slice(0, at).replace(TIME, ' ')); if (who) return { who, text: rest.join(' '), clock }; }
   }
   // Everything in one sentence: "Ali Veli to Everyone, 10:32 AM, hello" or "10:32 From Ali Veli to Everyone: hello".
-  const line = parts.length === 1 && parts[0].length > whole.length ? parts[0] : whole; if (!line) return null;
+  const line = parts.length === 1 && parts[0].length > whole.length ? parts[0] : whole;
+  if (!line) return null;
   for (const m of line.matchAll(/[,:]\s/g)) {
     const s = senderOf(line.slice(0, m.index));
     if (!s) continue;
@@ -71,7 +75,8 @@ export function readItem({ name = '', texts = [] }) {
 
 // "10:05:33 From Ali Veli to Everyone:" with the message below it, or on the same line in older versions. A date may stand in front.
 export function readSaved(file, day) {
-  const out = []; for (const raw of file.replace(/^\ufeff/, '').split(/\r?\n/)) {
+  const out = [];
+  for (const raw of file.replace(/^\ufeff/, '').split(/\r?\n/)) {
     const m = raw.match(/^(?:(\d{4}-\d\d-\d\d)\s+)?(\d\d:\d\d:\d\d)\s+(?:From\s+|Kimden:?\s+)?(.+?)(?:\s+(?:to|kime:?)\s+.+?)?\s*:(?:\s+(.*))?$/iu);
     if (m) out.push({ at: new Date(`${m[1] ?? day}T${m[2]}`).toISOString(), who: bare(m[3]), text: tidy(m[4] ?? '') });
     else if (out.length && raw.trim()) out.at(-1).text = tidy(`${out.at(-1).text} ${raw}`);
@@ -81,7 +86,8 @@ export function readSaved(file, day) {
 
 const dayOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 function savedChats(folder, from, to) {
-  const out = []; let dirs; try { dirs = fs.readdirSync(folder, { withFileTypes: true }).filter(d => d.isDirectory()); } catch { return out; }
+  const out = []; let dirs;
+  try { dirs = fs.readdirSync(folder, { withFileTypes: true }).filter(d => d.isDirectory()); } catch { return out; }
   for (const d of dirs) try {
     for (const f of fs.readdirSync(path.join(folder, d.name))) {
       const file = path.join(folder, d.name, f);
@@ -117,11 +123,13 @@ export function collector(from) {
         if (seenAt - at < 80000 && at <= seenAt) at = seenAt;
       }
       if (at < from - 60000) return; // written before the recording
-      const key = `${m.who}\n${m.text}\n${m.clock ?? ''}`; if (list.has(key)) { rows.set(item.id, key); return; }
+      const key = `${m.who}\n${m.text}\n${m.clock ?? ''}`;
+      if (list.has(key)) { rows.set(item.id, key); return; }
       // The same row with other words: corrected by its writer, unless the list only used the row again for another message while scrolling.
       const old = list.get(rows.get(item.id)), edited = old && old.who === m.who && old.clock === m.clock && alike(old.text, m.text);
       if (edited) list.delete(rows.get(item.id));
-      list.set(key, { at: edited ? old.at : new Date(at).toISOString(), who: m.who, text: m.text, clock: m.clock }); if (item.id) rows.set(item.id, key);
+      list.set(key, { at: edited ? old.at : new Date(at).toISOString(), who: m.who, text: m.text, clock: m.clock });
+      if (item.id) rows.set(item.id, key);
     },
     all: () => [...list.values()].map(({ at, who, text }) => ({ at, who, text })).sort((a, b) => a.at.localeCompare(b.at)),
   };

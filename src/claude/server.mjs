@@ -12,7 +12,8 @@ const PART = 40000; // letters in one answer: an hour of meeting comes in two or
 const clock = s => [s / 3600, (s / 60) % 60, s % 60].map(x => String(Math.floor(x)).padStart(2, '0')).join(':');
 
 function meetings() {
-  let names; try { names = fs.readdirSync(root(), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name); } catch { return []; }
+  let names;
+  try { names = fs.readdirSync(root(), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name); } catch { return []; }
   return names.map(id => ({ id, dir: path.join(root(), id) })).filter(({ dir }) => fs.existsSync(path.join(dir, 'transcript.md'))).map(m => {
     const info = read(path.join(m.dir, 'bilgi.json')) ?? {};
     return {

@@ -15,7 +15,8 @@ export function speech(windows, { from = 0, ended = true } = {}) {
       if (e > s) spans.push([s, e]);
     }
   });
-  const out = []; spans.sort((a, b) => a[0] - b[0]);
+  const out = [];
+  spans.sort((a, b) => a[0] - b[0]);
   for (const [s, e] of spans) { const l = out.at(-1); if (l && s - l[1] <= BRIDGE) l[1] = Math.max(l[1], e); else out.push([s, e]); }
   const list = [];
   for (const [a, b] of out) {
@@ -77,7 +78,8 @@ export function nextHoles(holes, idle = false) {
     length += more;
   }
   if (pack.length && (!idle || length >= 16)) return { pack, tried: 1 };
-  const alone = holes.find(h => h.tried === 1 && h.to - h.from >= 4); return alone ? { pack: [alone], tried: 2 } : null;
+  const alone = holes.find(h => h.tried === 1 && h.to - h.from >= 4);
+  return alone ? { pack: [alone], tried: 2 } : null;
 }
 
 // A word heard inside the window -> its times in the meeting. All of a word lies in one piece.
@@ -113,5 +115,6 @@ export function missed(window, words, { gap = 2.5, whole = false } = {}) {
       at = Math.max(at, w.end);
     }
   }
-  const total = window.pieces.reduce((s, p) => s + p.to - p.from, 0); return out.filter(([a, b]) => whole || b - a < total - 0.5).map(r => shape([r]));
+  const total = window.pieces.reduce((s, p) => s + p.to - p.from, 0);
+  return out.filter(([a, b]) => whole || b - a < total - 0.5).map(r => shape([r]));
 }

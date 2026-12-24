@@ -28,7 +28,8 @@ const title = dir => readInfo(dir).name ?? '', when = dir => {
 };
 // The readable texts always say what the window says.
 export function writeTexts(dir, lang, { machine, edits, notes } = load(dir)) {
-  if (!machine) return; writeFile(dir, 'transcript', readable(title(dir), when(dir), reading(machine, edits).lines));
+  if (!machine) return;
+  writeFile(dir, 'transcript', readable(title(dir), when(dir), reading(machine, edits).lines));
   if (notes) writeFile(dir, 'summary', notesMarkdown(title(dir), shown(notes, corrected(machine, edits).names), lang));
 }
 export const draftOf = (dir, lang, owner, bare = false) => {
@@ -49,7 +50,8 @@ export function change(dir, what, lang) {
     const to = respell(p.text, [what.spell]);
     if (to !== p.text) { now.edits = [...now.edits, { op: 'text', c: p.c, start: p.start, end: p.end, was: p.who, old: p.text, text: to }]; places++; }
   }
-  past.set(dir, [...(past.get(dir) ?? []).slice(-49), before]); save(dir, now, lang); return places;
+  past.set(dir, [...(past.get(dir) ?? []).slice(-49), before]); save(dir, now, lang);
+  return places;
 }
 export function undo(dir, lang) {
   const list = past.get(dir);
@@ -62,7 +64,8 @@ export const forget = dir => past.delete(dir); // the transcript was made anew, 
 export const newNotes = dir => { for (const b of past.get(dir) ?? []) delete b.notes; }; // a new summary: corrections of the transcript can still be taken back
 
 function save(dir, { edits, notes }, lang) {
-  writeJson(dir, 'edits', edits); if (notes) writeJson(dir, 'notes', notes);
+  writeJson(dir, 'edits', edits);
+  if (notes) writeJson(dir, 'notes', notes);
   // the readable texts follow a moment later, so that the window answers at once
   clearTimeout(waiting.get(dir)?.timer); waiting.set(dir, { lang, timer: setTimeout(() => settle(dir), 300) });
 }

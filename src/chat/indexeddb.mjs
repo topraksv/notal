@@ -39,7 +39,8 @@ function* entries(b) {
   const end = b.length - 4 - 4 * b.readUInt32LE(b.length - 4);
   let p = 0, key = Buffer.alloc(0);
   while (p < end) {
-    let s, u, v; [s, p] = uvarint(b, p); [u, p] = uvarint(b, p); [v, p] = uvarint(b, p);
+    let s, u, v;
+    [s, p] = uvarint(b, p); [u, p] = uvarint(b, p); [v, p] = uvarint(b, p);
     key = Buffer.concat([key.subarray(0, s), b.subarray(p, p + u)]); p += u;
     yield [key, b.subarray(p, p + v)]; p += v;
   }
@@ -47,8 +48,10 @@ function* entries(b) {
 
 // A block or batch that cannot be read is left out: Teams may be writing it at this moment.
 function readTable(file, put) {
-  const f = fs.readFileSync(file); if (f.length < 48) return;
-  let p = f.length - 48; for (let i = 0; i < 2; i++) p = uvarint(f, p)[1]; // the first two numbers of the footer point to an index not needed here
+  const f = fs.readFileSync(file);
+  if (f.length < 48) return;
+  let p = f.length - 48;
+  for (let i = 0; i < 2; i++) p = uvarint(f, p)[1]; // the first two numbers of the footer point to an index not needed here
   const [at, q] = uvarint(f, p), [size] = uvarint(f, q);
   for (const [, h] of entries(block(f, at, size))) {
     try {
@@ -68,14 +71,19 @@ function readLog(file, put) {
     if (left < 7) { p += left; continue; }
     const len = f.readUInt16LE(p + 4), t = f[p + 6];
     if (t === 0 && len === 0) { p += left; continue; }
-    const d = f.subarray(p + 7, p + 7 + len); p += 7 + len;
+    const d = f.subarray(p + 7, p + 7 + len);
+    p += 7 + len;
     if (t === 1) parts = [d]; else if (t === 2) { parts = [d]; continue; } else if (t === 3) { parts.push(d); continue; } else parts.push(d);
-    const b = Buffer.concat(parts); parts = [];
+    const b = Buffer.concat(parts);
+    parts = [];
     try {
       let seq = b.readBigUInt64LE(0), n = b.readUInt32LE(8), q = 12;
       while (n-- > 0) {
-        const type = b[q++]; let kl, vl; [kl, q] = uvarint(b, q);
-        const k = Buffer.from(b.subarray(q, q + kl)); q += kl; let v = Buffer.alloc(0);
+        const type = b[q++]; let kl, vl;
+        [kl, q] = uvarint(b, q);
+        const k = Buffer.from(b.subarray(q, q + kl));
+        q += kl;
+        let v = Buffer.alloc(0);
         if (type === 1) { [vl, q] = uvarint(b, q); v = b.subarray(q, q + vl); q += vl; }
         put(k, seq++, type, v);
       }
@@ -87,9 +95,12 @@ const utf16be = b => { const c = Buffer.from(b.subarray(0, b.length & ~1)); c.sw
 
 function parseKey(k) {
   const a = k[0], dl = (a >> 5) + 1, ol = ((a >> 2) & 7) + 1, il = (a & 3) + 1;
-  let p = 1; const db = k.readUIntLE(p, Math.min(dl, 6)); p += dl;
-  const os = k.readUIntLE(p, Math.min(ol, 6)); p += ol;
-  const ix = k.readUIntLE(p, il); p += il;
+  let p = 1; const db = k.readUIntLE(p, Math.min(dl, 6));
+  p += dl;
+  const os = k.readUIntLE(p, Math.min(ol, 6));
+  p += ol;
+  const ix = k.readUIntLE(p, il);
+  p += il;
   return { db, os, ix, rest: k.subarray(p) };
 }
 
@@ -105,13 +116,16 @@ export function load(dir) {
   const dbs = new Map(), stores = new Map(), records = [];
   for (const { k, type, v } of live.values()) {
     if (type !== 1 || k.length < 4) continue;
-    let q; try { q = parseKey(k); } catch { continue; }
+    let q;
+    try { q = parseKey(k); } catch { continue; }
     const r = q.rest;
     if (q.db === 0 && r[0] === 201) {
-      let p = 1, l; [l, p] = uvarint(r, p); p += l * 2; [l, p] = uvarint(r, p);
+      let p = 1, l;
+      [l, p] = uvarint(r, p); p += l * 2; [l, p] = uvarint(r, p);
       dbs.set(v.length ? v.readUIntLE(0, Math.min(v.length, 6)) : 0, utf16be(r.subarray(p, p + l * 2)));
     } else if (q.db && q.os === 0 && q.ix === 0 && r[0] === 50) {
-      const [os, p] = uvarint(r, 1); if (r[p] === 0) stores.set(q.db + '/' + os, utf16be(v));
+      const [os, p] = uvarint(r, 1);
+      if (r[p] === 0) stores.set(q.db + '/' + os, utf16be(v));
     } else if (q.db && q.os && q.ix === 1) records.push({ db: q.db, os: q.os, v });
   }
   return { dbs, stores, records };
@@ -123,7 +137,8 @@ export function decode(v) {
   else if (b[0] === 0xff && b[1] === 0x11 && b[2] === 1) throw new Error('stored in blob file');
   // Skip Blink's envelope: take the inner V8 header (FF 0D..FF 10) that follows it.
   for (let i = 0; i < 40; i++) if (b[i] === 0xff && b[i + 1] >= 13 && b[i + 1] <= 16) {
-    const c = Buffer.from(b.subarray(i)); if (c[1] > 15) c[1] = 15; // Edge writes wire format 16, Node reads up to 15
+    const c = Buffer.from(b.subarray(i));
+    if (c[1] > 15) c[1] = 15; // Edge writes wire format 16, Node reads up to 15
     return v8.deserialize(c);
   }
   throw new Error('no V8 header');

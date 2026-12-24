@@ -31,18 +31,22 @@ export function startEngine(task, job, options = {}) {
     const watch = setInterval(() => { if (quiet.ms > SILENT) end(new Error('no answer')); }, 5000);
     end = (error, result) => { clearInterval(watch); child.kill(); if (error) reject(error); else resolve(result); };
     child.on('message', m => {
-      quiet.reset(); if (m.ready) return child.postMessage({ task, job: { models: FOLDER, cache: cache(task), ...job } });
+      quiet.reset();
+      if (m.ready) return child.postMessage({ task, job: { models: FOLDER, cache: cache(task), ...job } });
       if (stuck(m)) return end(new Error('no progress'));
       if ('opening' in m) on.onOpening(m.opening);
       if ('progress' in m) on.onProgress(m.progress);
-      if (m.state || m.device) on.onState(m);
+      if (m.state) on.onState(m.state);
       if (m.log) on.onLog(m.log);
       if (m.fail) end(new Error(m.fail)); else if (m.done) end(null, m.done);
     });
     child.on('exit', code => { if (said) on.onLog(said); end(new Error(`engine ${code}`)); });
   });
   done.catch(() => {}); // the caller may only look at it later
-  return { done, listen: more => Object.assign(on, more), post: m => {
-    try { child.postMessage(m); } catch { /* already gone */ }
-  }, stop: () => end(new Error('stopped')) };
+  return {
+    done,
+    listen: more => Object.assign(on, more),
+    post: m => { try { child.postMessage(m); } catch { /* already gone */ } },
+    stop: () => end(new Error('stopped')),
+  };
 }

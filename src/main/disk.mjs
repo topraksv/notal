@@ -10,7 +10,10 @@ export function watchDisk({ folder, perHour, onLow, onNoPicture, onFull, space =
 } }) {
   let low = false, blind = false, over = false, first = true;
   async function look() {
-    const free = await space(folder).catch(() => null); if (free === null || over) return; const start = first; first = false;
+    const free = await space(folder).catch(() => null);
+    if (free === null || over) return;
+    const start = first;
+    first = false;
     if (free < FULL) { over = true; return onFull(); }
     if (!blind && free < (start ? START : BLIND)) { blind = true; return onNoPicture(start); }
     if (!low && !blind && free < WARN) { low = true; onLow(Math.max(1, Math.round((free - BLIND) / (perHour * 1024 * MB) * 60))); }

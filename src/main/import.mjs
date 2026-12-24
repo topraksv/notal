@@ -18,7 +18,8 @@ export function clearBroken(folder) {
 
 export function importFile({ folder, onDone }) {
   let now = null; const part = (dir, f) => path.join(dir, `${FILES[f]}.part`), drop = async () => {
-    const { dir, sound, copy } = now; now = null;
+    const { dir, sound, copy } = now;
+    now = null;
     // Windows does not remove a folder with open files
     await Promise.all([copy.catch(() => {}), sound.closed || new Promise(done => sound.once('close', done).destroy())]);
     await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
@@ -41,7 +42,8 @@ export function importFile({ folder, onDone }) {
       return new Promise(done => { now.sound.write(Buffer.from(data.buffer, data.byteOffset, data.byteLength), () => done()); });
     },
     async end(failed) {
-      if (!now) return; if (failed) return drop();
+      if (!now) return;
+      if (failed) return drop();
       const { dir, sound, copy, info } = now;
       try {
         await copy;

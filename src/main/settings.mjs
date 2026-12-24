@@ -43,7 +43,8 @@ export function cleanSettings(raw, defaults) {
 }
 
 export function loadSettings(file, defaults) {
-  let raw = null; try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* first run or damaged file */ }
+  let raw = null;
+  try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* first run or damaged file */ }
   if (raw?.terms === BEFORE) delete raw.terms;
   return cleanSettings(raw, defaults);
 }

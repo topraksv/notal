@@ -43,7 +43,8 @@ export function readMeetings(dir = path.join(process.env.LOCALAPPDATA ?? '', CAC
     const chats = db.startsWith('Teams:replychain-manager:') && /^replychains(-\d+)?$/.test(store);
     const convs = db.startsWith('Teams:conversation-manager:') && store === 'conversations';
     if (!chats && !convs) continue;
-    let o; try { o = decode(r.v); } catch { continue; }
+    let o;
+    try { o = decode(r.v); } catch { continue; }
     if (convs) {
       if (String(o.id).startsWith('19:meeting_')) newest(titles, o.id, o.threadProperties?.topic || o.chatTitle?.shortTitle || '', +o.version || 0);
     } else if (String(o.conversationId).startsWith('19:meeting_')) {
@@ -89,7 +90,8 @@ export function findCall(meetings, { from, to, name }) {
     let began = null;
     for (const c of [...m.calls, null]) {
       if (c?.type === 'started' && !began) { began = c.at; continue; }
-      const start = began ?? c?.at, end = c?.type === 'ended' ? c.at : null; began = null;
+      const start = began ?? c?.at, end = c?.type === 'ended' ? c.at : null;
+      began = null;
       if (start && start <= to && (end ?? to) >= from && (end || to - start < 12 * 3600000) && (!best || start > best.start)) best = { meeting: m, start };
     }
   }

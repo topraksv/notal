@@ -16,7 +16,8 @@ export function box(quality, display) {
 
 // The picture takes the shape of what is recorded, so the video has no black bars. Shapes no meeting window has (a small join box, a tall strip) give 16:9.
 export function shape({ width, height }, w, h) {
-  const ratio = w / h, wide = width / height; if (!(ratio >= 1.3 && ratio <= 2.4)) return { width, height };
+  const ratio = w / h, wide = width / height;
+  if (!(ratio >= 1.3 && ratio <= 2.4)) return { width, height };
   return ratio > wide ? { width, height: even(width / ratio) } : { width: even(height * ratio), height };
 }
 

@@ -1,9 +1,8 @@
 // The transcript as people read it: what the models wrote, with the user's corrections on top. The two are kept apart, so that a transcript made anew keeps
 // every correction.
-// transcript.json   { language, seconds, phrases: [{ c, who, start, end, text }], prints: { who: numbers }, names: { who: name } }   c: 0 microphone, 1
-// computer
-// düzeltmeler.json  [{ op: 'name', who, name } | { op: 'who', c, start, end, was, who, name } | { op: 'text', c, start, end, was, old, text } | { op:
-// 'same', who, as }]   was: whose words they were
+//   transcript.json   { language, phrases: [{ c: 0 microphone or 1 computer, who, start, end, text }], prints: { who: numbers }, names: { who: name } }
+//   düzeltmeler.json  [{ op: 'name', who, name }, { op: 'same', who, as }, { op: 'who', c, start, end, was, who, name }, { op: 'text', c, start, end, was,
+//                     old, text }]   was: whose words they were
 import { paragraphs, transcriptMarkdown } from '../transcribe/speech.mjs';
 import { replaceWord } from '../shared/words.mjs';
 import { like } from './known.mjs';
@@ -47,7 +46,8 @@ export function reading(machine, edits) {
       who: p.who, name: names[p.who] ?? p.who, c: p.c, start: p.start, end: p.end, text: p.text,
       parts: p.parts.map(({ start, end, text }) => ({ start, end, text })), ...(p.parts.some(x => x.edited) ? { edited: true } : {}),
     });
-  const heard = [...new Set(phrases.map(p => p.who))]; return { lines: out, people: heard.map(who => ({ who, name: names[who] ?? who })) };
+  const heard = [...new Set(phrases.map(p => p.who))];
+  return { lines: out, people: heard.map(who => ({ who, name: names[who] ?? who })) };
 }
 
 export const readable = (title, when, lines) => transcriptMarkdown(title, when, lines.map(l => ({ start: l.start, who: l.name, text: l.text })));
@@ -63,7 +63,8 @@ function again(e, phrases) {
 
 // The people may be numbered differently in a new transcript; their voices tell who is who. Old number -> new number.
 export function sameVoices(before, after) {
-  const map = { me: 'me' }, taken = new Set(['me']); if (after.prints) {
+  const map = { me: 'me' }, taken = new Set(['me']);
+  if (after.prints) {
     const pairs = Object.entries(before.prints ?? {})
       .filter(([who]) => who !== 'me')
       .flatMap(([who, a]) => Object.entries(after.prints).map(([k, b]) => [like(a, b), who, k]))

@@ -8,7 +8,7 @@ export function safeName(name) {
 }
 
 const two = n => String(n).padStart(2, '0');
-export const dayMonthYear = d => `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()}`;
+const dayMonthYear = d => `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()}`;
 export const folderName = (name, d) => `${safeName(name)} ${dayMonthYear(d)}`.trim();
 
 export function createMeetingFolder(root, name, date = new Date()) {

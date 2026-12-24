@@ -43,9 +43,12 @@ export class Jobs {
   }
 
   // running: the engine that has been listening since the meeting began. facts: settles once name, people and chat are known.
-  add(dir, steps = left(dir) ?? ALL, running = null, facts = null) {
-    if (this.now?.dir === dir || this.queue.some(j => j.dir === dir)) return running?.stop(); writeInfo(dir, { todo: steps });
-    const job = { dir, steps, running, facts }; if (running) this.queue.unshift(job); else this.queue.push(job); this.next();
+  add(dir, wanted = left(dir) ?? ALL, running = null, facts = null) {
+    if (this.touches(dir)) return running?.stop();
+    const steps = wanted.filter(s => s === 'restore' || ALL.includes(s)), job = { dir, steps, running, facts }; // what is left comes from a file
+    writeInfo(dir, { todo: steps });
+    if (running) this.queue.unshift(job); else this.queue.push(job);
+    this.next();
   }
 
   waiting(dir) { return this.queue.some(j => j.dir === dir); }
@@ -56,25 +59,32 @@ export class Jobs {
 
   async next() {
     if (this.now || !this.queue.length) return;
-    let { dir, steps, running, facts } = this.queue.shift(); this.now = { dir, step: steps[0], ...begin(steps[0]), engine: null, facts }; this.onChange();
+    let { dir, steps, running, facts } = this.queue.shift();
+    this.now = { dir, step: steps[0], ...begin(steps[0]), engine: null, facts };
+    this.onChange();
     try {
       writeInfo(dir, { tries: (readInfo(dir).tries ?? 0) + 1 });
       for (const [i, step] of steps.entries()) {
-        if (!running) await this.idle(); Object.assign(this.now, { step, ...begin(step) }); this.onChange();
+        if (!running) await this.idle();
+        Object.assign(this.now, { step, ...begin(step) });
+        this.onChange();
         await this[step](dir, running);
         running = null;
-        if (step === 'transcript') { this.now.dir = dir = await this.onNamed(dir); }
+        if (step === 'transcript') this.now.dir = dir = await this.onNamed(dir);
         writeInfo(dir, { todo: steps.slice(i + 1) });
         this.onChange();
       }
-      writeInfo(dir, { error: null, todo: [] }); if (steps.includes('transcript')) this.onDone(dir);
+      writeInfo(dir, { error: null, todo: [] });
+      if (steps.includes('transcript')) this.onDone(dir);
     } catch (e) {
-      if (this.quitting) return; console.error(e); this.log(`job ${e.message}`);
-      if (!fs.existsSync(dir)) this.onLost(); else try {
-        writeInfo(dir, { error: String(e.message).split('\n')[0].slice(0, 300) });
-      } catch { /* folder removed meanwhile */ }
+      if (this.quitting) return;
+      this.log(`job ${e.stack}`);
+      if (!fs.existsSync(dir)) this.onLost();
+      else try { writeInfo(dir, { error: String(e.message).split('\n')[0].slice(0, 300) }); } catch { /* folder removed meanwhile */ }
     }
-    this.now = null; this.onChange(); this.next();
+    this.now = null;
+    this.onChange();
+    this.next();
   }
 
   // Waits for free memory; after ten minutes the recording steps aside for the next one and can be tried again.
@@ -134,7 +144,8 @@ export class Jobs {
       try { return await mine.done; }
       catch (e) { if (this.quitting) throw e; if (!gaveWay) { last = e; this.log(`${task} ${own ? devices.shift() ?? 'default' : 'live'}: ${e.message}`); } }
       finally { clearInterval(watch); this.opening(false); if (this.now) this.now.engine = null; }
-      on = null; await this.idle();
+      on = null;
+      await this.idle();
     }
     throw last;
   }
@@ -154,7 +165,9 @@ export class Jobs {
   async restore(dir) { await this.sound.restore(dir); fs.rmSync(fileOf(dir, 'steps'), { force: true }); }
 
   async transcript(dir, running) {
-    if (!has(dir, 'sound')) return; const { phrases, prints, alone } = await this.run('transcribe', this.hearing(dir), running); await this.now?.facts;
+    if (!has(dir, 'sound')) return;
+    const { phrases, prints, alone } = await this.run('transcribe', this.hearing(dir), running);
+    await this.now?.facts;
     const info = readInfo(dir),
       { me, room, ...words } = this.names(),
       known = this.voices().filter(v => !v.me),
@@ -177,13 +190,15 @@ export class Jobs {
     writeJson(dir, 'machine', machine);
     forget(dir);
     writeTexts(dir, this.settings().lang);
-    if (alone >= 60 && !info.added) this.learn(prints.me); fs.rmSync(fileOf(dir, 'steps'), { force: true });
+    if (alone >= 60 && !info.added) this.learn(prints.me);
+    fs.rmSync(fileOf(dir, 'steps'), { force: true });
   }
 
   async summary(dir) {
-    const { machine, edits } = load(dir), { lang, summary } = this.settings(); if (!(summary || readInfo(dir).wanted) || !machine?.phrases.length) return;
-    if (load(dir).notes?.by === 'claude' && !readInfo(dir).wanted) return; // Claude's summary is only replaced when the user asks for it
-    const info = readInfo(dir),
+    const { machine, edits, notes } = load(dir), { lang, summary } = this.settings(), info = readInfo(dir);
+    if (!(summary || info.wanted) || !machine?.phrases.length) return;
+    if (notes?.by === 'claude' && !info.wanted) return; // Claude's summary is only replaced when the user asks for it
+    const
       { phrases, names } = corrected(machine, edits),
       start = Date.parse(info.start ?? Date.now()),
       end = Math.max(...phrases.map(p => p.end)),
@@ -196,9 +211,13 @@ export class Jobs {
       lines,
     });
     // the user may have corrected something meanwhile
-    writeJson(dir, 'notes', merge(load(dir).notes, { ...found, from: markOf(phrases) }, names)); newNotes(dir); writeTexts(dir, lang);
+    writeJson(dir, 'notes', merge(load(dir).notes, { ...found, from: markOf(phrases) }, names));
+    newNotes(dir);
+    writeTexts(dir, lang);
   }
 
   // An added file has its sound in the copy of that file.
-  async keep(dir) { if (readInfo(dir).added && has(dir, 'video')) fs.rmSync(fileOf(dir, 'sound'), { force: true }); else await this.sound.keep(dir); }
+  async keep(dir) {
+    if (readInfo(dir).added && has(dir, 'video')) fs.rmSync(fileOf(dir, 'sound'), { force: true }); else await this.sound.keep(dir);
+  }
 }

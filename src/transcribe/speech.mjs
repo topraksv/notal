@@ -10,7 +10,8 @@ export function isGhost(text, terms = '', { said = [], sure = 1 } = {}) {
   if (t.split(/\s+/).length > 2 && terms.toLowerCase().includes(t.toLowerCase())) return true; // it read the hint aloud
   if (sure < 0.6 && said.some(s => s.toLowerCase().replace(/[.!?…\s]+$/, '') === t.toLowerCase())) return true;
   if (!/\p{L}|\p{N}/u.test(t) || GHOSTS.test(t) || GHOSTS.test(t.toLocaleLowerCase('tr'))) return true; // İ and I need Turkish rules
-  const words = t.toLowerCase().split(/\s+/); return words.length >= 8 && new Set(words).size <= words.length / 5; // stuck in a loop
+  const words = t.toLowerCase().split(/\s+/);
+  return words.length >= 8 && new Set(words).size <= words.length / 5; // stuck in a loop
 }
 
 // The model sometimes repeats the same words until its page is full. Keeps them once.

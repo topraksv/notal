@@ -15,7 +15,8 @@ function patch(parent, items) {
     const sign = JSON.stringify(data), was = old.get(key);
     let node = was?.node;
     if (was?.sign !== sign && !(was && update?.(node, data))) { node = build(data); if (was) was.node.replaceWith(node); }
-    if (parent.children[i] !== node) parent.insertBefore(node, parent.children[i] ?? null); kept.set(key, { sign, node });
+    if (parent.children[i] !== node) parent.insertBefore(node, parent.children[i] ?? null);
+    kept.set(key, { sign, node });
   });
   parent.kept = kept;
 }
@@ -40,8 +41,11 @@ export function page(app) {
   const undo = async () => { hideToast(); const mine = id, next = await api.undo(mine); if (mine === id) take(next); };
   const back = () => [t().undo, undo];
   async function change(what, said, more = []) {
-    const mine = id, next = await api.change({ id: mine, ...what }); if (mine !== id) return null; if (!next) { draw(); return null; }
-    take(next); toast(typeof said === 'function' ? said(next) : said, [...more, back()]); return next;
+    const mine = id, next = await api.change({ id: mine, ...what });
+    if (mine !== id) return null;
+    if (!next) { draw(); return null; }
+    take(next); toast(typeof said === 'function' ? said(next) : said, [...more, back()]);
+    return next;
   }
   const fill = (text, values) => Object.entries(values).reduce((s, [k, v]) => s.replace(`{${k}}`, () => v), text);
 
@@ -111,7 +115,8 @@ export function page(app) {
     if (all.length !== l.parts.length) return false;
     put(who, l.name);
     who.className = l.who === 'me' ? 'who me' : 'who';
-    l.parts.forEach((p, i) => { if (!all[i].isContentEditable) put(all[i], p.text); }); box.line = l; return true;
+    l.parts.forEach((p, i) => { if (!all[i].isContentEditable) put(all[i], p.text); }); box.line = l;
+    return true;
   };
   const chatNode = m => make(
     'div', { className: 'line chat' }, make('time', { textContent: m.time }),
@@ -122,7 +127,9 @@ export function page(app) {
 
   const dayText = due => new Date(`${due}T12:00`).toLocaleDateString(app.locale(), { day: 'numeric', month: 'long' });
   const itemNode = i => {
-    const task = i.kind === 'task', li = make('li', { tabIndex: -1, className: task ? 'task' : '' }); li.item = i; const owner = () => setOwner(li);
+    const task = i.kind === 'task', li = make('li', { tabIndex: -1, className: task ? 'task' : '' });
+    li.item = i;
+    const owner = () => setOwner(li);
     const date = make('input', { type: 'date', value: i.due ?? '', tabIndex: -1, ariaHidden: 'true' }), when = i.due ? dayText(i.due) : i.said;
     date.onchange = () => change({ notes: { id: i.id, due: date.value || null } }, t().changed);
     li.append(task ? make('button', {
@@ -268,7 +275,8 @@ export function page(app) {
 
   // Everyone heard on the recording.
   function drawPeople(lines) {
-    const all = lines ? people() : [], alone = all.length === 1 && all[0].me; $('people').hidden = tab !== 'transcript' || !all.length || alone;
+    const all = lines ? people() : [], alone = all.length === 1 && all[0].me;
+    $('people').hidden = tab !== 'transcript' || !all.length || alone;
     patch($('people'), all.map(p => ({ key: p.who, data: [p, editable(), t().speakerHint], build: () => {
       const chip = make('button', {
         className: 'person', title: p.me || !editable() ? '' : t().speakerHint, disabled: p.me || !editable(),
@@ -283,7 +291,9 @@ export function page(app) {
   const partOf = e => { const span = e.target.closest?.('.s'); return span ?? null; };
   let click = 0;
   sheet.onclick = e => {
-    if (e.target.isContentEditable) return; const say = e.target.closest('.say'); if (say) return editSay(say, [e.clientX, e.clientY]);
+    if (e.target.isContentEditable) return;
+    const say = e.target.closest('.say');
+    if (say) return editSay(say, [e.clientX, e.clientY]);
     const box = e.target.closest('.line');
     if (!box?.line || getSelection().toString()) return;
     focusLine(box);

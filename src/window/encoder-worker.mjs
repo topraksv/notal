@@ -1,13 +1,15 @@
 // Pictures and sound in, pieces of one MP4 out. A worker, so that nothing the window draws can hold up a frame.
 // The file takes the shape of the first picture and keeps it: the source may be resized, closed or replaced without breaking the file.
 // A frame is written when the source changes, at least once a second. Every piece can be played on its own, so a crash loses seconds, not the meeting.
-import { EncodedAudioPacketSource, EncodedPacket, EncodedVideoPacketSource, Mp4OutputFormat, Output, StreamTarget } from '../../node_modules/mediabunny/dist/bundles/mediabunny.min.mjs';
+import {
+  EncodedAudioPacketSource, EncodedPacket, EncodedVideoPacketSource, Mp4OutputFormat, Output, StreamTarget,
+} from '../../node_modules/mediabunny/dist/bundles/mediabunny.min.mjs';
 import { codec, shape } from '../shared/quality.mjs';
 
 const KEY_MS = 4000, AAC = 1024;
 let video, sound, output, videoSource, soundSource, options, zero, beat, addPacket;
 let size = null, current = null, opening = null, settle = null; // the last picture; the encoder opens once its shape is known
-let picture = 0, lastFrame = -1e9, due = 0, lastKey = -1e9, written = 0, dropped = 0, frames = 0;
+let picture = 0, lastFrame = -1e9, due = 0, lastKey = -1e9, dropped = 0, frames = 0;
 let samples = 0, packets = 0, soundStart = 0, stopping = false, blind = false, told = -1e9;
 
 const now = () => performance.now() - zero;
@@ -63,30 +65,33 @@ const black = ({ width: w, height: h }) => new VideoFrame(new Uint8Array(w * h *
 
 const openVideo = () => opening ??= (async () => {
   size = current ? shape(options, current.displayWidth, current.displayHeight) : { width: options.width, height: options.height };
-  const encoder = new VideoEncoder({ error: fail, output: (packet, meta) => {
-    written++;
-    addPacket(videoSource, EncodedPacket.fromEncodedChunk(packet), meta);
-  } });
+  const encoder = new VideoEncoder({ error: fail, output: (c, meta) => addPacket(videoSource, EncodedPacket.fromEncodedChunk(c), meta) });
   const picture = {
       ...size, codec: codec(size.width, size.height, options.fps), bitrate: options.videoBitrate, framerate: options.fps, latencyMode: 'realtime',
       avc: { format: 'avc' },
     },
     hardware = { ...picture, hardwareAcceleration: 'prefer-hardware' };
-  encoder.configure((await VideoEncoder.isConfigSupported(hardware)).supported ? hardware : picture); current ??= black(size); video = encoder; emit();
+  encoder.configure((await VideoEncoder.isConfigSupported(hardware)).supported ? hardware : picture);
+  current ??= black(size);
+  video = encoder;
+  emit();
 })();
 
 async function readPicture(stream, id) {
-  const reader = stream.getReader(); picture = id;
+  const reader = stream.getReader();
+  picture = id;
   for (;;) {
-    const { value, done } = await reader.read().catch(() => ({ done: true })); if (done) break;
+    const { value, done } = await reader.read().catch(() => ({ done: true }));
+    if (done) break;
     if (picture !== id || stopping) { value.close(); reader.cancel().catch(() => {}); return; }
-    const next = size && otherShape(value) ? await withBars(value) : value; if (stopping) { next.close(); return; }
+    const next = size && otherShape(value) ? await withBars(value) : value;
+    if (stopping) { next.close(); return; }
     const grew = current && next.displayWidth !== current.displayWidth, full = next.displayHeight >= options.height * 0.9;
     current?.close();
     current = next;
     if (video) { emit(); continue; }
-    // the window may still be growing
-    if (grew) clearTimeout(settle); if (grew || !settle) settle = setTimeout(() => openVideo().catch(fail), grew || full ? 300 : options.settle);
+    if (grew) clearTimeout(settle); // the window may still be growing
+    if (grew || !settle) settle = setTimeout(() => openVideo().catch(fail), grew || full ? 300 : options.settle);
   }
   if (picture === id && !stopping) postMessage({ ended: id });
 }
@@ -111,7 +116,8 @@ const behind = () => (now() - soundStart) / 1000 * options.sampleRate - samples;
 async function readSound(stream) {
   const reader = stream.getReader();
   for (;;) {
-    const { value, done } = await reader.read().catch(() => ({ done: true })); if (done || stopping) { value?.close(); return; }
+    const { value, done } = await reader.read().catch(() => ({ done: true }));
+    if (done || stopping) { value?.close(); return; }
     const lag = behind() - value.numberOfFrames, half = options.sampleRate / 2;
     if (lag > half) silence(Math.round(lag));
     if (lag > -half) { sound.encode(value); samples += value.numberOfFrames; }
@@ -120,12 +126,14 @@ async function readSound(stream) {
 }
 
 async function start(o) {
-  options = o; let size = 0;
+  options = o;
+  let size = 0;
   output = new Output({
     format: new Mp4OutputFormat({ fastStart: 'fragmented', minimumFragmentDuration: 1 }),
     target: new StreamTarget(new WritableStream({ write({ data, position }) {
       if (position !== size) throw new Error('MP4 out of order');
-      const piece = data.slice(); size += piece.length; postMessage({ chunk: piece }, [piece.buffer]);
+      const piece = data.slice();
+      size += piece.length; postMessage({ chunk: piece }, [piece.buffer]);
     } })),
   });
   videoSource = new EncodedVideoPacketSource('avc'); soundSource = new EncodedAudioPacketSource('aac');
@@ -142,7 +150,8 @@ async function start(o) {
   beat = setInterval(() => {
     // the first frame waits for a picture, so that the video does not open black
     if (!video) { if (now() > 4000 && !current) openVideo().catch(fail); } else if (now() - lastFrame > 1000) emit();
-    if (behind() > options.sampleRate * 2) silence(Math.round(behind())); }, 500);
+    if (behind() > options.sampleRate * 2) silence(Math.round(behind()));
+  }, 500);
 }
 
 // The disk is nearly full: the picture ends here, the sound goes on.
@@ -157,11 +166,16 @@ async function noPicture() {
 }
 
 async function stop() {
-  // one last frame, so the picture lasts as long as the sound
-  if (stopping) return; clearInterval(beat); clearTimeout(settle); await openVideo(); due = 0; emit(); stopping = true;
+  if (stopping) return;
+  clearInterval(beat);
+  clearTimeout(settle);
+  await openVideo();
+  due = 0;
+  emit(); // one last frame, so the picture lasts as long as the sound
+  stopping = true;
   await Promise.all([video, sound].map(e => (e?.state === 'configured' ? e.flush() : null)));
   current?.close(); await output.settled(); await output.finalize();
-  postMessage({ done: { frames, written, dropped, seconds: now() / 1000 } });
+  postMessage({ done: { frames, dropped } });
 }
 
 onmessage = ({ data }) => {

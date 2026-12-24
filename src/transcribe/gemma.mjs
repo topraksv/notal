@@ -13,7 +13,8 @@ const STOP = new Set([1, 50, 106]), plain = text => text.replace(/<(\|?\w+\|?)>/
 // The published model gives a chance for every word after every place it reads. Only the last place matters, and all of them would be gigabytes:
 // one more step before its last multiplication keeps the last place. The two numbers the step needs are taken from elsewhere in the model.
 function lastPlace(dir) {
-  const file = path.join(dir, 'openvino_language_model.xml'), out = path.join(dir, 'notal_language_model.xml'); if (fs.existsSync(out)) return out;
+  const file = path.join(dir, 'openvino_language_model.xml'), out = path.join(dir, 'notal_language_model.xml');
+  if (fs.existsSync(out)) return out;
   const xml = fs.readFileSync(file, 'utf8'), fd = fs.openSync(path.join(dir, 'openvino_language_model.bin'), 'r'), number = Buffer.alloc(8);
   const find = (shape, value) => {
     for (const [, at] of xml.matchAll(new RegExp(`<data element_type="i64" shape="${shape}" offset="(\\d+)" size="8" ?/>`, 'g'))) {

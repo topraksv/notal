@@ -49,7 +49,8 @@ export class Backdrop {
 
   open() {
     // the plain colour of the page stays
-    const gl = this.canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, powerPreference: 'low-power' }); if (!gl) return;
+    const gl = this.canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, powerPreference: 'low-power' });
+    if (!gl) return;
     const program = gl.createProgram();
     for (const [type, text] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
       const s = gl.createShader(type);
@@ -57,11 +58,13 @@ export class Backdrop {
       gl.compileShader(s);
       gl.attachShader(program, s);
     }
-    gl.linkProgram(program); if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return console.error('backdrop', gl.getProgramInfoLog(program));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return console.error('backdrop', gl.getProgramInfoLog(program));
     gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const p = gl.getAttribLocation(program, 'p'); gl.enableVertexAttribArray(p); gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
+    const p = gl.getAttribLocation(program, 'p');
+    gl.enableVertexAttribArray(p); gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
     this.at = Object.fromEntries(['size', 'ring', 'time', 'dark', 'calm', 'warm'].map(n => [n, gl.getUniformLocation(program, n)])); this.gl = gl;
   }
 
@@ -73,7 +76,8 @@ export class Backdrop {
   }
 
   draw() {
-    const { gl, at, now, canvas } = this; if (!gl) return;
+    const { gl, at, now, canvas } = this;
+    if (!gl) return;
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniform2f(at.size, canvas.width, canvas.height);
     gl.uniform1f(at.time, this.time);
@@ -96,7 +100,9 @@ export class Backdrop {
     if (!this.fps) return;
     const spent = at - this.last;
     if (spent >= 1000 / this.fps - 4) {
-      this.last = at; const s = Math.min(0.1, spent / 1000); this.time += s;
+      this.last = at;
+      const s = Math.min(0.1, spent / 1000);
+      this.time += s;
       for (const n of ['calm', 'warm']) this.now[n] += (this.goal[n] - this.now[n]) * (1 - Math.exp(-s * 2.2));
       this.draw();
     }

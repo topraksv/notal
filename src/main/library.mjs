@@ -30,14 +30,15 @@ export function writeInfo(dir, patch) {
   return info;
 }
 
+const inside = (dir, options) => { try { return fs.readdirSync(dir, options); } catch { return []; } };
 export function listRecordings(root) {
-  let names; try { names = fs.readdirSync(root, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name); } catch { return []; }
-  return names.map(id => ({ id, dir: path.join(root, id) })).filter(({ dir }) => has(dir, 'video') || has(dir, 'transcript')).map(({ id, dir }) => {
-    const info = readInfo(dir), date = f => fs.statSync(fileOf(dir, f)).birthtime.toISOString();
+  return inside(root, { withFileTypes: true }).filter(d => d.isDirectory()).flatMap(({ name: id }) => {
+    const dir = path.join(root, id), there = new Set(inside(dir)), is = f => there.has(FILES[f]);
+    if (!is('video') && !is('transcript')) return [];
+    const info = readInfo(dir), { name = id, seconds = null, app = null, speech = null, claude = null, videoEnd = null, error = null } = info;
     return {
-      id, name: info.name ?? id, start: info.start ?? date(has(dir, 'video') ? 'video' : 'transcript'), seconds: info.seconds ?? null, app: info.app ?? null,
-      speech: info.speech ?? null, claude: info.claude ?? null, transcript: has(dir, 'transcript'), summary: has(dir, 'summary'), chat: has(dir, 'chat'),
-      video: has(dir, 'video'), videoEnd: info.videoEnd ?? null, todo: Boolean(left(dir)), error: info.error ?? null,
+      id, name, start: info.start ?? fs.statSync(fileOf(dir, is('video') ? 'video' : 'transcript')).birthtime.toISOString(), seconds, app, speech, claude,
+      videoEnd, error, transcript: is('transcript'), summary: is('summary'), chat: is('chat'), video: is('video'), todo: Boolean(left(dir, info)),
     };
   }).sort((a, b) => b.start.localeCompare(a.start));
 }
@@ -50,8 +51,8 @@ export function recordingDir(root, id) {
 
 export const ALL = ['transcript', 'summary', 'keep'];
 // What is still to be done with a recording; null when nothing is.
-export function left(dir) {
-  const { todo } = readInfo(dir); if (todo) return todo.length ? todo : null;
+export function left(dir, { todo } = readInfo(dir)) {
+  if (todo) return todo.length ? todo : null;
   return has(dir, 'sound') ? ALL : null; // the app ended during that recording
 }
 // After a restart. An error is tried once more; interruptions (the app closed in the middle of a long meeting) get a few more chances.

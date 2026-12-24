@@ -14,12 +14,14 @@ const value = (o, wire = 16) => {
   return Buffer.concat([varint(1), Buffer.from('ff15fe00000000000000000000', 'hex'), b]);
 };
 function writeLog(file, pairs) {
-  const head = Buffer.alloc(12); head.writeBigUInt64LE(1n); head.writeUInt32LE(pairs.length, 8);
+  const head = Buffer.alloc(12);
+  head.writeBigUInt64LE(1n); head.writeUInt32LE(pairs.length, 8);
   const body = Buffer.concat([head, ...pairs.flatMap(([k, v]) => [Buffer.from([1]), varint(k.length), k, varint(v.length), v])]);
   const out = []; let p = 0, pos = 0;
   while (p < body.length) {
     const n = Math.min(32768 - (pos % 32768) - 7, body.length - p), first = p === 0, last = p + n === body.length;
-    const h = Buffer.alloc(7); h.writeUInt16LE(n, 4); h[6] = first && last ? 1 : first ? 2 : last ? 4 : 3;
+    const h = Buffer.alloc(7);
+    h.writeUInt16LE(n, 4); h[6] = first && last ? 1 : first ? 2 : last ? 4 : 3;
     out.push(h, body.subarray(p, p + n)); p += n; pos += n + 7;
   }
   fs.writeFileSync(file, Buffer.concat(out));
@@ -52,7 +54,8 @@ test('keeps the edited version once and drops deleted messages', () => {
   assert.equal(m.length, 1); assert.equal(m[0].text, 'yeni');
 });
 test('reads records longer than one 32 KB log block', () => {
-  const long = 'ş'.repeat(50000); assert.equal(readMeetings(cache([msg('1', long)]))[0].messages[0].text, long);
+  const long = 'ş'.repeat(50000);
+  assert.equal(readMeetings(cache([msg('1', long)]))[0].messages[0].text, long);
 });
 test('reads attendees from the call-ended event', () => {
   const xml = '<ended/><partlist><part identity="a"><name>x</name><displayName>Ay&#x15F;e</displayName><duration>61.4</duration></part></partlist>';

@@ -25,7 +25,8 @@ export async function intro(corner) {
     ...part('.sides rect', [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], 1320, 420, SPRING),
     ...part('.pen-name', [{ transform: 'translateX(-440px)' }, { transform: 'none' }], 1240, 820),
   ];
-  const skip = () => drawing.forEach(a => a.finish()); addEventListener('pointerdown', skip); addEventListener('keydown', skip);
+  const skip = () => drawing.forEach(a => a.finish());
+  addEventListener('pointerdown', skip); addEventListener('keydown', skip);
   await Promise.all(drawing.map(a => a.finished)); removeEventListener('pointerdown', skip); removeEventListener('keydown', skip);
 
   const move = stage.animate([{ transform: middle }, { transform: 'none' }], { delay: 220, duration: 760, easing: GLIDE, fill: 'both' });

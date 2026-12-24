@@ -2,7 +2,7 @@
 const RATE = 16000;
 
 // Complex Fourier transform for lengths made of 4, 2 and 5 (Stockham, no bit reversal). Returns fn(re, im), which works in place.
-export function fourier(n) {
+function fourier(n) {
   const stages = [];
   for (let l = 1; l < n;) {
     const rest = n / l, r = rest % 4 === 0 ? 4 : rest % 2 === 0 ? 2 : 5, c = new Float64Array(l * r), s = new Float64Array(l * r);
@@ -53,7 +53,8 @@ export function fourier(n) {
             bi[o + 3 * q] = e + h;
             continue;
           }
-          i += m; c1 = c[t + 4]; s1 = s[t + 4]; const x4 = ar[i] * c1 - ai[i] * s1, y4 = ar[i] * s1 + ai[i] * c1;
+          i += m; c1 = c[t + 4]; s1 = s[t + 4];
+          const x4 = ar[i] * c1 - ai[i] * s1, y4 = ar[i] * s1 + ai[i] * c1;
           const a = x1 + x4,
             b = y1 + y4,
             d = x2 + x3,
@@ -89,7 +90,7 @@ export function fourier(n) {
 }
 
 // Triangular filters as [first bin, weights]. scale: 'slaney' as Whisper was trained with, 'kaldi' as voice models are.
-export function melFilters({ bins, count, size, low, high, scale }) {
+function melFilters({ bins, count, size, low, high, scale }) {
   const linear = 200 / 3, knee = 1000, ratio = Math.log(6.4) / 27;
   const toMel = scale === 'kaldi' ? f => 1127 * Math.log(1 + f / 700) : f => f < knee ? f / linear : knee / linear + Math.log(f / knee) / ratio;
   const toHz = m => m < knee / linear ? m * linear : knee * Math.exp(ratio * (m - knee / linear));
@@ -120,9 +121,12 @@ export function logMel(audio, { frames = 3000, mels = 128 } = {}) {
     power = [new Float64Array(201), new Float64Array(201)],
     total = frames * HOP;
   const at = i => { if (i < 0) i = -i; else if (i >= total) i = 2 * total - 2 - i; return i < audio.length ? audio[i] : 0; }; // edges are mirrored
-  const used = Math.min(frames, Math.ceil((audio.length + N) / HOP) + 1); let max = -Infinity; out.fill(-10);
+  const used = Math.min(frames, Math.ceil((audio.length + N) / HOP) + 1); let max = -Infinity;
+  out.fill(-10);
   for (let t = 0; t < used; t += 2) { // two frames in one transform: one as the real, one as the imaginary part
-    const a = t * HOP - N / 2, b = a + HOP; for (let i = 0; i < N; i++) { re[i] = at(a + i) * hann[i]; im[i] = at(b + i) * hann[i]; } fft(re, im);
+    const a = t * HOP - N / 2, b = a + HOP;
+    for (let i = 0; i < N; i++) { re[i] = at(a + i) * hann[i]; im[i] = at(b + i) * hann[i]; }
+    fft(re, im);
     for (let k = 0; k <= 200; k++) {
       const j = (N - k) % N, xr = (re[k] + re[j]) / 2, xi = (im[k] - im[j]) / 2, yr = (im[k] + im[j]) / 2, yi = (re[j] - re[k]) / 2;
       power[0][k] = xr * xr + xi * xi;

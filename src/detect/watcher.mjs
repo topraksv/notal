@@ -15,15 +15,17 @@ export function watchMeetings({ onReport, onError }) {
     ], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     child.stdin.on('error', () => {});
     readline.createInterface({ input: child.stdout }).on('line', line => {
-      let report; try { report = JSON.parse(line); } catch { return; }
-      failures = 0; onReport(report);
+      let report;
+      try { report = JSON.parse(line); } catch { return; }
+      failures = 0;
+      onReport(report);
     });
     child.stderr.on('data', d => { lastErr = (lastErr + d).slice(-2000); });
     const again = reason => {
       if (ended || stopped) return;
       ended = true; failures++;
       if (failures >= 3) onError(lastErr.trim() || reason);
-      retry = setTimeout(start, Math.min(60000, 2000 * 2 ** failures));
+      retry = setTimeout(start, Math.min(600000, 2000 * 2 ** Math.min(failures, 9)));
     };
     child.on('error', e => again(e.message));
     child.on('exit', code => again(`detector exit ${code}`));

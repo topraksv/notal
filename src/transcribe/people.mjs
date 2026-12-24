@@ -27,7 +27,9 @@ export function findPeople(windows, { least = 10 } = {}) {
   };
   for (const i of live) seek(i);
   for (;;) {
-    let i = null; for (const k of live) if (best[k] && (i === null || best[k][0] > best[i][0])) i = k; if (i === null) break;
+    let i = null;
+    for (const k of live) if (best[k] && (i === null || best[k][0] > best[i][0])) i = k;
+    if (i === null) break;
     const j = best[i][1], a = items[i], b = items[j];
     live.delete(j);
     for (const k of live) { if (k !== i) like[i][k] = like[k][i] += like[j][k]; }
@@ -55,7 +57,8 @@ export function findPeople(windows, { least = 10 } = {}) {
   // speaks in another part of the meeting may simply have a similar voice, and words under a wrong name are worse than one person under two.
   const around = (a, b) => { const own = [...new Set(b.windows)]; return own.filter(i => a.windows.some(k => Math.abs(k - i) <= 6)).length / own.length; };
   for (const b of [...kept].sort((x, y) => x.seconds - y.seconds)) {
-    if (kept.length < 2) continue; const [[near, a], [next] = [0]] = kept.filter(g => g !== b).map(g => [dot(g.mean, b.mean), g]).sort((x, y) => y[0] - x[0]);
+    if (kept.length < 2) continue;
+    const [[near, a], [next] = [0]] = kept.filter(g => g !== b).map(g => [dot(g.mean, b.mean), g]).sort((x, y) => y[0] - x[0]);
     if (near < 0.5 || near - next < 0.1 || b.seconds > a.seconds / 5 || seen(a, b) > new Set(b.windows).size / 4 || around(a, b) < 0.5) continue;
     // the large group keeps its own print, it is the clearer one
     kept.splice(kept.indexOf(b), 1); a.seconds += b.seconds; a.windows = [...a.windows, ...b.windows];
@@ -68,27 +71,33 @@ export function findPeople(windows, { least = 10 } = {}) {
     const taken = new Map(),
       list = w.voices.map(v => ({ v, like: v.print ? kept.map(g => dot(g.mean, v.print)) : null })).sort((a, b) => b.v.seconds - a.v.seconds);
     for (const { v, like } of list) {
-      v.person = null; v.sure = 0; if (!like || !kept.length) continue;
+      v.person = null; v.sure = 0;
+      if (!like || !kept.length) continue;
       const order = like.map((s, k) => [s, k]).sort((a, b) => b[0] - a[0]),
         free = order.filter(([s, k]) => !taken.has(k) || (s > 0.45 && taken.get(k) > 0.45)),
         [s, k] = free[0] ?? order[0];
-      v.person = k; v.sure = s - (free[1]?.[0] ?? 0); if (s < 0.2 && kept.length > 1) v.person = null; else taken.set(k, Math.max(taken.get(k) ?? 0, s));
+      v.person = k; v.sure = s - (free[1]?.[0] ?? 0);
+      if (s < 0.2 && kept.length > 1) v.person = null; else taken.set(k, Math.max(taken.get(k) ?? 0, s));
     }
   }
   const spoke = kept.map(() => Infinity);
   for (const w of windows)
     for (const v of w.voices) if (v.person !== null && v.seconds > 0.5) spoke[v.person] = Math.min(spoke[v.person], w.start + (v.runs[0]?.[0] ?? 0) * STEP);
   // new people are numbered in the order they first speak
-  const number = []; kept.map((g, k) => k).sort((a, b) => spoke[a] - spoke[b]).forEach((k, n) => { number[k] = n; });
+  const number = [];
+  kept.map((g, k) => k).sort((a, b) => spoke[a] - spoke[b]).forEach((k, n) => { number[k] = n; });
   for (const w of windows) for (const v of w.voices) if (v.person !== null) v.person = number[v.person];
-  const prints = []; kept.forEach((g, k) => { prints[number[k]] = Array.from(g.mean, x => +x.toFixed(4)); }); return { prints };
+  const prints = [];
+  kept.forEach((g, k) => { prints[number[k]] = Array.from(g.mean, x => +x.toFixed(4)); });
+  return { prints };
 }
 
 // How strongly each person is heard at every step of the meeting: both windows that cover a moment have a say, the one with it nearer to its middle more.
 export function timeline(windows, people, seconds) {
   const n = Math.ceil(seconds / STEP) + 1, heard = Array.from({ length: people }, () => new Float32Array(n)), weight = new Float32Array(n);
   for (const w of windows) {
-    const at = Math.round(w.start / STEP); for (let i = 0; i < 589 && at + i < n; i++) weight[at + i] += Math.min(i, 588 - i) + 20;
+    const at = Math.round(w.start / STEP);
+    for (let i = 0; i < 589 && at + i < n; i++) weight[at + i] += Math.min(i, 588 - i) + 20;
     for (const v of w.voices)
       if (v.person !== null && v.person !== undefined)
         for (const [a, b] of v.runs) for (let i = a; i < b && at + i < n; i++) heard[v.person][at + i] += Math.min(i, 588 - i) + 20;
@@ -107,8 +116,10 @@ export function speakers(words, heard) {
   };
   const list = words.map(w => ({ ...w, who: who(w) })), ends = w => /[.?!…]["”']?$/.test(w.text);
   // unheard words follow the word before, else the one after
-  let last = null; for (const w of list) { if (w.who === null && last && w.start - last.end < 1) w.who = last.who; if (w.who !== null) last = w; }
-  for (let i = list.length - 2; i >= 0; i--) if (list[i].who === null) list[i].who = list[i + 1].who; for (const w of list) w.who ??= 0;
+  let last = null;
+  for (const w of list) { if (w.who === null && last && w.start - last.end < 1) w.who = last.who; if (w.who !== null) last = w; }
+  for (let i = list.length - 2; i >= 0; i--) if (list[i].who === null) list[i].who = list[i + 1].who;
+  for (const w of list) w.who ??= 0;
   const out = []; let cur = [];
   const close = () => {
     if (!cur.length) return;
@@ -126,7 +137,8 @@ export function speakers(words, heard) {
     for (const o of out) o.open = false;
     cur = [];
   };
-  for (const w of list) { if (cur.length && w.start - cur.at(-1).end > 1.2) close(); cur.push(w); if (ends(w)) close(); } close();
+  for (const w of list) { if (cur.length && w.start - cur.at(-1).end > 1.2) close(); cur.push(w); if (ends(w)) close(); }
+  close();
   return out.map(({ who, words }) => ({
     who, start: words[0].start, end: words.at(-1).end, text: words.map(w => w.text).join(' '),
     words: words.map(({ text, start, end, p }) => [text, start, end, p]),

@@ -20,7 +20,9 @@ test('every file that is asked for is there', () => {
 test('pages for the window use nothing that only Node has', () => {
   const seen = new Set(), visit = f => {
     if (seen.has(f) || /node_modules/.test(f)) return;
-    seen.add(f); const text = read(f); assert.doesNotMatch(text, /from 'node:|from 'electron'/, f);
+    seen.add(f);
+    const text = read(f);
+    assert.doesNotMatch(text, /from 'node:|from 'electron'/, f);
     for (const [, to] of text.matchAll(/(?:from |src=|new Worker\()['"]([^'"]+\.mjs)['"]/g)) visit(path.join(path.dirname(f), to));
   };
   for (const f of files) if (f.endsWith('.html')) visit(f);
