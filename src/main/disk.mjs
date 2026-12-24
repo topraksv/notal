@@ -4,7 +4,10 @@ import fs from 'node:fs';
 const MB = 2 ** 20, WARN = 2048 * MB, BLIND = 600 * MB, FULL = 150 * MB, START = 1024 * MB;
 
 // perHour: GB of a recording in an hour. onLow(minutes), onNoPicture(atStart), onFull(): each at most once.
-export function watchDisk({ folder, perHour, onLow, onNoPicture, onFull, space = async f => { const s = await fs.promises.statfs(f); return s.bavail * s.bsize; } }) {
+export function watchDisk({ folder, perHour, onLow, onNoPicture, onFull, space = async f => {
+  const s = await fs.promises.statfs(f);
+  return s.bavail * s.bsize;
+} }) {
   let low = false, blind = false, over = false, first = true;
   async function look() {
     const free = await space(folder).catch(() => null); if (free === null || over) return; const start = first; first = false;

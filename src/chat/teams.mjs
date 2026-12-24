@@ -77,7 +77,9 @@ export function readMeetings(dir = path.join(process.env.LOCALAPPDATA ?? '', CAC
 export function participants(meeting, { from, to }) {
   const own = new Set(meeting.messages.filter(m => m.mine).map(m => m.sender));
   const called = meeting.calls.filter(c => c.type === 'ended' && c.at >= from).slice(0, 1).flatMap(c => c.attendees.map(a => a.name));
-  return [...new Set([...called, ...meeting.messages.filter(m => m.at >= from && m.at <= to).map(m => m.sender)].filter(n => n && n !== 'Bilinmeyen' && !own.has(n)))];
+  return [...new Set([
+    ...called, ...meeting.messages.filter(m => m.at >= from && m.at <= to).map(m => m.sender),
+  ].filter(n => n && n !== 'Bilinmeyen' && !own.has(n)))];
 }
 
 // The meeting that was on during a recording: its call overlaps the recording, or it has the name seen on the window and was active then.

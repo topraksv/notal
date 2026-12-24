@@ -9,7 +9,10 @@ const answer = record => api.answer({ record, edited, name: $('name').value, sou
 api.on('ask', ({ app, name, sources, lang, motion }) => {
   const t = strings(lang); document.documentElement.lang = lang; document.documentElement.toggleAttribute('data-still', !motion);
   $('title').textContent = app ? `${app} ${t.askTitle}` : t.askManual;
-  $('l-name').textContent = t.askName; $('l-source').textContent = t.askSource; $('yes').firstChild.textContent = t.recordNow; $('no').firstChild.textContent = t.notNow;
+  $('l-name').textContent = t.askName;
+  $('l-source').textContent = t.askSource;
+  $('yes').firstChild.textContent = t.recordNow;
+  $('no').firstChild.textContent = t.notNow;
   $('name').value = name; $('source').replaceChildren(...sources.map(s => new Option(s.name, s.id)));
   api.resize(document.querySelector('form').offsetHeight);
 });

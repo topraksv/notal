@@ -12,5 +12,9 @@ export const make = (tag, props = {}, ...kids) => {
 export const put = (e, text) => { if (e.textContent !== text) e.textContent = text; };
 
 const SVG = 'http://www.w3.org/2000/svg';
-export const svg = (name, set = {}) => { const e = document.createElementNS(SVG, name); for (const [k, v] of Object.entries(set)) e.setAttribute(k, v); return e; };
+export const svg = (name, set = {}) => {
+  const e = document.createElementNS(SVG, name);
+  for (const [k, v] of Object.entries(set)) e.setAttribute(k, v);
+  return e;
+};
 export const icon = name => { const e = svg('svg'); e.append(svg('use', { href: `#i-${name}` })); return e; };

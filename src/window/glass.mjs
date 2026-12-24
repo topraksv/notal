@@ -3,31 +3,57 @@
 import { svg } from './dom.mjs';
 
 function bend(w, h, radius, rim) {
-  const c = new OffscreenCanvas(w, h), x = c.getContext('2d'), image = x.createImageData(w, h), d = image.data, r = Math.min(radius, w / 2, h / 2), edge = Math.min(rim, r);
+  const c = new OffscreenCanvas(w, h),
+    x = c.getContext('2d'),
+    image = x.createImageData(w, h),
+    d = image.data,
+    r = Math.min(radius, w / 2, h / 2),
+    edge = Math.min(rim, r);
   for (let j = 0, i = 0; j < h; j++) for (let k = 0; k < w; k++, i += 4) {
     const px = k + 0.5 - w / 2, py = j + 0.5 - h / 2, qx = Math.abs(px) - (w / 2 - r), qy = Math.abs(py) - (h / 2 - r);
     let nx = 0, ny = 0, deep;
-    if (qx > 0 && qy > 0) { const l = Math.hypot(qx, qy); deep = r - l; nx = qx / l; ny = qy / l; } else if (qx > qy) { deep = r - qx; nx = 1; } else { deep = r - qy; ny = 1; }
+    if (qx > 0 && qy > 0) {
+      const l = Math.hypot(qx, qy);
+      deep = r - l;
+      nx = qx / l;
+      ny = qy / l;
+    } else if (qx > qy) { deep = r - qx; nx = 1; } else { deep = r - qy; ny = 1; }
     const s = Math.max(0, 1 - Math.max(0, deep) / edge), m = 1 - Math.sqrt(1 - Math.min(1, s) ** 2); // the slope of a round rim
     d[i] = 128 - Math.sign(px) * nx * m * 127; d[i + 1] = 128 - Math.sign(py) * ny * m * 127; d[i + 2] = 128; d[i + 3] = 255;
   }
   x.putImageData(image, 0, 0); return c;
 }
-const url = async c => { const bytes = new Uint8Array(await (await c.convertToBlob()).arrayBuffer()); let s = ''; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768)); return `data:image/png;base64,${btoa(s)}`; };
+const url = async c => {
+  const bytes = new Uint8Array(await (await c.convertToBlob()).arrayBuffer());
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return `data:image/png;base64,${btoa(s)}`;
+};
 
 let defs, count = 0; const panes = new Map();
 
 // data-rim: how wide the bent edge is; data-bend: how far it reaches, in pixels.
 function add(pane) {
   if (!defs) document.body.append(defs = svg('svg', { width: 0, height: 0 }));
-  const id = `lens-${++count}`, image = svg('feImage', { x: 0, y: 0, preserveAspectRatio: 'none', result: 'map' }), filter = svg('filter', { id, filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', x: 0, y: 0, 'color-interpolation-filters': 'sRGB' });
-  filter.append(image, svg('feDisplacementMap', { in: 'SourceGraphic', in2: 'map', scale: pane.dataset.bend ?? 36, xChannelSelector: 'R', yChannelSelector: 'G' })); defs.append(filter);
+  const id = `lens-${++count}`,
+    image = svg('feImage', { x: 0, y: 0, preserveAspectRatio: 'none', result: 'map' }),
+    filter = svg('filter', { id, filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', x: 0, y: 0, 'color-interpolation-filters': 'sRGB' });
+  filter.append(image, svg('feDisplacementMap', {
+    in: 'SourceGraphic', in2: 'map', scale: pane.dataset.bend ?? 36, xChannelSelector: 'R', yChannelSelector: 'G',
+  }));
+  defs.append(filter);
   const one = { image, filter, made: '', timer: 0 }; panes.set(pane, one);
   new ResizeObserver(() => {
     const w = pane.offsetWidth, h = pane.offsetHeight; if (!w || !h) return;
     for (const e of [image, filter]) { e.setAttribute('width', w); e.setAttribute('height', h); }
     const key = `${w} ${h}`; if (key === one.made) return; clearTimeout(one.timer); // while it changes size the old map is stretched
-    one.timer = setTimeout(async () => { one.made = key; const map = await url(bend(w, h, parseFloat(getComputedStyle(pane).borderTopLeftRadius) || 0, Number(pane.dataset.rim ?? 14))); if (one.made !== key) return; image.setAttribute('href', map); pane.style.setProperty('--lens', `url(#${id})`); }, one.made ? 90 : 0);
+    one.timer = setTimeout(async () => {
+      one.made = key;
+      const map = await url(bend(w, h, parseFloat(getComputedStyle(pane).borderTopLeftRadius) || 0, Number(pane.dataset.rim ?? 14)));
+      if (one.made !== key) return;
+      image.setAttribute('href', map);
+      pane.style.setProperty('--lens', `url(#${id})`);
+    }, one.made ? 90 : 0);
   }).observe(pane);
 }
 

@@ -8,21 +8,39 @@ import { forget, load, newNotes, writeTexts } from './record.mjs';
 import { carry, cased, corrected, respell, sameVoices } from './corrections.mjs';
 import { labels } from './known.mjs';
 
-const GB = 2 ** 30, NEED = { transcribe: 3 * GB, summarize: 6 * GB }, FLOOR = GB, PATIENCE = 600; // free memory a model is started with, and below which it is ended before the computer begins to crawl
+// free memory a model is started with, and below which it is ended before the computer begins to crawl
+const GB = 2 ** 30, NEED = { transcribe: 3 * GB, summarize: 6 * GB }, FLOOR = GB, PATIENCE = 600;
 
 // Where the bar of a step begins and what it does until the model speaks up for the first time.
-const begin = step => ({ progress: 0, ...(step === 'keep' ? { next: 0.9, ms: 6000 } : { next: 0.06, ms: 9000 }), told: Date.now(), base: null, since: Date.now() });
+const begin = step => ({
+  progress: 0, ...(step === 'keep' ? { next: 0.9, ms: 6000 } : { next: 0.06, ms: 9000 }), told: Date.now(), base: null, since: Date.now(),
+});
 
 // How sure the speech model was of a sentence, 0 to 1. The summary takes no decision and no task from a sentence it hardly understood.
 const sureOf = words => (words?.length ? { sure: +(words.reduce((s, w) => s + w[3], 0) / words.length).toFixed(2) } : {});
 
 export class Jobs {
-  // settings(): current settings. busy(): true while a meeting is recorded. calm(): true during a meeting that is not recorded; a transcript that begins then is left to the processor. The summary needs the graphics chip, and what is already on it is done sooner than it could move. names(): words for the speakers. voices(): the people known by voice.
-  // engine(task, job, options): runs a model. sound: keeps and restores it. learn(print): the user's own voice. first(): the models were never built for this computer. onDone(dir): a new transcript is ready, and the summary if there is to be one. onNamed(dir): the folder may get its final name now, returns the folder. onLost(): a folder was moved while its job was waiting.
-  constructor(o) { Object.assign(this, { onNamed: d => d, onDone() {}, learn() {}, log() {}, first: () => false, calm: () => false, free: os.freemem }, o, { queue: [], now: null, quitting: false }); }
+  // settings(): current settings. busy(): true while a meeting is recorded. calm(): true during a meeting that is not recorded; a transcript that begins
+  // then is left to the processor. The summary needs the graphics chip, and what is already on it is done sooner than it could move. names(): words for the
+  // speakers. voices(): the people known by voice.
+  // engine(task, job, options): runs a model. sound: keeps and restores it. learn(print): the user's own voice. first(): the models were never built for
+  // this computer. onDone(dir): a new transcript is ready, and the summary if there is to be one. onNamed(dir): the folder may get its final name now,
+  // returns the folder. onLost(): a folder was moved while its job was waiting.
+  constructor(o) {
+    Object.assign(this, {
+      onNamed: d => d, onDone() {}, learn() {}, log() {}, first: () => false, calm: () => false, free: os.freemem,
+    }, o, { queue: [], now: null, quitting: false });
+  }
 
   // Closing the app is not a failed try.
-  quit() { if (this.quitting) return; this.quitting = true; if (this.now) { try { writeInfo(this.now.dir, { tries: Math.max(0, (readInfo(this.now.dir).tries ?? 1) - 1) }); } catch { /* folder gone */ } this.now.engine?.stop(); } }
+  quit() {
+    if (this.quitting) return;
+    this.quitting = true;
+    if (this.now) {
+      try { writeInfo(this.now.dir, { tries: Math.max(0, (readInfo(this.now.dir).tries ?? 1) - 1) }); } catch { /* folder gone */ }
+      this.now.engine?.stop();
+    }
+  }
 
   // running: the engine that has been listening since the meeting began. facts: settles once name, people and chat are known.
   add(dir, steps = left(dir) ?? ALL, running = null, facts = null) {
@@ -43,36 +61,76 @@ export class Jobs {
       writeInfo(dir, { tries: (readInfo(dir).tries ?? 0) + 1 });
       for (const [i, step] of steps.entries()) {
         if (!running) await this.idle(); Object.assign(this.now, { step, ...begin(step) }); this.onChange();
-        await this[step](dir, running); running = null; if (step === 'transcript') { this.now.dir = dir = await this.onNamed(dir); } writeInfo(dir, { todo: steps.slice(i + 1) }); this.onChange();
+        await this[step](dir, running);
+        running = null;
+        if (step === 'transcript') { this.now.dir = dir = await this.onNamed(dir); }
+        writeInfo(dir, { todo: steps.slice(i + 1) });
+        this.onChange();
       }
       writeInfo(dir, { error: null, todo: [] }); if (steps.includes('transcript')) this.onDone(dir);
     } catch (e) {
       if (this.quitting) return; console.error(e); this.log(`job ${e.message}`);
-      if (!fs.existsSync(dir)) this.onLost(); else try { writeInfo(dir, { error: String(e.message).split('\n')[0].slice(0, 300) }); } catch { /* folder removed meanwhile */ }
+      if (!fs.existsSync(dir)) this.onLost(); else try {
+        writeInfo(dir, { error: String(e.message).split('\n')[0].slice(0, 300) });
+      } catch { /* folder removed meanwhile */ }
     }
     this.now = null; this.onChange(); this.next();
   }
 
   // Waits for free memory; after ten minutes the recording steps aside for the next one and can be tried again.
   async space(need) {
-    if (this.free() >= need) return; const tell = short => { if (this.now) { this.now.short = short; this.onChange(); } }; this.log(`memory: ${(this.free() / GB).toFixed(1)} GB free`); tell(true);
-    for (let seconds = 0; this.free() < need; seconds++) { if (this.quitting || seconds > PATIENCE) throw new Error('memory'); await new Promise(r => setTimeout(r, 1000)); } tell(false);
+    if (this.free() >= need) return;
+    const tell = short => { if (this.now) { this.now.short = short; this.onChange(); } };
+    this.log(`memory: ${(this.free() / GB).toFixed(1)} GB free`);
+    tell(true);
+    for (let seconds = 0; this.free() < need; seconds++) {
+      if (this.quitting || seconds > PATIENCE) throw new Error('memory');
+      await new Promise(r => setTimeout(r, 1000));
+    }
+    tell(false);
   }
 
-  // at: how far the model is with its part, next: how far it will be after the piece it begins now, in about ms. The bar never goes back: a model that starts again takes over where the bar stands.
+  // at: how far the model is with its part, next: how far it will be after the piece it begins now, in about ms. The bar never goes back: a model that
+  // starts again takes over where the bar stands.
   progress = p => {
-    const n = this.now; if (!n) return; const { at, next = at, ms = 0 } = typeof p === 'number' ? { at: p } : p, shown = along(n); if (n.base === null) Object.assign(n, { base: shown, since: Date.now() });
-    const place = x => n.base + (1 - n.base) * x; n.progress = Math.max(shown, place(at)); n.next = Math.max(n.progress, place(next)); n.ms = ms; n.told = Date.now(); this.onChange(true);
+    const n = this.now;
+    if (!n) return;
+    const { at, next = at, ms = 0 } = typeof p === 'number' ? { at: p } : p, shown = along(n);
+    if (n.base === null) Object.assign(n, { base: shown, since: Date.now() });
+    const place = x => n.base + (1 - n.base) * x;
+    n.progress = Math.max(shown, place(at));
+    n.next = Math.max(n.progress, place(next));
+    n.ms = ms;
+    n.told = Date.now();
+    this.onChange(true);
   };
-  opening = on => { const now = on && this.first(); if (this.now && Boolean(this.now.opening) !== now) { Object.assign(this.now, { opening: now, ...(now ? { progress: along(this.now), next: 0.4, ms: 150000, told: Date.now() } : {}) }); this.onChange(); } };
+  opening = on => {
+    const now = on && this.first();
+    if (this.now && Boolean(this.now.opening) !== now) {
+      Object.assign(this.now, { opening: now, ...(now ? { progress: along(this.now), next: 0.4, ms: 150000, told: Date.now() } : {}) });
+      this.onChange();
+    }
+  };
 
-  // Runs a model. When a recording begins or memory runs short it gives way and starts again afterwards; the steps already done are kept. A graphics driver that fails gets no second chance: then the processor does the work.
+  // Runs a model. When a recording begins or memory runs short it gives way and starts again afterwards; the steps already done are kept. A graphics driver
+  // that fails gets no second chance: then the processor does the work.
   async run(task, job, running = null) {
-    const devices = [undefined, 'CPU'], options = { onProgress: this.progress, onOpening: this.opening, onLog: text => this.log(text) }; let on = running, need = NEED[task], last; running?.listen?.(options);
+    const devices = [undefined, 'CPU'], options = { onProgress: this.progress, onOpening: this.opening, onLog: text => this.log(text) };
+    let on = running, need = NEED[task], last;
+    running?.listen?.(options);
     while (on || devices.length) {
       if (!on) { await this.space(need); if (this.now) this.now.base = null; } // it goes on where an earlier one was: the time left is measured from there
-      const place = task === 'transcribe' && (devices[0] || this.calm()) ? { device: 'CPU', stay: true } : { device: devices[0] }, mine = on ?? this.engine(task, { ...job, ...place }, options), own = mine !== running; let gaveWay = false; if (this.now) this.now.engine = mine;
-      const watch = setInterval(() => { if (gaveWay) return; const short = this.free() < FLOOR; if (short) { need += GB; this.log(`memory: ${task} ended`); } if (short || this.busy()) { gaveWay = true; mine.stop(); } }, 1000);
+      const place = task === 'transcribe' && (devices[0] || this.calm()) ? { device: 'CPU', stay: true } : { device: devices[0] },
+        mine = on ?? this.engine(task, { ...job, ...place }, options),
+        own = mine !== running;
+      let gaveWay = false;
+      if (this.now) this.now.engine = mine;
+      const watch = setInterval(() => {
+        if (gaveWay) return;
+        const short = this.free() < FLOOR;
+        if (short) { need += GB; this.log(`memory: ${task} ended`); }
+        if (short || this.busy()) { gaveWay = true; mine.stop(); }
+      }, 1000);
       try { return await mine.done; }
       catch (e) { if (this.quitting) throw e; if (!gaveWay) { last = e; this.log(`${task} ${own ? devices.shift() ?? 'default' : 'live'}: ${e.message}`); } }
       finally { clearInterval(watch); this.opening(false); if (this.now) this.now.engine = null; }
@@ -83,29 +141,62 @@ export class Jobs {
 
   // What the speech model should know: names and words of this meeting. The same when it runs during the meeting, so that it can go on where it was.
   hearing(dir) {
-    const info = readInfo(dir), s = this.settings(), words = [s.terms, ...s.spellings.map(x => x.to), ...this.voices().filter(v => !v.me).map(v => v.name), ...(info.people ?? []).slice(0, 25), info.name];
-    return { pcm: fileOf(dir, 'sound'), journal: fileOf(dir, 'steps'), language: info.speech ?? s.speech, terms: [...new Set(words.map(x => String(x ?? '').trim()).filter(Boolean))].join(', '), room: Boolean(info.room), me: this.voices().find(v => v.me)?.print ?? null };
+    const info = readInfo(dir),
+      s = this.settings(),
+      words = [s.terms, ...s.spellings.map(x => x.to), ...this.voices().filter(v => !v.me).map(v => v.name), ...(info.people ?? []).slice(0, 25), info.name];
+    return {
+      pcm: fileOf(dir, 'sound'), journal: fileOf(dir, 'steps'), language: info.speech ?? s.speech,
+      terms: [...new Set(words.map(x => String(x ?? '').trim()).filter(Boolean))].join(', '), room: Boolean(info.room),
+      me: this.voices().find(v => v.me)?.print ?? null,
+    };
   }
 
   async restore(dir) { await this.sound.restore(dir); fs.rmSync(fileOf(dir, 'steps'), { force: true }); }
 
   async transcript(dir, running) {
     if (!has(dir, 'sound')) return; const { phrases, prints, alone } = await this.run('transcribe', this.hearing(dir), running); await this.now?.facts;
-    const info = readInfo(dir), { me, room, ...words } = this.names(), known = this.voices().filter(v => !v.me), far = [...new Set([...Object.keys(prints), ...phrases.map(p => String(p.who))])].filter(k => /^\d+$/.test(k)).map(Number).sort((a, b) => a - b);
-    const theirs = labels(far.map(k => prints[k]), known, { ...words, ...(info.added ? { others: `${words.speaker} 1` } : {}), people: info.people }), here = Object.keys(prints).filter(k => k.startsWith('room')), near = labels(here.map(k => prints[k]), known, { others: `${room} 1`, speaker: room });
+    const info = readInfo(dir),
+      { me, room, ...words } = this.names(),
+      known = this.voices().filter(v => !v.me),
+      far = [...new Set([...Object.keys(prints), ...phrases.map(p => String(p.who))])].filter(k => /^\d+$/.test(k)).map(Number).sort((a, b) => a - b);
+    const theirs = labels(far.map(k => prints[k]), known, { ...words, ...(info.added ? { others: `${words.speaker} 1` } : {}), people: info.people }),
+      here = Object.keys(prints).filter(k => k.startsWith('room')),
+      near = labels(here.map(k => prints[k]), known, { others: `${room} 1`, speaker: room });
     const names = { me, ...Object.fromEntries(far.map((k, i) => [k, theirs[i]])), ...Object.fromEntries(here.map((k, i) => [k, near[i]])) };
-    const machine = { language: info.speech ?? this.settings().speech, phrases: phrases.map(p => ({ c: p.c, who: String(p.who ?? 'other'), start: +p.start.toFixed(2), end: +p.end.toFixed(2), text: respell(p.text, [...cased(this.settings().terms), ...this.settings().spellings]), ...sureOf(p.words) })), prints, names: phrases.some(p => p.who === null) ? { ...names, other: words.others } : names };
-    const { machine: before, edits, notes } = load(dir); writeJson(dir, 'edits', before ? carry(before, edits, machine) : []); if (before && notes) writeJson(dir, 'notes', follow(notes, sameVoices(before, machine), corrected(before, edits).names)); writeJson(dir, 'machine', machine); forget(dir); writeTexts(dir, this.settings().lang);
+    const machine = {
+      language: info.speech ?? this.settings().speech,
+      phrases: phrases.map(p => ({
+        c: p.c, who: String(p.who ?? 'other'), start: +p.start.toFixed(2), end: +p.end.toFixed(2),
+        text: respell(p.text, [...cased(this.settings().terms), ...this.settings().spellings]), ...sureOf(p.words),
+      })),
+      prints, names: phrases.some(p => p.who === null) ? { ...names, other: words.others } : names,
+    };
+    const { machine: before, edits, notes } = load(dir);
+    writeJson(dir, 'edits', before ? carry(before, edits, machine) : []);
+    if (before && notes) writeJson(dir, 'notes', follow(notes, sameVoices(before, machine), corrected(before, edits).names));
+    writeJson(dir, 'machine', machine);
+    forget(dir);
+    writeTexts(dir, this.settings().lang);
     if (alone >= 60 && !info.added) this.learn(prints.me); fs.rmSync(fileOf(dir, 'steps'), { force: true });
   }
 
   async summary(dir) {
     const { machine, edits } = load(dir), { lang, summary } = this.settings(); if (!(summary || readInfo(dir).wanted) || !machine?.phrases.length) return;
     if (load(dir).notes?.by === 'claude' && !readInfo(dir).wanted) return; // Claude's summary is only replaced when the user asks for it
-    const info = readInfo(dir), { phrases, names } = corrected(machine, edits), start = Date.parse(info.start ?? Date.now()), end = Math.max(...phrases.map(p => p.end)), chat = (readJson(dir, 'talk') ?? []).map(m => ({ at: Math.max(0, Math.min(end, (Date.parse(m.at) - start) / 1000)), who: m.who, text: m.text, chat: true }));
+    const info = readInfo(dir),
+      { phrases, names } = corrected(machine, edits),
+      start = Date.parse(info.start ?? Date.now()),
+      end = Math.max(...phrases.map(p => p.end)),
+      chat = (readJson(dir, 'talk') ?? []).map(m => ({
+        at: Math.max(0, Math.min(end, (Date.parse(m.at) - start) / 1000)), who: m.who, text: m.text, chat: true,
+      }));
     const lines = [...phrases.map(p => ({ at: p.start, who: names[p.who] ?? p.who, text: p.text, sure: p.sure })), ...chat].sort((a, b) => a.at - b.at);
-    const found = await this.run('summarize', { title: info.name, start: info.start, lang, me: names.me ?? this.names().me, people: [...new Set([...Object.values(names), ...(info.people ?? [])])], lines });
-    writeJson(dir, 'notes', merge(load(dir).notes, { ...found, from: markOf(phrases) }, names)); newNotes(dir); writeTexts(dir, lang); // the user may have corrected something meanwhile
+    const found = await this.run('summarize', {
+      title: info.name, start: info.start, lang, me: names.me ?? this.names().me, people: [...new Set([...Object.values(names), ...(info.people ?? [])])],
+      lines,
+    });
+    // the user may have corrected something meanwhile
+    writeJson(dir, 'notes', merge(load(dir).notes, { ...found, from: markOf(phrases) }, names)); newNotes(dir); writeTexts(dir, lang);
   }
 
   // An added file has its sound in the copy of that file.

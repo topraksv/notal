@@ -5,8 +5,17 @@ import { toSpeechRate } from './resample.mjs';
 
 const RATE = 16000, BLOCK = RATE * 10; let go;
 const block = new Int16Array(BLOCK * 2); let n = 0, total = 0;
-async function send(seconds) { const part = block.slice(0, n * 2); total += n; n = 0; const taken = new Promise(done => { go = done; }); postMessage({ sound: part, progress: Math.min(1, total / RATE / seconds) }, [part.buffer]); await taken; }
-async function write(samples, seconds) { for (const x of samples) { block[n * 2 + 1] = Math.max(-1, Math.min(1, x)) * 32767; if (++n === BLOCK) await send(seconds); } }
+async function send(seconds) {
+  const part = block.slice(0, n * 2);
+  total += n;
+  n = 0;
+  const taken = new Promise(done => { go = done; });
+  postMessage({ sound: part, progress: Math.min(1, total / RATE / seconds) }, [part.buffer]);
+  await taken;
+}
+async function write(samples, seconds) {
+  for (const x of samples) { block[n * 2 + 1] = Math.max(-1, Math.min(1, x)) * 32767; if (++n === BLOCK) await send(seconds); }
+}
 
 async function read(file) {
   const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(file) }), track = await input.getPrimaryAudioTrack().catch(() => null);
@@ -14,10 +23,15 @@ async function read(file) {
   const seconds = await input.computeDuration(); postMessage({ seconds });
   let convert = null, rate = 0, written = 0, part = new Float32Array(0);
   for await (const sample of new AudioSampleSink(track).samples()) {
-    const { numberOfFrames: frames, numberOfChannels: channels, sampleRate, timestamp } = sample, mono = new Float32Array(frames); if (part.length < frames) part = new Float32Array(frames);
-    for (let c = 0; c < channels; c++) { sample.copyTo(part, { planeIndex: c, format: 'f32-planar' }); for (let i = 0; i < frames; i++) mono[i] += part[i] / channels; }
+    const { numberOfFrames: frames, numberOfChannels: channels, sampleRate, timestamp } = sample, mono = new Float32Array(frames);
+    if (part.length < frames) part = new Float32Array(frames);
+    for (let c = 0; c < channels; c++) {
+      sample.copyTo(part, { planeIndex: c, format: 'f32-planar' });
+      for (let i = 0; i < frames; i++) mono[i] += part[i] / channels;
+    }
     sample.close(); if (rate !== sampleRate) { convert = toSpeechRate(sampleRate); rate = sampleRate; }
-    const gap = Math.round(timestamp * RATE) - written; if (gap > RATE / 10) { await write(new Float32Array(gap), seconds); written += gap; } // the sound may start later than the picture, or pause
+    // the sound may start later than the picture, or pause
+    const gap = Math.round(timestamp * RATE) - written; if (gap > RATE / 10) { await write(new Float32Array(gap), seconds); written += gap; }
     const out = convert(mono); await write(out, seconds); written += out.length;
   }
   if (n) await send(seconds); if (!total) throw new Error('sound');

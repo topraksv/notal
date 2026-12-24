@@ -6,7 +6,8 @@ import { test } from 'node:test';
 import { strings } from '../src/shared/strings.mjs';
 
 const ROOT = path.join(import.meta.dirname, '..'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const files = ['src', 'tools', 'test'].flatMap(d => fs.readdirSync(path.join(ROOT, d), { recursive: true }).map(f => path.join(d, f))).filter(f => /\.(mjs|cjs|js|html)$/.test(f));
+const files = ['src', 'tools', 'test'].flatMap(d => fs.readdirSync(path.join(ROOT, d), { recursive: true }).map(f => path.join(d, f)))
+  .filter(f => /\.(mjs|cjs|js|html)$/.test(f));
 
 test('every file that is asked for is there', () => {
   const wanted = /(?:from|import|import\(|href=|src=|new Worker\(|addModule\(|join\(import\.meta\.dirname,) ?['"]([^'"#$]+\.\w+)['"]/g;
@@ -43,5 +44,6 @@ test('both languages have the same texts, every one is used, and none is missing
 
 test('every message to the window has a channel the window may hear', () => {
   const open = read('src/main/preload.cjs').match(/\[('state'[^\]]*)\]/)[1].match(/[\w:]+/g);
-  for (const f of files) if (/src.main.*\.mjs$/.test(f)) for (const [, channel] of read(f).matchAll(/\.send\('([\w:]+)'/g)) assert.ok(open.includes(channel), channel);
+  for (const f of files)
+    if (/src.main.*\.mjs$/.test(f)) for (const [, channel] of read(f).matchAll(/\.send\('([\w:]+)'/g)) assert.ok(open.includes(channel), channel);
 });

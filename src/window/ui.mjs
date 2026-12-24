@@ -18,12 +18,19 @@ let state = null, recorder = null, open = null, playing = null, visible = true, 
 
 // ---- background and logo ----
 
-const scene = new Backdrop($('backdrop'), () => { const b = $('action').getBoundingClientRect(); return b.width && !root.classList.contains('opening') ? [b.x + b.width / 2, b.y + b.height / 2, b.width / 2] : null; }); 
+const scene = new Backdrop($('backdrop'), () => {
+  const b = $('action').getBoundingClientRect();
+  return b.width && !root.classList.contains('opening') ? [b.x + b.width / 2, b.y + b.height / 2, b.width / 2] : null;
+}); 
 $('brand').innerHTML = lockup(); const sides = $('brand').querySelectorAll('.sides rect');
-// Fewer frames while a model works or the window is not in front. Behind a meeting the scene stands still: drawing it takes most of a processor core, and the words need that.
+// Fewer frames while a model works or the window is not in front. Behind a meeting the scene stands still: drawing it takes most of a processor core, and
+// the words need that.
 function pace() {
-  const busy = state?.recordings.some(r => r.job && r.job.step !== 'queued'), front = document.hasFocus(), meeting = ['recording', 'saving', 'live'].includes(state?.phase);
-  scene.set({ calm: open === null ? 0 : 1, warm: state?.phase === 'recording' ? 1 : 0 }); scene.run(!visible || !state?.settings.motion || (meeting && !front) ? 0 : !front || busy ? 15 : meeting ? 20 : 30);
+  const busy = state?.recordings.some(r => r.job && r.job.step !== 'queued'),
+    front = document.hasFocus(),
+    meeting = ['recording', 'saving', 'live'].includes(state?.phase);
+  scene.set({ calm: open === null ? 0 : 1, warm: state?.phase === 'recording' ? 1 : 0 });
+  scene.run(!visible || !state?.settings.motion || (meeting && !front) ? 0 : !front || busy ? 15 : meeting ? 20 : 30);
 }
 addEventListener('focus', pace); addEventListener('blur', pace);
 
@@ -36,9 +43,11 @@ const wantsDark = theme => (theme === 'auto' ? prefersDark.matches : theme === '
 let painted = null;
 function paint(dark, from) {
   const theme = dark ? 'dark' : 'light'; if (painted === theme) return; painted = theme; // the attribute changes a moment later, so it cannot tell
-  const flip = () => { root.dataset.theme = theme; labelTheme(); colours = null; scene.set({ dark: dark ? 1 : 0 }); }; if (!root.dataset.theme || !state?.settings.motion || !visible) return flip();
+  const flip = () => { root.dataset.theme = theme; labelTheme(); colours = null; scene.set({ dark: dark ? 1 : 0 }); };
+  if (!root.dataset.theme || !state?.settings.motion || !visible) return flip();
   const b = (from ?? $('theme-switch')).getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2;
-  for (const [k, v] of Object.entries({ x, y, r: Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) })) root.style.setProperty(`--${k}`, `${v}px`);
+  for (const [k, v] of Object.entries({ x, y, r: Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) }))
+    root.style.setProperty(`--${k}`, `${v}px`);
   document.startViewTransition(flip).ready.catch(() => {}); // a second switch cuts the first one short
 }
 function labelTheme() { const b = $('theme-switch'); b.title = root.dataset.theme === 'dark' ? t.toLight : t.toDark; b.ariaLabel = b.title; }
@@ -49,31 +58,60 @@ $('theme-switch').onclick = e => setTheme(root.dataset.theme === 'dark' ? 'light
 // ---- list ----
 
 const locale = () => (state.settings.lang === 'en' ? 'en-GB' : 'tr-TR');
-const dayOf = d => { const a = new Date(d).setHours(0, 0, 0, 0), today = new Date().setHours(0, 0, 0, 0), n = Math.round((today - a) / 864e5); return n === 0 ? t.today : n === 1 ? t.yesterday : new Date(d).toLocaleDateString(locale(), { day: 'numeric', month: 'long' }); };
+const dayOf = d => {
+  const a = new Date(d).setHours(0, 0, 0, 0), today = new Date().setHours(0, 0, 0, 0), n = Math.round((today - a) / 864e5);
+  return n === 0 ? t.today : n === 1 ? t.yesterday : new Date(d).toLocaleDateString(locale(), { day: 'numeric', month: 'long' });
+};
 const timeOf = d => new Date(d).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
-const length = s => { if (!s) return ''; const m = Math.round(s / 60), h = Math.floor(m / 60); return s < 60 ? `${s} ${t.seconds}` : [h && `${h} ${t.hours}`, m % 60 && `${m % 60} ${t.minutes}`].filter(Boolean).join(' '); };
+const length = s => {
+  if (!s) return '';
+  const m = Math.round(s / 60), h = Math.floor(m / 60);
+  return s < 60 ? `${s} ${t.seconds}` : [h && `${h} ${t.hours}`, m % 60 && `${m % 60} ${t.minutes}`].filter(Boolean).join(' ');
+};
 const inRecording = () => state.phase === 'recording', jobText = (j, brief) => (j.step !== 'queued' && inRecording() ? t.pausedNote : textOf(j, t, brief));
 
 let listed = '', known = null; // what the list shows now; ids seen before
 function renderList() {
-  const key = JSON.stringify([state.recordings.map(r => [r.id, r.name, r.seconds, r.job?.step, r.job?.opening, r.error, r.todo]), inRecording(), state.settings.lang, new Date().toDateString()]);
+  const key = JSON.stringify([
+    state.recordings.map(r => [r.id, r.name, r.seconds, r.job?.step, r.job?.opening, r.error, r.todo]), inRecording(), state.settings.lang,
+    new Date().toDateString(),
+  ]);
   if (key !== listed) {
     listed = key;
     $('list').replaceChildren(...(state.recordings.length ? state.recordings.map(r => {
-      const b = make('button', { className: known && !known.has(r.id) ? 'item new' : 'item', onclick: () => select(r.id) }, make('b', { textContent: r.name, title: r.name }), make('span', { className: r.job ? 'job' : '', textContent: r.job ? jobText(r.job, true) : r.error ? t.failed : r.todo ? t.stopped : [dayOf(r.start), timeOf(r.start), length(r.seconds)].filter(Boolean).join(' · ') }));
+      const b = make('button', {
+        className: known && !known.has(r.id) ? 'item new' : 'item', onclick: () => select(r.id),
+      }, make('b', { textContent: r.name, title: r.name }), make('span', {
+        className: r.job ? 'job' : '',
+        textContent: r.job ? jobText(r.job, true)
+        : r.error ? t.failed
+        : r.todo ? t.stopped
+        : [dayOf(r.start), timeOf(r.start), length(r.seconds)].filter(Boolean).join(' · '),
+      }));
       if (r.job && r.job.step !== 'queued') b.append(make('progress', { max: 1, value: along(r.job) }));
       b.dataset.id = r.id; return b;
     }) : [make('p', { className: 'foot', textContent: t.empty })]));
     known = new Set(state.recordings.map(r => r.id));
   }
-  const all = [...$('list').querySelectorAll('.item')], stop = all.find(b => b === document.activeElement) ?? all.find(b => b.dataset.id === open) ?? all[0]; for (const b of all) { b.setAttribute('aria-current', b.dataset.id === open); b.tabIndex = b === stop ? 0 : -1; } // one stop for Tab, the arrows go through the list
+  // one stop for Tab, the arrows go through the list
+  const all = [...$('list').querySelectorAll('.item')], stop = all.find(b => b === document.activeElement) ?? all.find(b => b.dataset.id === open) ?? all[0];
+  for (const b of all) { b.setAttribute('aria-current', b.dataset.id === open); b.tabIndex = b === stop ? 0 : -1; }
 }
-$('list').onkeydown = e => { const to = { ArrowDown: e.target.nextElementSibling, ArrowUp: e.target.previousElementSibling }[e.key]; if (!to?.matches('.item')) return; e.preventDefault(); e.target.tabIndex = -1; to.tabIndex = 0; to.focus(); };
+$('list').onkeydown = e => {
+  const to = { ArrowDown: e.target.nextElementSibling, ArrowUp: e.target.previousElementSibling }[e.key];
+  if (!to?.matches('.item')) return;
+  e.preventDefault();
+  e.target.tabIndex = -1;
+  to.tabIndex = 0;
+  to.focus();
+};
 
 // Progress of the running job: a few texts change, nothing is rebuilt. News comes from the models now and then, the bar moves all the time.
 api.on('progress', p => { const r = state?.recordings.find(x => x.id === p.id); if (r?.job) Object.assign(r.job, p); });
 setInterval(() => {
-  const r = document.hidden || !state ? null : state.recordings.find(x => x.job && x.job.step !== 'queued'); if (!r || inRecording()) return; const b = [...$('list').children].find(x => x.dataset.id === r.id), bar = b?.querySelector('progress');
+  const r = document.hidden || !state ? null : state.recordings.find(x => x.job && x.job.step !== 'queued');
+  if (!r || inRecording()) return;
+  const b = [...$('list').children].find(x => x.dataset.id === r.id), bar = b?.querySelector('progress');
   if (bar) { put(b.querySelector('.job'), jobText(r.job, true)); bar.value = along(r.job); } if (open === r.id) texts.progress(r.job);
 }, 250);
 
@@ -82,16 +120,27 @@ setInterval(() => {
 function select(id) { if (open === id) return; open = id; render(state); $('detail').scrollTop = 0; restart($('detail')); }
 const restart = e => { e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; };
 
-function placeThumbs() { for (const tabs of document.querySelectorAll('.tabs')) { const on = tabs.querySelector('[aria-selected=true], [aria-checked=true]'), thumb = tabs.querySelector('.thumb'); if (on?.offsetWidth) { thumb.style.width = `${on.offsetWidth}px`; thumb.style.translate = `${on.offsetLeft}px 0`; } } }
+function placeThumbs() {
+  for (const tabs of document.querySelectorAll('.tabs')) {
+    const on = tabs.querySelector('[aria-selected=true], [aria-checked=true]'), thumb = tabs.querySelector('.thumb');
+    if (on?.offsetWidth) { thumb.style.width = `${on.offsetWidth}px`; thumb.style.translate = `${on.offsetLeft}px 0`; }
+  }
+}
 
 const texts = page({
   t: () => t, locale, jobText, settings: () => state.settings, row: () => state.recordings.find(r => r.id === open) ?? {}, busy: inRecording, thumbs: placeThumbs, close: d => close(d),
 });
 function renderDetail() {
   const r = state.recordings.find(x => x.id === open), { job } = r, title = $('d-name');
-  if (document.activeElement !== title && title.textContent !== r.name) title.textContent = r.name; title.title = job ? '' : t.renameHint; if (job) title.removeAttribute('contenteditable'); else if (!title.isContentEditable) title.contentEditable = 'plaintext-only';
-  $('d-meta').textContent = [new Date(r.start).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }), timeOf(r.start), length(r.seconds), r.app && { zoom: 'Zoom', teams: 'Teams' }[r.app], !r.video && t.noVideo, r.video && r.videoEnd !== null && t.videoEnded.replace('{t}', short(r.videoEnd))].filter(Boolean).join(' · ');
-  $('stage').hidden = !r.video; if (playing !== r.video) { playing = r.video; if (r.video) $('video').src = r.video; else { $('video').removeAttribute('src'); $('video').load(); } }
+  if (document.activeElement !== title && title.textContent !== r.name) title.textContent = r.name;
+  title.title = job ? '' : t.renameHint;
+  if (job) title.removeAttribute('contenteditable'); else if (!title.isContentEditable) title.contentEditable = 'plaintext-only';
+  $('d-meta').textContent = [
+    new Date(r.start).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }), timeOf(r.start), length(r.seconds),
+    r.app && { zoom: 'Zoom', teams: 'Teams' }[r.app], !r.video && t.noVideo, r.video && r.videoEnd !== null && t.videoEnded.replace('{t}', short(r.videoEnd)),
+  ].filter(Boolean).join(' · ');
+  $('stage').hidden = !r.video;
+  if (playing !== r.video) { playing = r.video; if (r.video) $('video').src = r.video; else { $('video').removeAttribute('src'); $('video').load(); } }
   texts.show(r);
 }
 
@@ -102,9 +151,14 @@ player();
 $('d-show').onclick = () => api.show(open);
 let edge = null; const sizes = new ResizeObserver(() => { edge = null; }); sizes.observe($('stage')); sizes.observe($('detail'));
 $('detail').onscroll = e => $('detail').classList.toggle('scrolled', e.target.scrollTop > (edge ??= document.querySelector('.text').offsetTop + 10));
-$('d-name').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } if (e.key === 'Escape') { e.target.textContent = state.recordings.find(r => r.id === open)?.name ?? ''; e.target.blur(); } };
+$('d-name').onkeydown = e => {
+  if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+  if (e.key === 'Escape') { e.target.textContent = state.recordings.find(r => r.id === open)?.name ?? ''; e.target.blur(); }
+};
 $('d-name').onblur = e => {
-  const r = state.recordings.find(x => x.id === open), name = e.target.textContent.replace(/\s+/g, ' ').trim(); getSelection().removeAllRanges(); if (!r || !name || name === r.name) { e.target.textContent = r?.name ?? ''; return; }
+  const r = state.recordings.find(x => x.id === open), name = e.target.textContent.replace(/\s+/g, ' ').trim();
+  getSelection().removeAllRanges();
+  if (!r || !name || name === r.name) { e.target.textContent = r?.name ?? ''; return; }
   release(); setTimeout(() => api.rename({ id: r.id, name }), 150);
 };
 
@@ -112,17 +166,30 @@ $('d-name').onblur = e => {
 
 function render(s) {
   const before = state, has = id => s.recordings.some(r => r.id === id); state = s; t = strings(s.settings.lang); const { phase, settings } = s;
-  if (phase === 'recording' && before?.phase !== 'recording') { document.activeElement?.blur(); open = null; } // show the running recording; what was being typed is saved first
+  // show the running recording; what was being typed is saved first
+  if (phase === 'recording' && before?.phase !== 'recording') { document.activeElement?.blur(); open = null; }
   if (open && !has(open)) open = null; if (open === null) texts.reset();
   if (s.last && s.last !== before?.last && open === null && has(s.last)) open = s.last; // just finished, or renamed
-  root.lang = settings.lang; root.toggleAttribute('data-still', !settings.motion); $('app').dataset.phase = phase; paint(wantsDark(settings.theme)); labelTheme();
+  root.lang = settings.lang;
+  root.toggleAttribute('data-still', !settings.motion);
+  $('app').dataset.phase = phase;
+  paint(wantsDark(settings.theme));
+  labelTheme();
   for (const e of document.querySelectorAll('[data-t]')) if (e.textContent !== t[e.dataset.t]) e.textContent = t[e.dataset.t];
   for (const e of document.querySelectorAll('[data-label]')) e.title = e.ariaLabel = t[e.dataset.label];
   for (const e of document.querySelectorAll('[data-days]')) e.textContent = `${e.dataset.days} ${t.days}`;
-  const rec = phase === 'recording', title = { waiting: t.waiting, live: `${s.app} ${t.live}`, recording: t.recording, saving: t.saving }[phase], hint = { waiting: t.waitingHint, live: t.liveHint }[phase] ?? s.name;
-  put($('now-title'), title); put($('now-sub'), open !== null && s.notice ? s.notice : rec ? s.name : ''); $('now-sub').title = $('now-sub').textContent; $('now').setAttribute('aria-current', open === null);
+  const rec = phase === 'recording',
+    title = { waiting: t.waiting, live: `${s.app} ${t.live}`, recording: t.recording, saving: t.saving }[phase],
+    hint = { waiting: t.waitingHint, live: t.liveHint }[phase] ?? s.name;
+  put($('now-title'), title);
+  put($('now-sub'), open !== null && s.notice ? s.notice : rec ? s.name : '');
+  $('now-sub').title = $('now-sub').textContent;
+  $('now').setAttribute('aria-current', open === null);
   $('headline').textContent = title; $('hint').textContent = hint; $('small').hidden = !(rec && s.small);
-  const action = $('action'), text = rec || phase === 'saving' ? t.stop : t.recordNow; action.disabled = phase === 'saving'; action.ariaLabel = text; $('action-text').textContent = text;
+  const action = $('action'), text = rec || phase === 'saving' ? t.stop : t.recordNow;
+  action.disabled = phase === 'saving';
+  action.ariaLabel = text;
+  $('action-text').textContent = text;
   liveView(s); $('auto-note').textContent = s.startBlocked ? t.startBlocked : t.autoStartNote; $('auto-note').classList.toggle('bad', Boolean(s.startBlocked));
   $('notice').hidden = !s.notice; put($('notice'), s.notice ?? '');
   $('folder').textContent = settings.folder; $('known').textContent = s.known.length ? s.known.join(', ') : t.voicesNone; $('forget').hidden = !s.known.length;
@@ -133,7 +200,11 @@ function render(s) {
 }
 
 // How far the transcript has come while the meeting is still on.
-function liveView({ phase, live }) { const text = phase !== 'recording' || !live ? '' : live.later ? t.liveLater : live.at ? t.liveAt.replace('{t}', short(live.at)) : ''; $('live-text').hidden = !text; if ($('live-text').textContent !== text) $('live-text').textContent = text; }
+function liveView({ phase, live }) {
+  const text = phase !== 'recording' || !live ? '' : live.later ? t.liveLater : live.at ? t.liveAt.replace('{t}', short(live.at)) : '';
+  $('live-text').hidden = !text;
+  if ($('live-text').textContent !== text) $('live-text').textContent = text;
+}
 api.on('live', live => { if (state) liveView(Object.assign(state, { live })); });
 
 // The logo is drawn when the app starts, but never keeps anyone from a meeting that is already running.
@@ -141,25 +212,47 @@ let shownOnce; const onScreen = new Promise(done => { shownOnce = done; });
 async function begin({ opening, shown, settings, phase }) {
   if (shown) shownOnce(); setTimeout(() => { if (!recorder) warmUp(); }, opening ? 5000 : 1000);
   if (!opening || !settings.motion || phase !== 'waiting') return root.classList.remove('opening');
-  $('brand').style.visibility = 'hidden'; await Promise.race([onScreen, new Promise(done => setTimeout(done, 1500))]); try { await intro($('brand')); } finally { root.classList.remove('opening'); $('brand').style.visibility = ''; }
+  $('brand').style.visibility = 'hidden';
+  await Promise.race([onScreen, new Promise(done => setTimeout(done, 1500))]);
+  try { await intro($('brand')); } finally { root.classList.remove('opening'); $('brand').style.visibility = ''; }
 }
 
 // Every choice shows all it offers. The size of the picture stands on the first page too.
-const tongues = ['tr', 'en'].map(value => ({ value, art: flag(value) })), save = key => value => api.set({ [key]: value }), sizes4 = Object.keys(QUALITIES), row = values => values.map(value => ({ value }));
-const picks = { choice: choices($('choice'), row(sizes4), save('quality')), quality: choices($('quality'), row(sizes4), save('quality')), fps: choices($('fps'), row([30, 60]), save('fps')), keepVideo: choices($('keepVideo'), row([30, 90, 0]), save('keepVideo')), speech: choices($('speech'), tongues, save('speech')), lang: choices($('lang'), tongues, save('lang')), theme: choices($('theme'), ['auto', 'light', 'dark'].map(value => ({ value, art: look(value) })), setTheme) };
+const tongues = ['tr', 'en'].map(value => ({ value, art: flag(value) })),
+  save = key => value => api.set({ [key]: value }),
+  sizes4 = Object.keys(QUALITIES),
+  row = values => values.map(value => ({ value }));
+const picks = {
+  choice: choices($('choice'), row(sizes4), save('quality')), quality: choices($('quality'), row(sizes4), save('quality')),
+  fps: choices($('fps'), row([30, 60]), save('fps')), keepVideo: choices($('keepVideo'), row([30, 90, 0]), save('keepVideo')),
+  speech: choices($('speech'), tongues, save('speech')), lang: choices($('lang'), tongues, save('lang')),
+  theme: choices($('theme'), ['auto', 'light', 'dark'].map(value => ({ value, art: look(value) })), setTheme),
+};
 const terms = words($('terms'), save('terms'));
 function choiceView(settings, display) {
-  const names = { choice: [t.quality, sizes4.map(id => QUALITIES[id].name)], quality: [t.quality, sizes4.map(id => QUALITIES[id].name)], fps: [t.fps, ['30', '60']], keepVideo: [t.keepVideo, [`30 ${t.days}`, `90 ${t.days}`, t.forever]], speech: [t.speech, ['Türkçe', 'English']], lang: [t.lang, ['Türkçe', 'English']], theme: [t.theme, [t.themeAuto, t.themeLight, t.themeDark]] };
+  const names = {
+    choice: [t.quality, sizes4.map(id => QUALITIES[id].name)], quality: [t.quality, sizes4.map(id => QUALITIES[id].name)], fps: [t.fps, ['30', '60']],
+    keepVideo: [t.keepVideo, [`30 ${t.days}`, `90 ${t.days}`, t.forever]], speech: [t.speech, ['Türkçe', 'English']], lang: [t.lang, ['Türkçe', 'English']],
+    theme: [t.theme, [t.themeAuto, t.themeLight, t.themeDark]],
+  };
   for (const [id, pick] of Object.entries(picks)) { pick.name(...names[id]); pick.show(settings[id === 'choice' ? 'quality' : id]); }
   if (!$('terms').contains(document.activeElement)) terms.show(settings.terms, { label: t.terms, hint: t.termsHint, del: t.removeWord });
-  const wanted = QUALITIES[settings.quality], real = box(settings.quality, display), size = perHour(settings).toLocaleString(locale(), { maximumFractionDigits: 1 });
-  $('quality-note').textContent = $('choice-note').textContent = real.height < wanted.height ? t.qualityLimit.replace('{screen}', `${display.width} × ${display.height}`).replace('{name}', wanted.name) : `${real.width} × ${real.height}, ${settings.fps} ${t.frames}, ${t.perHour.replace('{n}', size)}`;
+  const wanted = QUALITIES[settings.quality],
+    real = box(settings.quality, display),
+    size = perHour(settings).toLocaleString(locale(), { maximumFractionDigits: 1 });
+  $('quality-note').textContent = $('choice-note').textContent = real.height < wanted.height ? t.qualityLimit.replace('{screen}', `${display.width} × ${display.height}`)
+    .replace('{name}', wanted.name)
+    : `${real.width} × ${real.height}, ${settings.fps} ${t.frames}, ${t.perHour.replace('{n}', size)}`;
 }
 addEventListener('resize', placeThumbs);
 
 // Who writes the summary: this computer, the user's own Claude, or both.
 function waysView({ settings, linked }) {
-  $('speech').parentElement.inert = document.querySelector('.ways').inert = !settings.transcript; $('claude-fact').textContent = linked ? t.claudeLinked : t.claudeUnlinked; $('claude-fact').classList.toggle('good', linked); $('claude-open').hidden = linked; texts.linked(linked);
+  $('speech').parentElement.inert = document.querySelector('.ways').inert = !settings.transcript;
+  $('claude-fact').textContent = linked ? t.claudeLinked : t.claudeUnlinked;
+  $('claude-fact').classList.toggle('good', linked);
+  $('claude-open').hidden = linked;
+  texts.linked(linked);
   $('ways-note').textContent = settings.summary && settings.claude ? t.waysBoth : settings.summary ? t.waysHere : settings.claude ? t.waysClaude : t.waysNone;
 }
 
@@ -167,19 +260,41 @@ function waysView({ settings, linked }) {
 
 $('now').onclick = () => { open = null; if (state) render(state); };
 for (const id of SWITCHES) $(id).onchange = e => api.set({ [id]: e.target.checked });
-$('pick').onclick = api.pickFolder; $('open').onclick = api.openFolder; let sure = 0; const unsure = () => { clearTimeout(sure); sure = 0; $('forget').textContent = t.forget; $('forget').dataset.t = 'forget'; };
-$('forget').onclick = () => { if (sure) { unsure(); return api.forgetVoices(); } $('forget').dataset.t = 'forgetSure'; $('forget').textContent = t.forgetSure; sure = setTimeout(unsure, 4000); };
-const close = d => { if (!d.open || d.classList.contains('closing')) return; d.classList.add('closing'); setTimeout(() => { d.close(); d.classList.remove('closing'); }, 150); }, sheet = $('settings'), closeSheet = () => close(sheet);
-const openSheet = () => { if (!sheet.open) sheet.showModal(); api.claudeLook(); }; $('settings-open').onclick = openSheet; $('claude-open').onclick = () => texts.connect();
-$('claude').onchange = e => { api.set({ claude: e.target.checked }); if (e.target.checked && !state.linked) texts.connect(); }; $('settings-close').onclick = closeSheet;
-for (const d of [sheet, $('redo-ask'), $('claude-ask')]) { d.onclick = e => { if (e.target === d) close(d); }; d.oncancel = e => { e.preventDefault(); close(d); }; }
+$('pick').onclick = api.pickFolder;
+$('open').onclick = api.openFolder;
+let sure = 0;
+const unsure = () => { clearTimeout(sure); sure = 0; $('forget').textContent = t.forget; $('forget').dataset.t = 'forget'; };
+$('forget').onclick = () => {
+  if (sure) { unsure(); return api.forgetVoices(); }
+  $('forget').dataset.t = 'forgetSure';
+  $('forget').textContent = t.forgetSure;
+  sure = setTimeout(unsure, 4000);
+};
+const close = d => {
+    if (!d.open || d.classList.contains('closing')) return;
+    d.classList.add('closing');
+    setTimeout(() => { d.close(); d.classList.remove('closing'); }, 150);
+  }, sheet = $('settings'), closeSheet = () => close(sheet);
+const openSheet = () => { if (!sheet.open) sheet.showModal(); api.claudeLook(); };
+$('settings-open').onclick = openSheet;
+$('claude-open').onclick = () => texts.connect();
+$('claude').onchange = e => { api.set({ claude: e.target.checked }); if (e.target.checked && !state.linked) texts.connect(); };
+$('settings-close').onclick = closeSheet;
+for (const d of [sheet, $('redo-ask'), $('claude-ask')]) {
+  d.onclick = e => { if (e.target === d) close(d); };
+  d.oncancel = e => { e.preventDefault(); close(d); };
+}
 $('action').onclick = () => (state.phase === 'recording' ? api.stop() : api.ask());
 const setMic = on => { if (!recorder) return; $('mic-live').checked = on; recorder.setMic(on); api.mic(on); };
 $('mic-live').onchange = e => setMic(e.target.checked);
 
 // Asked for in the menu at the notification area.
 let listening = false; api.on('listen', v => { listening = v; });
-api.on('go', ({ settings, id, mic }) => { if (mic !== undefined) return setMic(mic); if (settings) return openSheet(); if (state?.recordings.some(r => r.id === id)) { closeSheet(); select(id); } });
+api.on('go', ({ settings, id, mic }) => {
+  if (mic !== undefined) return setMic(mic);
+  if (settings) return openSheet();
+  if (state?.recordings.some(r => r.id === id)) { closeSheet(); select(id); }
+});
 
 // ---- adding a file ----
 
@@ -187,16 +302,31 @@ let adding = false;
 const mayAdd = () => state && !['recording', 'saving'].includes(state.phase), note = text => { $('adding').hidden = !text; put($('adding'), text); };
 let hint = 0; const say = (text, back = '') => { note(text); clearTimeout(hint); hint = setTimeout(() => note(adding ? back : ''), 6000); };
 async function add(file) {
-  if (!file || !state) return; if (!mayAdd()) return say(t.addLater); if (adding) return say(t.addBusy, $('adding').textContent); adding = true; clearTimeout(hint); $('add').disabled = true;
+  if (!file || !state) return;
+  if (!mayAdd()) return say(t.addLater);
+  if (adding) return say(t.addBusy, $('adding').textContent);
+  adding = true;
+  clearTimeout(hint);
+  $('add').disabled = true;
   const worker = new Worker('import-worker.mjs', { type: 'module' }), name = file.name; let began = false;
   note(t.adding.replace('{name}', name));
   try {
     await new Promise((done, bad) => {
       worker.onerror = e => bad(new Error(e.message));
       worker.onmessage = async ({ data }) => { try {
-        if (data.error) bad(new Error(data.error)); else if (data.done) done(); else if (data.seconds) { began = true; opened = api.addBegin(file, data.seconds); opened.catch(bad); }
-        else { await opened; await api.addSound(data.sound); note(`${t.adding.replace('{name}', name)}, ${t.percent.replace('{n}', Math.round(data.progress * 100))}`); worker.postMessage({}); }
-      } catch (e) { bad(e); } }; let opened; worker.postMessage({ file });
+        if (data.error) bad(new Error(data.error)); else if (data.done) done(); else if (data.seconds) {
+          began = true;
+          opened = api.addBegin(file, data.seconds);
+          opened.catch(bad);
+        }
+        else {
+          await opened;
+          await api.addSound(data.sound);
+          note(`${t.adding.replace('{name}', name)}, ${t.percent.replace('{n}', Math.round(data.progress * 100))}`);
+          worker.postMessage({});
+        }
+      } catch (e) { bad(e); } };
+      let opened; worker.postMessage({ file });
     });
     await api.addEnd(false); note('');
   } catch (e) { console.warn(e); if (began) await api.addEnd(true).catch(() => {}); say(e.message === 'sound' ? t.addNoSound : t.addFailed); }
@@ -204,7 +334,10 @@ async function add(file) {
 }
 $('add').onclick = () => $('file').click(); $('file').onchange = e => { add(e.target.files[0]); e.target.value = ''; };
 let over = 0; const drops = e => [...e.dataTransfer.items].some(i => i.kind === 'file'), drag = on => document.body.classList.toggle('dropping', on);
-ondragenter = e => { if (drops(e)) { over++; if (mayAdd()) drag(true); } }; ondragleave = () => { over = Math.max(0, over - 1); if (!over) drag(false); }; ondragover = e => e.preventDefault(); ondrop = e => { e.preventDefault(); over = 0; drag(false); add(e.dataTransfer.files[0]); };
+ondragenter = e => { if (drops(e)) { over++; if (mayAdd()) drag(true); } };
+ondragleave = () => { over = Math.max(0, over - 1); if (!over) drag(false); };
+ondragover = e => e.preventDefault();
+ondrop = e => { e.preventDefault(); over = 0; drag(false); add(e.dataTransfer.files[0]); };
 
 // ---- the running recording: clock and waveform, in the accent colour when I speak ----
 
@@ -212,36 +345,63 @@ const BEAT = 66; // one bar every so many milliseconds; between two bars the row
 let colours = null, bars = [], born = 0, drawn = 0, gliding = false, silentSince = 0, warned = false;
 const showsWave = () => visible && open === null && recorder?.ready;
 function drawWave(now) {
-  const c = $('wave'), scale = devicePixelRatio, w = Math.round(c.clientWidth * scale), h = Math.round(c.clientHeight * scale); if (!w || !h) return; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const c = $('wave'), scale = devicePixelRatio, w = Math.round(c.clientWidth * scale), h = Math.round(c.clientHeight * scale);
+  if (!w || !h) return;
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   if (!colours) { const s = getComputedStyle(c); colours = { me: s.outlineColor, others: s.color }; }
-  const x = c.getContext('2d'), step = 5 * scale, wide = 3 * scale, gone = state.settings.motion ? Math.max(0, (now - born) / BEAT) : 1; x.clearRect(0, 0, w, h);
+  const x = c.getContext('2d'), step = 5 * scale, wide = 3 * scale, gone = state.settings.motion ? Math.max(0, (now - born) / BEAT) : 1;
+  x.clearRect(0, 0, w, h);
   for (let i = 0; i < bars.length; i++) {
-    const b = bars[bars.length - 1 - i], tall = Math.max(wide, b.loud * h * 0.92), at = w - (i + gone - 1) * step - wide; x.globalAlpha = Math.max(0, Math.min(1, at / (w * 0.18))) * (b.loud ? 1 : 0.35); if (at <= 0) break;
+    const b = bars[bars.length - 1 - i], tall = Math.max(wide, b.loud * h * 0.92), at = w - (i + gone - 1) * step - wide;
+    x.globalAlpha = Math.max(0, Math.min(1, at / (w * 0.18))) * (b.loud ? 1 : 0.35);
+    if (at <= 0) break;
     x.fillStyle = b.me ? colours.me : colours.others; x.beginPath(); x.roundRect(at, (h - tall) / 2, wide, tall, wide / 2); x.fill();
   }
 }
 // Thirty times a second, half as often behind the meeting.
-function glide(now) { if (!showsWave()) { gliding = false; return; } requestAnimationFrame(glide); if (now - drawn < (document.hasFocus() ? 30 : 62)) return; drawn = now; drawWave(now); }
+function glide(now) {
+  if (!showsWave()) { gliding = false; return; }
+  requestAnimationFrame(glide);
+  if (now - drawn < (document.hasFocus() ? 30 : 62)) return;
+  drawn = now;
+  drawWave(now);
+}
 setInterval(() => {
   if (!recorder?.ready) return;
   const l = recorder.levels(), now = Date.now(), at = performance.now(); if (l.system > 0 || !recorder.inputs.system.on) silentSince = now;
   if (now - silentSince > 90000 && !warned) { warned = true; api.warn('silent'); }
-  const loud = v => Math.max(0, (v - 0.22) / 0.7) ** 1.25, voice = Math.min(1, Math.max(loud(l.system), loud(l.mic))); let due = Math.floor((at - born) / BEAT); if (due > 200) { due = 1; born = at - BEAT; } born += due * BEAT; for (; due > 0; due--) bars.push({ loud: voice, me: l.mic > l.system }); if (bars.length > 600) bars = bars.slice(-400);
-  if (visible && state.settings.motion) sides.forEach((r, i) => { r.style.transform = `scaleY(${(0.6 + voice * 1.5 * (i ? 0.8 : 1)).toFixed(2)})`; }); // the logo speaks along
+  const loud = v => Math.max(0, (v - 0.22) / 0.7) ** 1.25, voice = Math.min(1, Math.max(loud(l.system), loud(l.mic)));
+  let due = Math.floor((at - born) / BEAT);
+  if (due > 200) { due = 1; born = at - BEAT; }
+  born += due * BEAT;
+  for (; due > 0; due--) bars.push({ loud: voice, me: l.mic > l.system });
+  if (bars.length > 600) bars = bars.slice(-400);
+  // the logo speaks along
+  if (visible && state.settings.motion) sides.forEach((r, i) => { r.style.transform = `scaleY(${(0.6 + voice * 1.5 * (i ? 0.8 : 1)).toFixed(2)})`; });
   if (listening && (told = !told)) api.level(voice);
   if (!showsWave()) return; if (!gliding) { gliding = true; requestAnimationFrame(glide); }
   $('silent').hidden = now - silentSince < 30000;
   const text = short(state.since ? Math.floor((now - state.since) / 1000) : 0); if ($('clock').textContent !== text) $('clock').textContent = text;
-}, 50); let told = false;
+}, 50);
+let told = false;
 
 // ---- recording ----
 
 api.on('visible', v => { visible = v; if (v) shownOnce(); pace(); });
 api.on('state', render);
 api.on('rec:start', async options => {
-  const r = recorder = new Recorder({ onChunk: api.chunk, onSound: api.sound, onWarning: kind => { if (kind === 'mic') setMic(false); api.warn(kind); }, needSource: api.source, onStrain: api.strain, onBlind: api.pictureEnded });
+  const r = recorder = new Recorder({ onChunk: api.chunk, onSound: api.sound, onWarning: kind => {
+    if (kind === 'mic') setMic(false);
+    api.warn(kind);
+  }, needSource: api.source, onStrain: api.strain, onBlind: api.pictureEnded });
   try {
-    silentSince = Date.now(); warned = false; bars = Array(400).fill({ loud: 0 }); born = performance.now(); $('silent').hidden = true; $('clock').textContent = '00:00'; $('mic-live').checked = options.mic;
+    silentSince = Date.now();
+    warned = false;
+    bars = Array(400).fill({ loud: 0 });
+    born = performance.now();
+    $('silent').hidden = true;
+    $('clock').textContent = '00:00';
+    $('mic-live').checked = options.mic;
     await r.start(options); r.ready = true; api.started(r.headset());
     await r.done; // rejects when the encoder fails
   } catch (e) { r.stop().catch(() => {}); if (recorder === r) recorder = null; api.finished(e.message); }
@@ -256,13 +416,24 @@ api.on('rec:stop', async () => {
 
 let atSound = null;
 api.on('sound', ({ id, kind, size }) => {
-  atSound?.terminate(); const worker = atSound = new Worker('sound-worker.mjs', { type: 'module' }); let told = 0; const end = error => { worker.terminate(); api.soundDone({ id, error }); };
+  atSound?.terminate();
+  const worker = atSound = new Worker('sound-worker.mjs', { type: 'module' });
+  let told = 0;
+  const end = error => { worker.terminate(); api.soundDone({ id, error }); };
   worker.onerror = e => end(e.message || 'sound');
   worker.onmessage = async ({ data }) => {
-    if (data.done) return end(null); if (data.fail) return end(data.fail); if ('progress' in data) { if (Date.now() - told > 500) { told = Date.now(); api.soundProgress({ id, at: data.progress }); } return; }
-    try { worker.postMessage({ id: data.id, value: data.read ? await api.readSound({ id, range: data.read }) : await api.writeSound({ id, piece: data.write }) }); } catch (e) { worker.postMessage({ id: data.id, error: e.message }); }
+    if (data.done) return end(null);
+    if (data.fail) return end(data.fail);
+    if ('progress' in data) { if (Date.now() - told > 500) { told = Date.now(); api.soundProgress({ id, at: data.progress }); } return; }
+    try {
+      worker.postMessage({ id: data.id, value: data.read ? await api.readSound({ id, range: data.read }) : await api.writeSound({ id, piece: data.write }) });
+    } catch (e) { worker.postMessage({ id: data.id, error: e.message }); }
   };
   worker.postMessage({ kind, size });
 });
-navigator.getBattery?.().then(b => { const tell = () => api.battery({ level: b.level, charging: b.charging }); b.onlevelchange = b.onchargingchange = tell; tell(); });
+navigator.getBattery?.().then(b => {
+  const tell = () => api.battery({ level: b.level, charging: b.charging });
+  b.onlevelchange = b.onchargingchange = tell;
+  tell();
+});
 glass(); api.ready();

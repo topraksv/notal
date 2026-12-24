@@ -9,7 +9,8 @@ const KEEP = [0, 30, 90]; // days a video is kept once its transcript exists; 0 
 
 // Common words of the team's work to begin with; everyone changes the list as they like.
 export const TERMS = 'Dataverse, Power Automate, Power BI, Power Apps, Dynamics 365, ServiceLayer, SharePoint, Azure, SAP, Supabase, Notion, Figma, API, MCP, POC, plugin, webhook, backlog, sprint, prompt, use case, Copilot, GitHub, Claude';
-const BEFORE = 'ServiceLayer, Dataverse, Power Automate, Power BI, Dynamics 365, plugin, webhook, API, backlog, sprint, SharePoint, Azure'; // the first list; who never touched it gets the present one
+// the first list; who never touched it gets the present one
+const BEFORE = 'ServiceLayer, Dataverse, Power Automate, Power BI, Dynamics 365, plugin, webhook, API, backlog, sprint, SharePoint, Azure';
 
 export function cleanSettings(raw, defaults) {
   const s = raw && typeof raw === 'object' ? raw : {};
@@ -24,10 +25,15 @@ export function cleanSettings(raw, defaults) {
     transcript: s.transcript !== false,
     summary: s.summary !== false,
     claude: s.claude === true, // the person's own Claude writes the summary
-    claudeAt: typeof s.claudeAt === 'string' && path.isAbsolute(s.claudeAt) ? s.claudeAt : null, // the profile of the Claude app that has the extension; null is the usual one
+    // the profile of the Claude app that has the extension; null is the usual one
+    claudeAt: typeof s.claudeAt === 'string' && path.isAbsolute(s.claudeAt) ? s.claudeAt : null,
     speech: s.speech === 'en' ? 'en' : 'tr', // the usual language; the other one is still recognised
     terms: typeof s.terms === 'string' ? s.terms.slice(0, 600) : TERMS, // names and words the transcript should spell right
-    spellings: Array.isArray(s.spellings) ? s.spellings.filter(x => [x?.from, x?.to].every(w => typeof w === 'string' && w.trim() && w.length <= 60)).map(({ from, to }) => ({ from, to })).slice(-200) : [], // words the user corrected for good
+    // words the user corrected for good
+    spellings: Array.isArray(s.spellings) ? s.spellings.filter(x => [x?.from, x?.to].every(w => typeof w === 'string' && w.trim() && w.length <= 60))
+      .map(({ from, to }) => ({ from, to }))
+      .slice(-200)
+    : [],
     keepVideo: KEEP.includes(Number(s.keepVideo)) ? Number(s.keepVideo) : 0,
     theme: ['light', 'dark'].includes(s.theme) ? s.theme : 'auto',
     motion: s.motion !== false, // a switch of its own: company images often turn animations off in Windows for speed, not because anyone minds them

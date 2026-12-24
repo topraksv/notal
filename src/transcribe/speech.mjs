@@ -3,7 +3,8 @@ import { clock } from '../shared/words.mjs';
 
 // Whisper fills silence with lines it learned from subtitles.
 const GHOSTS = /^(altyaz[ıi]( m\.? ?k\.?)?|izlediğiniz için teşekkür(ler| ederim| ederiz)|abone olmay[ıi] unutmay[ıi]n.*|bir sonraki videoda görüşmek üzere.*|thanks? (you )?for watching.*|please subscribe.*|subtitles by.*|♪+)$/i;
-// terms: the words of the hint, said: its sentences. People really say such sentences too, so one of them only counts as read aloud when the model was not sure of it.
+// terms: the words of the hint, said: its sentences. People really say such sentences too, so one of them only counts as read aloud when the model was not
+// sure of it.
 export function isGhost(text, terms = '', { said = [], sure = 1 } = {}) {
   const t = text.trim().replace(/[.!?…\s]+$/, '');
   if (t.split(/\s+/).length > 2 && terms.toLowerCase().includes(t.toLowerCase())) return true; // it read the hint aloud
@@ -14,7 +15,12 @@ export function isGhost(text, terms = '', { said = [], sure = 1 } = {}) {
 
 // The model sometimes repeats the same words until its page is full. Keeps them once.
 export function unloop(words) {
-  const t = words.map(w => w.text.trim().toLowerCase()); for (let i = 0; i < t.length; i++) for (let size = 1; size <= 12; size++) { let n = 1; while (t.slice(i + n * size, i + (n + 1) * size).join(' ') === t.slice(i, i + size).join(' ') && i + (n + 1) * size <= t.length) n++; if (n >= (size < 3 ? 6 : 4)) return [...words.slice(0, i + size), ...unloop(words.slice(i + n * size))]; }
+  const t = words.map(w => w.text.trim().toLowerCase());
+  for (let i = 0; i < t.length; i++) for (let size = 1; size <= 12; size++) {
+    let n = 1;
+    while (t.slice(i + n * size, i + (n + 1) * size).join(' ') === t.slice(i, i + size).join(' ') && i + (n + 1) * size <= t.length) n++;
+    if (n >= (size < 3 ? 6 : 4)) return [...words.slice(0, i + size), ...unloop(words.slice(i + n * size))];
+  }
   return words;
 }
 
@@ -23,7 +29,11 @@ export function paragraphs(phrases, { pause = 2, max = 420 } = {}) {
   const out = [];
   for (const p of [...phrases].sort((a, b) => a.start - b.start)) {
     const last = out.at(-1);
-    if (last && last.who === p.who && p.start - last.end < pause && last.text.length < max) { last.text += ' ' + p.text; last.end = Math.max(last.end, p.end); if (p.parts) last.parts.push(...p.parts); } else out.push({ ...p, ...(p.parts ? { parts: [...p.parts] } : {}) });
+    if (last && last.who === p.who && p.start - last.end < pause && last.text.length < max) {
+      last.text += ' ' + p.text;
+      last.end = Math.max(last.end, p.end);
+      if (p.parts) last.parts.push(...p.parts);
+    } else out.push({ ...p, ...(p.parts ? { parts: [...p.parts] } : {}) });
   }
   return out;
 }

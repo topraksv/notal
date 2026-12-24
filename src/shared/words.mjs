@@ -5,7 +5,9 @@ export const clock = s => [s / 3600, (s / 60) % 60, s % 60].map(x => String(Math
 export const short = s => clock(s).replace(/^00:/, ''); // without the hours while there are none
 
 // Puts one text in place of another. Whole words only: "Konuşmacı 1" is not "Konuşmacı 12".
-export const replaceWord = (text, from, to, flags = 'gu') => text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${RegExp.escape(from)}(?![\\p{L}\\p{N}])`, flags), () => to);
+export const replaceWord = (text, from, to, flags = 'gu') => text.replace(
+  new RegExp(`(?<![\\p{L}\\p{N}])${RegExp.escape(from)}(?![\\p{L}\\p{N}])`, flags), () => to,
+);
 
 // What one correction changed, when it is a single word or two: worth asking whether it should always be written so.
 export function spelling(before, after) {

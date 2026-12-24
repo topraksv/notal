@@ -1,5 +1,6 @@
 // The transcript grows while the meeting is recorded, so that only its last seconds are left to do when the meeting ends.
-// It must never be felt: it waits when pictures of the recording are lost, when memory is short or the battery is low, and what it leaves is done after the meeting.
+// It must never be felt: it waits when pictures of the recording are lost, when memory is short or the battery is low, and what it leaves is done after the
+// meeting.
 import os from 'node:os';
 
 const WARMUP = 8000, REST = 60000, MEMORY = 4 * 2 ** 30, SHORT = 2 * 2 ** 30; // free memory to begin with, and to go on with
@@ -16,7 +17,12 @@ export function goLive({ start, samples, power = () => true, onChange = () => {}
       if (t - born < WARMUP || t < resting || !power()) return;
       if (free() < MEMORY) { if (t - born > 60000) tell({ later: true }); return; }
       const mine = engine = start({ onState: m => { if (m.state) tell({ at: m.state.written }); } }); paused = null;
-      mine.done.catch(e => { if (engine !== mine || over) return; engine = null; console.warn('live', e.message); if (++failed > 1) tell({ later: true }); else resting = now() + 10000; });
+      mine.done.catch(e => {
+        if (engine !== mine || over) return;
+        engine = null;
+        console.warn('live', e.message);
+        if (++failed > 1) tell({ later: true }); else resting = now() + 10000;
+      });
     }
     if (free() < SHORT) return drop();
     const wait = t < resting || !power(); if (wait !== paused) engine.post({ pause: paused = wait }); engine.post({ written: samples() });
@@ -27,7 +33,8 @@ export function goLive({ start, samples, power = () => true, onChange = () => {}
     tick, state: () => state,
     // Pictures were lost. Once can be anything; again and again means this computer cannot do both.
     strain() { if (over || !engine || now() < resting) return; resting = now() + REST; if (++strains > 5) drop(); else tick(); },
-    // The meeting is over: gives the running engine to whoever wants the result, or null. It may take all the power now, unless a meeting goes on (stay). Whoever closes the sound file tells it where the sound ends.
+    // The meeting is over: gives the running engine to whoever wants the result, or null. It may take all the power now, unless a meeting goes on (stay).
+    // Whoever closes the sound file tells it where the sound ends.
     finish(stay = false) { over = true; clearInterval(timer); const e = engine; engine = null; e?.post({ pause: false, stay }); return e; },
     cancel() { over = true; clearInterval(timer); engine?.stop(); engine = null; },
   };

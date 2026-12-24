@@ -6,7 +6,11 @@ export async function warmUp() {
   const encoder = new VideoEncoder({ output() {}, error() {} }), width = 1920, height = 1080;
   try {
     encoder.configure({ codec: 'avc1.64002a', width, height, bitrate: 6e6, framerate: 60, latencyMode: 'realtime', hardwareAcceleration: 'prefer-hardware' });
-    const frame = new VideoFrame(new Uint8Array(width * height * 1.5), { format: 'I420', codedWidth: width, codedHeight: height, timestamp: 0 }); encoder.encode(frame, { keyFrame: true }); frame.close(); await encoder.flush(); encoder.close();
+    const frame = new VideoFrame(new Uint8Array(width * height * 1.5), { format: 'I420', codedWidth: width, codedHeight: height, timestamp: 0 });
+    encoder.encode(frame, { keyFrame: true });
+    frame.close();
+    await encoder.flush();
+    encoder.close();
   } catch { /* no hardware encoder: the recording uses the other one */ }
 }
 
@@ -61,7 +65,8 @@ export class Recorder {
   async openPicture() {
     clearTimeout(this.retry); if (this.blind) return;
     try {
-      // Chromium looks for a new picture a little later than asked, each time; asked twice as often it misses none. An unchanged window gives no picture, and the encoder keeps to the rate.
+      // Chromium looks for a new picture a little later than asked, each time; asked twice as often it misses none. An unchanged window gives no picture,
+      // and the encoder keeps to the rate.
       const stream = await this.capture('picture', { video: { frameRate: { max: this.fps * 2 } } });
       if (this.stopped || this.blind) return stream?.getTracks().forEach(t => t.stop());
       if (stream) {
@@ -98,7 +103,11 @@ export class Recorder {
   }
 
   // Several people may sit at this microphone, unless it is on someone's head.
-  headset() { const name = this.inputs.mic.stream?.getAudioTracks()[0]?.label ?? ''; return /head(set|phone)|kulakl|earphone|hands-?free|airpods|buds|jabra|plantronics|poly |evolve|hyperx|arctis/i.test(name) && !/speak|conference|hoparl/i.test(name); }
+  headset() {
+    const name = this.inputs.mic.stream?.getAudioTracks()[0]?.label ?? '';
+    return /head(set|phone)|kulakl|earphone|hands-?free|airpods|buds|jabra|plantronics|poly |evolve|hyperx|arctis/i.test(name)
+      && !/speak|conference|hoparl/i.test(name);
+  }
 
   noPicture() { if (this.blind) return; this.blind = true; if (this.recording) { this.track?.stop(); this.encoder.postMessage({ noPicture: true }); } }
 

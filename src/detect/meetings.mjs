@@ -23,7 +23,8 @@ export function windowScore(w) {
 // On equal score the larger window wins: a popped-out chat or a floating panel is smaller than the meeting.
 export function bestWindow(windows, app) {
   let best = null;
-  for (const w of windows) if (w.app === app && (!best || windowScore(w) > windowScore(best) || (windowScore(w) === windowScore(best) && w.w * w.h > best.w * best.h))) best = w;
+  for (const w of windows)
+    if (w.app === app && (!best || windowScore(w) > windowScore(best) || (windowScore(w) === windowScore(best) && w.w * w.h > best.w * best.h))) best = w;
   return best;
 }
 
@@ -38,7 +39,10 @@ export class MeetingTracker {
   // active: apps using the microphone. open: apps with a meeting window. Returns [{ type: 'start' | 'end', app }].
   update(active, open, now) {
     const events = [];
-    for (const app of active) if (!this.live.has(app)) { this.live.set(app, { mic: now, window: now, hadWindow: false, over: false }); events.push({ type: 'start', app }); }
+    for (const app of active) if (!this.live.has(app)) {
+      this.live.set(app, { mic: now, window: now, hadWindow: false, over: false });
+      events.push({ type: 'start', app });
+    }
     for (const [app, m] of this.live) {
       const mic = active.includes(app), window = open.includes(app);
       if (m.over) { // left the meeting, but the app still holds the microphone

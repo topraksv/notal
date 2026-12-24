@@ -8,7 +8,11 @@ const varint = n => { const b = []; while (n > 127) { b.push((n & 127) | 128); n
 const be = s => { const b = Buffer.from(s, 'utf16le'); b.swap16(); return b; };
 const key = (db, os, ix, ...rest) => Buffer.concat([Buffer.from([0, db, os, ix]), ...rest]);
 const str = s => Buffer.concat([varint(s.length), be(s)]);
-const value = (o, wire = 16) => { const b = v8.serialize(o); b[1] = wire; return Buffer.concat([varint(1), Buffer.from('ff15fe00000000000000000000', 'hex'), b]); };
+const value = (o, wire = 16) => {
+  const b = v8.serialize(o);
+  b[1] = wire;
+  return Buffer.concat([varint(1), Buffer.from('ff15fe00000000000000000000', 'hex'), b]);
+};
 function writeLog(file, pairs) {
   const head = Buffer.alloc(12); head.writeBigUInt64LE(1n); head.writeUInt32LE(pairs.length, 8);
   const body = Buffer.concat([head, ...pairs.flatMap(([k, v]) => [Buffer.from([1]), varint(k.length), k, varint(v.length), v])]);
@@ -21,7 +25,9 @@ function writeLog(file, pairs) {
   fs.writeFileSync(file, Buffer.concat(out));
 }
 const ID = '19:meeting_abc@thread.v2', T = Date.UTC(2026, 11, 23, 9, 0, 0);
-const msg = (id, content, extra = {}) => ({ id, version: id, messageType: 'RichText/Html', content, originalArrivalTime: T + +id * 1000, imDisplayName: 'Test Kişi', properties: {}, ...extra });
+const msg = (id, content, extra = {}) => ({
+  id, version: id, messageType: 'RichText/Html', content, originalArrivalTime: T + +id * 1000, imDisplayName: 'Test Kişi', properties: {}, ...extra,
+});
 function cache(messages) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'teams-cache-'));
   const db = (id, name) => [key(0, 0, 0, Buffer.from([201]), str('o'), str(name)), Buffer.from([id])];
@@ -59,13 +65,24 @@ test('html to text: links, line breaks, emoji, entities', () => {
 test('snappy: literal and overlapping copy', () => assert.equal(unsnappy(Buffer.from([9, 8, 97, 98, 99, 9, 3])).toString(), 'abcabcabc'));
 
 test('finds the meeting that was on during a recording', () => {
-  const at = m => new Date(Date.UTC(2026, 11, 23, 10, m)), call = (type, m) => ({ type, at: at(m), attendees: [] }), meet = (title, calls, last) => ({ title, calls, messages: [], lastActivity: at(last) });
-  const past = meet('Eski', [call('started', 0), call('ended', 20)], 20), on = meet('Sprint', [call('started', 0), call('ended', 5), call('started', 30)], 30), later = meet('Sonra', [call('started', 59)], 59);
+  const at = m => new Date(Date.UTC(2026, 11, 23, 10, m)),
+    call = (type, m) => ({ type, at: at(m), attendees: [] }),
+    meet = (title, calls, last) => ({ title, calls, messages: [], lastActivity: at(last) });
+  const past = meet('Eski', [call('started', 0), call('ended', 20)], 20),
+    on = meet('Sprint', [call('started', 0), call('ended', 5), call('started', 30)], 30),
+    later = meet('Sonra', [call('started', 59)], 59);
   assert.equal(findCall([past, on, later], { from: at(35), to: at(50) }).title, 'Sprint'); // still running, joined late
   assert.equal(findCall([past], { from: at(35), to: at(50) }), null);
   assert.equal(findCall([meet('Demo', [], 52)], { from: at(35), to: at(50), name: 'Demo' }).title, 'Demo');
 });
 test('participants come from the call record and the chat', () => {
-  const at = m => new Date(Date.UTC(2026, 11, 23, 10, m)), m = { calls: [{ type: 'ended', at: at(40), attendees: [{ name: 'Ayşe' }, { name: 'Ben' }] }, { type: 'ended', at: at(5), attendees: [{ name: 'Eski' }] }], messages: [{ at: at(20), sender: 'Can' }, { at: at(1), sender: 'Dün' }] };
-  assert.deepEqual(participants(m, { from: at(10), to: at(39) }), ['Ayşe', 'Ben', 'Can']); m.messages.push({ at: at(25), sender: 'Ben', mine: true }); assert.deepEqual(participants(m, { from: at(10), to: at(39) }), ['Ayşe', 'Can']); // the user is not one of the others
+  const at = m => new Date(Date.UTC(2026, 11, 23, 10, m)),
+    m = {
+      calls: [{ type: 'ended', at: at(40), attendees: [{ name: 'Ayşe' }, { name: 'Ben' }] }, { type: 'ended', at: at(5), attendees: [{ name: 'Eski' }] }],
+      messages: [{ at: at(20), sender: 'Can' }, { at: at(1), sender: 'Dün' }],
+    };
+  // the user is not one of the others
+  assert.deepEqual(participants(m, { from: at(10), to: at(39) }), ['Ayşe', 'Ben', 'Can']);
+  m.messages.push({ at: at(25), sender: 'Ben', mine: true });
+  assert.deepEqual(participants(m, { from: at(10), to: at(39) }), ['Ayşe', 'Can']);
 });

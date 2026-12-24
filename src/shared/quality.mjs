@@ -7,7 +7,8 @@ export const QUALITIES = {
 };
 const even = v => Math.round(v / 2) * 2;
 
-// The largest picture for this choice. Never larger than the screen: enlarging adds no detail. The bitrate of the choice stays, so 2K on a Full HD screen is compressed less.
+// The largest picture for this choice. Never larger than the screen: enlarging adds no detail. The bitrate of the choice stays, so 2K on a Full HD screen
+// is compressed less.
 export function box(quality, display) {
   const { width, height } = QUALITIES[quality], k = display ? Math.min(1, Math.max(display.width / width, display.height / height)) : 1;
   return { width: even(width * k), height: even(height * k) };
@@ -20,7 +21,10 @@ export function shape({ width, height }, w, h) {
 }
 
 // H.264 level 4.2 holds 1080p60; larger pictures need 5.1.
-export function codec(width, height, fps) { const blocks = Math.ceil(width / 16) * Math.ceil(height / 16); return blocks <= 8704 && blocks * fps <= 522240 ? 'avc1.64002a' : 'avc1.640033'; }
+export function codec(width, height, fps) {
+  const blocks = Math.ceil(width / 16) * Math.ceil(height / 16);
+  return blocks <= 8704 && blocks * fps <= 522240 ? 'avc1.64002a' : 'avc1.640033';
+}
 
 // The bitrate is set for 30 fps; screen content needs little extra for more frames.
 export const videoBitrate = ({ quality, fps }) => Math.round(QUALITIES[quality].bitrate * (fps / 30) ** 0.5);

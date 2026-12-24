@@ -35,33 +35,60 @@ void main() {
 export class Backdrop {
   // ring: middle and radius of the button the ripples come from, in the page's pixels, or null.
   constructor(canvas, ring) {
-    this.canvas = canvas; this.ring = ring; this.time = 40; this.now = { dark: matchMedia('(prefers-color-scheme: dark)').matches ? 1 : 0, calm: 0, warm: 0 }; this.goal = { ...this.now }; this.fps = 0; this.last = 0;
-    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.gl = null; }); canvas.addEventListener('webglcontextrestored', () => { this.open(); this.draw(); });
+    this.canvas = canvas;
+    this.ring = ring;
+    this.time = 40;
+    this.now = { dark: matchMedia('(prefers-color-scheme: dark)').matches ? 1 : 0, calm: 0, warm: 0 };
+    this.goal = { ...this.now };
+    this.fps = 0;
+    this.last = 0;
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.gl = null; });
+    canvas.addEventListener('webglcontextrestored', () => { this.open(); this.draw(); });
     new ResizeObserver(() => { this.fit(); this.draw(); }).observe(canvas); this.open(); this.fit();
   }
 
   open() {
-    const gl = this.canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, powerPreference: 'low-power' }); if (!gl) return; // the plain colour of the page stays
+    // the plain colour of the page stays
+    const gl = this.canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, powerPreference: 'low-power' }); if (!gl) return;
     const program = gl.createProgram();
-    for (const [type, text] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(program, s); }
+    for (const [type, text] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, text);
+      gl.compileShader(s);
+      gl.attachShader(program, s);
+    }
     gl.linkProgram(program); if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return console.error('backdrop', gl.getProgramInfoLog(program));
-    gl.useProgram(program); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const p = gl.getAttribLocation(program, 'p'); gl.enableVertexAttribArray(p); gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
     this.at = Object.fromEntries(['size', 'ring', 'time', 'dark', 'calm', 'warm'].map(n => [n, gl.getUniformLocation(program, n)])); this.gl = gl;
   }
 
   // The folds are soft, so a large window gets a stretched picture and costs no more than a small one.
-  fit() { const { canvas } = this, k = Math.min(0.75, Math.sqrt(480000 / Math.max(1, canvas.clientWidth * canvas.clientHeight))); canvas.width = Math.max(2, Math.round(canvas.clientWidth * k)); canvas.height = Math.max(2, Math.round(canvas.clientHeight * k)); }
+  fit() {
+    const { canvas } = this, k = Math.min(0.75, Math.sqrt(480000 / Math.max(1, canvas.clientWidth * canvas.clientHeight)));
+    canvas.width = Math.max(2, Math.round(canvas.clientWidth * k));
+    canvas.height = Math.max(2, Math.round(canvas.clientHeight * k));
+  }
 
   draw() {
     const { gl, at, now, canvas } = this; if (!gl) return;
-    gl.viewport(0, 0, canvas.width, canvas.height); gl.uniform2f(at.size, canvas.width, canvas.height); gl.uniform1f(at.time, this.time); const r = this.ring(), k = canvas.width / canvas.clientWidth; gl.uniform3f(at.ring, ...(r ? [r[0] * k, canvas.height - r[1] * k, r[2] * k] : [0, 0, 0]));
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.uniform2f(at.size, canvas.width, canvas.height);
+    gl.uniform1f(at.time, this.time);
+    const r = this.ring(), k = canvas.width / canvas.clientWidth;
+    gl.uniform3f(at.ring, ...(r ? [r[0] * k, canvas.height - r[1] * k, r[2] * k] : [0, 0, 0]));
     for (const n of ['dark', 'calm', 'warm']) gl.uniform1f(at[n], now[n]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
   // dark changes at once: the page itself animates that change.
-  set({ dark, ...goal }) { if (dark !== undefined) this.now.dark = this.goal.dark = dark; Object.assign(this.goal, goal); if (!this.fps) { Object.assign(this.now, this.goal); this.draw(); } else if (dark !== undefined) this.draw(); }
+  set({ dark, ...goal }) {
+    if (dark !== undefined) this.now.dark = this.goal.dark = dark;
+    Object.assign(this.goal, goal);
+    if (!this.fps) { Object.assign(this.now, this.goal); this.draw(); } else if (dark !== undefined) this.draw();
+  }
 
   run(fps) { const was = this.fps; this.fps = fps; if (fps && !was) { this.last = performance.now(); requestAnimationFrame(at => this.step(at)); } }
 
