@@ -123,7 +123,7 @@ Herkese açık kayıtlarda ölçüldü, 24 Aralık 2026:
 | Metinden okunan İngilizce, 3 dakika | %4 |
 | Karşılıklı doğal Türkçe konuşma, 31 dakika | %20 |
 
-Bir saatlik konuşmada sözlerin %92'si doğru kişiye yazıldı. Gürültü, uzak mikrofon ve üst üste konuşma hatayı artırır.
+Bir saatlik konuşmada sözlerin %92'si doğru kişiye yazıldı. Gürültü, uzak mikrofon ve üst üste konuşma hatayı artırır. Doğal konuşma testindeki kişilerin bir kısmı modelin eğitiminde kullanılmış olabilir. Modeli eğiten kişinin teste ayırdığı iki konuşanda hata %19.
 
 ---
 
@@ -172,7 +172,7 @@ Toplantıyı kaydetmenin ve metnini başka bir servise vermenin kuralları şirk
 ## Tasarım
 
 - **Logo:** ses dalgasının iki çubuğu N harfini kurar, aralarından bir yaprak çıkar. Çubuklar konuşan iki tarafı, yaprak konuşmadan büyüyen notu anlatır.
-- **Cam:** paneller arkalarındaki ışığı kırar, arka plan yavaşça hareket eder. Kayıt sürerken ve pencere arkadayken daha az kare çizer.
+- **Cam:** paneller arkalarındaki ışığı kırar, arka plan yavaşça hareket eder. Kayıt sürerken ya da pencere arkadayken daha az kare çizer, ikisi birden olunca durur.
 - **Palet:** mürekkep, kiremit ve adaçayı. Açık ve koyu tema sistemi izler ya da Ayarlar'dan seçilir.
 - **Hareket kapatılabilir,** arayüz Türkçe ve İngilizcedir.
 
