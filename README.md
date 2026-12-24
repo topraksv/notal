@@ -73,7 +73,7 @@ Adı "not al"dan gelir. Hesap açtırmaz, abonelik istemez, toplantına bot sokm
 </tr>
 <tr>
 <td align="center"><b>Toplantı bitince</b><br><sub>Kalan kısım tamamlanır, çubuk ne kadar kaldığını söyler. Bu sırada başka bir toplantıya girebilirsin.</sub></td>
-<td align="center"><b>Özeti kim yazsın?</b><br><sub>Bu bilgisayardaki model ya da kendi Claude'un. İkisini birden de seçebilirsin.</sub></td>
+<td align="center"><b>Özeti kim yazsın?</b><br><sub>Bu bilgisayardaki model ya da kendi Claude hesabın. İkisini birden de seçebilirsin.</sub></td>
 </tr>
 </table>
 
