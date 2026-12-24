@@ -19,3 +19,6 @@ export function spelling(before, after) {
   const from = clean(a.slice(i, a.length - j)), to = clean(b.slice(i, b.length - j)), few = s => s.split(' ').length <= 3;
   return from && to && from !== to && few(from) && few(to) && from.length >= 4 ? { from, to } : null;
 }
+
+export const localeOf = lang => (lang === 'en' ? 'en-GB' : 'tr-TR');
+export const dayText = (due, lang) => new Date(`${due}T12:00`).toLocaleDateString(localeOf(lang), { day: 'numeric', month: 'long' });

@@ -4,18 +4,19 @@ import { $, put } from './dom.mjs';
 
 const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
 
-export function player() {
-  const box = $('player'), video = $('video'), seek = $('seek'), glow = $('glow').getContext('2d'); let idle = 0, lit = 0;
+// label(button, text): names a button by what it does now
+export function player(label) {
+  const box = $('player'), video = $('video'), seek = $('seek'), glow = $('glow').getContext('2d');
+  let idle = 0;
   const toggle = () => (video.paused ? video.play().catch(() => {}) : video.pause());
   const wake = () => { box.classList.add('awake'); clearTimeout(idle); idle = setTimeout(() => box.classList.remove('awake'), 2200); };
   const shine = () => { if (video.readyState > 1) glow.drawImage(video, 0, 0, 32, 18); };
   const show = () => {
     const d = Number.isFinite(video.duration) ? video.duration : 0;
     if (document.activeElement !== seek || !seek.matches(':active')) seek.value = d ? video.currentTime / d * 1000 : 0;
-    seek.style.setProperty('--p', `${seek.value / 10}%`); put($('v-now'), short(Math.floor(video.currentTime)));
+    seek.style.setProperty('--p', `${seek.value / 10}%`);
+    put($('v-now'), short(Math.floor(video.currentTime)));
   };
-  const tick = at => { if (video.paused || video.ended) return; show(); if (at - lit > 300) { lit = at; shine(); } requestAnimationFrame(tick); };
-
   // the first picture is on the screen a little after its data
   video.onloadedmetadata = () => {
     box.classList.toggle('sound', !video.videoWidth);
@@ -25,10 +26,13 @@ export function player() {
     video.requestVideoFrameCallback(shine);
   };
   video.onseeked = () => { shine(); show(); };
-  video.onplay = () => { box.classList.add('playing'); wake(); requestAnimationFrame(tick); };
-  video.onpause = video.onended = () => { box.classList.remove('playing'); show(); };
-  video.onclick = toggle; $('v-play').onclick = $('v-big').onclick = toggle; video.ondblclick = () => $('v-full').click();
-  video.onvolumechange = () => box.classList.toggle('muted', video.muted); $('v-mute').onclick = () => { video.muted = !video.muted; };
+  video.addEventListener('timeupdate', () => { show(); shine(); });
+  video.onplay = () => { box.classList.add('playing'); label($('v-play'), 'pause'); wake(); };
+  video.onpause = video.onended = () => { box.classList.remove('playing'); label($('v-play'), 'watch'); show(); };
+  video.onclick = $('v-play').onclick = $('v-big').onclick = toggle;
+  video.ondblclick = () => $('v-full').click();
+  video.onvolumechange = () => { box.classList.toggle('muted', video.muted); label($('v-mute'), video.muted ? 'unmute' : 'mute'); };
+  $('v-mute').onclick = () => { video.muted = !video.muted; };
   $('v-speed').onclick = e => {
     video.playbackRate = video.defaultPlaybackRate = SPEEDS[(SPEEDS.indexOf(video.playbackRate) + 1) % SPEEDS.length];
     e.currentTarget.textContent = `${String(video.playbackRate).replace('.', document.documentElement.lang === 'en' ? '.' : ',')}×`;

@@ -1,5 +1,9 @@
-import { Backdrop } from './backdrop.mjs';
+import { along } from '../shared/along.mjs';
 import { lockup } from '../shared/brand/logo.mjs';
+import { FPS, KEEP, QUALITIES, box, perHour } from '../shared/quality.mjs';
+import { jobText as textOf, strings } from '../shared/strings.mjs';
+import { localeOf, short } from '../shared/words.mjs';
+import { Backdrop } from './backdrop.mjs';
 import { choices, flag, look, words } from './choices.mjs';
 import { $, make, put } from './dom.mjs';
 import { glass } from './glass.mjs';
@@ -7,10 +11,6 @@ import { intro } from './intro.mjs';
 import { page } from './page.mjs';
 import { player } from './player.mjs';
 import { Recorder, warmUp } from './recorder.mjs';
-import { QUALITIES, box, perHour } from '../shared/quality.mjs';
-import { along } from '../shared/along.mjs';
-import { jobText as textOf, strings } from '../shared/strings.mjs';
-import { short } from '../shared/words.mjs';
 
 const { api } = window, root = document.documentElement;
 const SWITCHES = ['systemAudio', 'mic', 'enlarge', 'autoStart', 'transcript', 'summary', 'claude', 'motion'];
@@ -21,7 +21,7 @@ let state = null, recorder = null, open = null, playing = null, visible = true, 
 const scene = new Backdrop($('backdrop'), () => {
   const b = $('action').getBoundingClientRect();
   return b.width && !root.classList.contains('opening') ? [b.x + b.width / 2, b.y + b.height / 2, b.width / 2] : null;
-}); 
+});
 $('brand').innerHTML = lockup();
 const sides = $('brand').querySelectorAll('.sides rect');
 // Fewer frames while a model works or the window is not in front. Behind a meeting the scene stands still: drawing it takes most of a processor core, and
@@ -31,9 +31,10 @@ function pace() {
     front = document.hasFocus(),
     meeting = ['recording', 'saving', 'live'].includes(state?.phase);
   scene.set({ calm: open === null ? 0 : 1, warm: state?.phase === 'recording' ? 1 : 0 });
-  scene.run(!visible || !state?.settings.motion || (meeting && !front) ? 0 : !front || busy ? 15 : meeting ? 20 : 30);
+  scene.run(!visible || !state?.settings.motion || (meeting && !front) ? 0 : !front || busy || open !== null ? 15 : meeting ? 20 : 30);
 }
-addEventListener('focus', pace); addEventListener('blur', pace);
+addEventListener('focus', pace);
+addEventListener('blur', pace);
 
 // ---- light and dark ----
 
@@ -60,7 +61,7 @@ $('theme-switch').onclick = e => setTheme(root.dataset.theme === 'dark' ? 'light
 
 // ---- list ----
 
-const locale = () => (state.settings.lang === 'en' ? 'en-GB' : 'tr-TR');
+const locale = () => localeOf(state.settings.lang);
 const dayOf = d => {
   const a = new Date(d).setHours(0, 0, 0, 0), today = new Date().setHours(0, 0, 0, 0), n = Math.round((today - a) / 864e5);
   return n === 0 ? t.today : n === 1 ? t.yesterday : new Date(d).toLocaleDateString(locale(), { day: 'numeric', month: 'long' });
@@ -74,6 +75,15 @@ const length = s => {
 const inRecording = () => state.phase === 'recording', jobText = (j, brief) => (j.step !== 'queued' && inRecording() ? t.pausedNote : textOf(j, t, brief));
 
 let listed = '', known = null; // what the list shows now; ids seen before
+function item(r) {
+  const running = r.job && r.job.step !== 'queued';
+  const about = r.job ? jobText(r.job, true) : r.error || r.todo ? (r.error ? t.failed : t.stopped).replace(/\.$/, '') : [dayOf(r.start), timeOf(r.start), length(r.seconds)].filter(Boolean).join(' · ');
+  return make(
+    'button', { className: known && !known.has(r.id) ? 'item new' : 'item', data: { id: r.id }, onclick: () => select(r.id) },
+    make('b', { textContent: r.name, title: r.name }), make('span', { className: r.job ? 'job' : r.error ? 'failed' : '', textContent: about }),
+    running ? make('progress', { max: 1, value: along(r.job) }) : null,
+  );
+}
 function renderList() {
   const key = JSON.stringify([
     state.recordings.map(r => [r.id, r.name, r.seconds, r.job?.step, r.job?.opening, r.error, r.todo]), inRecording(), state.settings.lang,
@@ -81,20 +91,7 @@ function renderList() {
   ]);
   if (key !== listed) {
     listed = key;
-    $('list').replaceChildren(...(state.recordings.length ? state.recordings.map(r => {
-      const b = make('button', {
-        className: known && !known.has(r.id) ? 'item new' : 'item', onclick: () => select(r.id),
-      }, make('b', { textContent: r.name, title: r.name }), make('span', {
-        className: r.job ? 'job' : '',
-        textContent: r.job ? jobText(r.job, true)
-        : r.error ? t.failed
-        : r.todo ? t.stopped
-        : [dayOf(r.start), timeOf(r.start), length(r.seconds)].filter(Boolean).join(' · '),
-      }));
-      if (r.job && r.job.step !== 'queued') b.append(make('progress', { max: 1, value: along(r.job) }));
-      b.dataset.id = r.id;
-      return b;
-    }) : [make('p', { className: 'foot', textContent: t.empty })]));
+    $('list').replaceChildren(...(state.recordings.length ? state.recordings.map(item) : [make('p', { className: 'foot', textContent: t.empty })]));
     known = new Set(state.recordings.map(r => r.id));
   }
   // one stop for Tab, the arrows go through the list
@@ -125,15 +122,9 @@ setInterval(() => {
 function select(id) { if (open === id) return; open = id; render(state); $('detail').scrollTop = 0; restart($('detail')); }
 const restart = e => { e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; };
 
-function placeThumbs() {
-  for (const tabs of document.querySelectorAll('.tabs')) {
-    const on = tabs.querySelector('[aria-selected=true], [aria-checked=true]'), thumb = tabs.querySelector('.thumb');
-    if (on?.offsetWidth) { thumb.style.width = `${on.offsetWidth}px`; thumb.style.translate = `${on.offsetLeft}px 0`; }
-  }
-}
-
 const texts = page({
-  t: () => t, locale, jobText, settings: () => state.settings, row: () => state.recordings.find(r => r.id === open) ?? {}, busy: inRecording, thumbs: placeThumbs, close: d => close(d),
+  t: () => t, locale, jobText, settings: () => state.settings, row: () => state.recordings.find(r => r.id === open) ?? {}, busy: inRecording,
+  close: d => close(d),
 });
 function renderDetail() {
   const r = state.recordings.find(x => x.id === open), { job } = r, title = $('d-name');
@@ -152,10 +143,13 @@ function renderDetail() {
 // Windows does not rename a folder with an open file in it.
 function release() { playing = null; $('video').removeAttribute('src'); $('video').load(); }
 api.on('release', id => { if (open === id && $('video').paused) release(); });
-player();
+const label = e => { e.title = e.ariaLabel = t[e.dataset.label]; };
+player((button, text) => { button.dataset.label = text; label(button); });
 $('d-show').onclick = () => api.show(open);
-let edge = null; const sizes = new ResizeObserver(() => { edge = null; });
-sizes.observe($('stage')); sizes.observe($('detail'));
+let edge = null;
+const sizes = new ResizeObserver(() => { edge = null; });
+sizes.observe($('stage'));
+sizes.observe($('detail'));
 $('detail').onscroll = e => $('detail').classList.toggle('scrolled', e.target.scrollTop > (edge ??= document.querySelector('.text').offsetTop + 10));
 $('d-name').onkeydown = e => {
   if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
@@ -165,14 +159,16 @@ $('d-name').onblur = e => {
   const r = state.recordings.find(x => x.id === open), name = e.target.textContent.replace(/\s+/g, ' ').trim();
   getSelection().removeAllRanges();
   if (!r || !name || name === r.name) { e.target.textContent = r?.name ?? ''; return; }
-  release(); setTimeout(() => api.rename({ id: r.id, name }), 150);
+  release();
+  setTimeout(() => api.rename({ id: r.id, name }), 150);
 };
 
 // ---- everything ----
 
 function render(s) {
   const before = state, has = id => s.recordings.some(r => r.id === id);
-  state = s; t = strings(s.settings.lang);
+  state = s;
+  t = strings(s.settings.lang);
   const { phase, settings } = s;
   // show the running recording; what was being typed is saved first
   if (phase === 'recording' && before?.phase !== 'recording') { document.activeElement?.blur(); open = null; }
@@ -184,9 +180,8 @@ function render(s) {
   $('app').dataset.phase = phase;
   paint(wantsDark(settings.theme));
   labelTheme();
-  for (const e of document.querySelectorAll('[data-t]')) if (e.textContent !== t[e.dataset.t]) e.textContent = t[e.dataset.t];
-  for (const e of document.querySelectorAll('[data-label]')) e.title = e.ariaLabel = t[e.dataset.label];
-  for (const e of document.querySelectorAll('[data-days]')) e.textContent = `${e.dataset.days} ${t.days}`;
+  for (const e of document.querySelectorAll('[data-t]')) put(e, t[e.dataset.t]);
+  for (const e of document.querySelectorAll('[data-label]')) label(e);
   const rec = phase === 'recording',
     title = { waiting: t.waiting, live: `${s.app} ${t.live}`, recording: t.recording, saving: t.saving }[phase],
     hint = { waiting: t.waitingHint, live: t.liveHint }[phase] ?? s.name;
@@ -194,21 +189,31 @@ function render(s) {
   put($('now-sub'), open !== null && s.notice ? s.notice : rec ? s.name : '');
   $('now-sub').title = $('now-sub').textContent;
   $('now').setAttribute('aria-current', open === null);
-  $('headline').textContent = title; $('hint').textContent = hint; $('small').hidden = !(rec && s.small);
+  put($('headline'), title);
+  put($('hint'), hint);
+  $('small').hidden = !(rec && s.small);
+  $('next-note').hidden = !rec;
   const action = $('action'), text = rec || phase === 'saving' ? t.stop : t.recordNow;
   action.disabled = phase === 'saving';
   action.ariaLabel = text;
-  $('action-text').textContent = text;
-  liveView(s); $('auto-note').textContent = s.startBlocked ? t.startBlocked : t.autoStartNote; $('auto-note').classList.toggle('bad', Boolean(s.startBlocked));
-  $('notice').hidden = !s.notice; put($('notice'), s.notice ?? '');
-  $('folder').textContent = settings.folder; $('known').textContent = s.known.length ? s.known.join(', ') : t.voicesNone; $('forget').hidden = !s.known.length;
+  put($('action-text'), text);
+  liveView(s);
+  put($('auto-note'), s.startBlocked ? t.startBlocked : t.autoStartNote);
+  $('auto-note').classList.toggle('bad', Boolean(s.startBlocked));
+  $('notice').hidden = !s.notice;
+  put($('notice'), s.notice ?? '');
+  put($('folder'), settings.folder);
+  put($('known'), s.known.length ? s.known.join(', ') : t.voicesNone);
+  $('forget').hidden = !s.known.length;
   for (const id of SWITCHES) $(id).checked = settings[id];
-  choiceView(settings, s.display); waysView(s);
-  $('home').hidden = open !== null; $('detail').hidden = open === null;
+  choiceView(settings, s.display);
+  waysView(s);
+  $('home').hidden = open !== null;
+  $('detail').hidden = open === null;
   if (open === null) $('video').pause();
   renderList();
   if (open !== null) renderDetail();
-  placeThumbs(); pace();
+  pace();
   if (!before) begin(s);
   if (!rec) for (const r of sides) r.style.transform = '';
 }
@@ -217,12 +222,13 @@ function render(s) {
 function liveView({ phase, live }) {
   const text = phase !== 'recording' || !live ? '' : live.later ? t.liveLater : live.at ? t.liveAt.replace('{t}', short(live.at)) : '';
   $('live-text').hidden = !text;
-  if ($('live-text').textContent !== text) $('live-text').textContent = text;
+  put($('live-text'), text);
 }
 api.on('live', live => { if (state) liveView(Object.assign(state, { live })); });
 
 // The logo is drawn when the app starts, but never keeps anyone from a meeting that is already running.
-let shownOnce; const onScreen = new Promise(done => { shownOnce = done; });
+let shownOnce;
+const onScreen = new Promise(done => { shownOnce = done; });
 async function begin({ opening, shown, settings, phase }) {
   if (shown) shownOnce();
   setTimeout(() => { if (!recorder) warmUp(); }, opening ? 5000 : 1000);
@@ -239,27 +245,24 @@ const tongues = ['tr', 'en'].map(value => ({ value, art: flag(value) })),
   row = values => values.map(value => ({ value }));
 const picks = {
   choice: choices($('choice'), row(sizes4), save('quality')), quality: choices($('quality'), row(sizes4), save('quality')),
-  fps: choices($('fps'), row([30, 60]), save('fps')), keepVideo: choices($('keepVideo'), row([30, 90, 0]), save('keepVideo')),
+  fps: choices($('fps'), row(FPS), save('fps')), keepVideo: choices($('keepVideo'), row(KEEP), save('keepVideo')),
   speech: choices($('speech'), tongues, save('speech')), lang: choices($('lang'), tongues, save('lang')),
   theme: choices($('theme'), ['auto', 'light', 'dark'].map(value => ({ value, art: look(value) })), setTheme),
 };
 const terms = words($('terms'), save('terms'));
 function choiceView(settings, display) {
   const names = {
-    choice: [t.quality, sizes4.map(id => QUALITIES[id].name)], quality: [t.quality, sizes4.map(id => QUALITIES[id].name)], fps: [t.fps, ['30', '60']],
-    keepVideo: [t.keepVideo, [`30 ${t.days}`, `90 ${t.days}`, t.forever]], speech: [t.speech, ['Türkçe', 'English']], lang: [t.lang, ['Türkçe', 'English']],
+    choice: [t.quality, sizes4.map(id => QUALITIES[id].name)], quality: [t.quality, sizes4.map(id => QUALITIES[id].name)], fps: [t.fps, FPS.map(String)],
+    keepVideo: [t.keepVideo, KEEP.map(n => (n ? `${n} ${t.days}` : t.forever))], speech: [t.speech, ['Türkçe', 'English']], lang: [t.lang, ['Türkçe', 'English']],
     theme: [t.theme, [t.themeAuto, t.themeLight, t.themeDark]],
   };
   for (const [id, pick] of Object.entries(picks)) { pick.name(...names[id]); pick.show(settings[id === 'choice' ? 'quality' : id]); }
   if (!$('terms').contains(document.activeElement)) terms.show(settings.terms, { label: t.terms, hint: t.termsHint, del: t.removeWord });
-  const wanted = QUALITIES[settings.quality],
-    real = box(settings.quality, display),
-    size = perHour(settings).toLocaleString(locale(), { maximumFractionDigits: 1 });
-  $('quality-note').textContent = $('choice-note').textContent = real.height < wanted.height ? t.qualityLimit.replace('{screen}', `${display.width} × ${display.height}`)
-    .replace('{name}', wanted.name)
-    : `${real.width} × ${real.height}, ${settings.fps} ${t.frames}, ${t.perHour.replace('{n}', size)}`;
+  const wanted = QUALITIES[settings.quality], real = box(settings.quality, display), each = t.perHour.replace('{n}', perHour(settings).toLocaleString(locale(), { maximumFractionDigits: 1 }));
+  const size = real.height < wanted.height ? t.qualityLimit.replace('{screen}', `${display.width} × ${display.height}`).replace('{name}', wanted.name) : `${real.width} × ${real.height}, ${settings.fps} ${t.frames}, ${each}`;
+  put($('quality-note'), size);
+  put($('choice-note'), size);
 }
-addEventListener('resize', placeThumbs);
 
 // Who writes the summary: this computer, the user's own Claude, or both.
 function waysView({ settings, linked }) {
@@ -268,7 +271,8 @@ function waysView({ settings, linked }) {
   $('claude-fact').classList.toggle('good', linked);
   $('claude-open').hidden = linked;
   texts.linked(linked);
-  $('ways-note').textContent = settings.summary && settings.claude ? t.waysBoth : settings.summary ? t.waysHere : settings.claude ? t.waysClaude : t.waysNone;
+  const { transcript, summary, claude } = settings;
+  put($('ways-note'), !transcript ? t.waysOff : summary && claude ? t.waysBoth : summary ? t.waysHere : claude ? t.waysClaude : t.waysNone);
 }
 
 // ---- settings ----
@@ -278,18 +282,20 @@ for (const id of SWITCHES) $(id).onchange = e => api.set({ [id]: e.target.checke
 $('pick').onclick = api.pickFolder;
 $('open').onclick = api.openFolder;
 let sure = 0;
-const unsure = () => { clearTimeout(sure); sure = 0; $('forget').textContent = t.forget; $('forget').dataset.t = 'forget'; };
+const unsure = () => { clearTimeout(sure); sure = 0; putKey($('forget'), 'forget'); };
+const putKey = (e, key) => { e.dataset.t = key; put(e, t[key]); };
 $('forget').onclick = () => {
   if (sure) { unsure(); return api.forgetVoices(); }
-  $('forget').dataset.t = 'forgetSure';
-  $('forget').textContent = t.forgetSure;
+  putKey($('forget'), 'forgetSure');
   sure = setTimeout(unsure, 4000);
 };
+const sheet = $('settings');
 const close = d => {
-    if (!d.open || d.classList.contains('closing')) return;
-    d.classList.add('closing');
-    setTimeout(() => { d.close(); d.classList.remove('closing'); }, 150);
-  }, sheet = $('settings'), closeSheet = () => close(sheet);
+  if (!d.open || d.classList.contains('closing')) return;
+  d.classList.add('closing');
+  setTimeout(() => { d.close(); d.classList.remove('closing'); }, 150);
+};
+const closeSheet = () => close(sheet);
 const openSheet = () => { if (!sheet.open) sheet.showModal(); api.claudeLook(); };
 $('settings-open').onclick = openSheet;
 $('claude-open').onclick = () => texts.connect();
@@ -315,8 +321,10 @@ api.on('go', ({ settings, id, mic }) => {
 // ---- adding a file ----
 
 let adding = false;
-const mayAdd = () => state && !['recording', 'saving'].includes(state.phase), note = text => { $('adding').hidden = !text; put($('adding'), text); };
-let hint = 0; const say = (text, back = '') => { note(text); clearTimeout(hint); hint = setTimeout(() => note(adding ? back : ''), 6000); };
+const mayAdd = () => state && !['recording', 'saving'].includes(state.phase);
+const note = text => { $('adding').hidden = !text; put($('adding'), text); };
+let hint = 0;
+const say = (text, back = '') => { note(text); clearTimeout(hint); hint = setTimeout(() => note(adding ? back : ''), 6000); };
 async function add(file) {
   if (!file || !state) return;
   if (!mayAdd()) return say(t.addLater);
@@ -324,33 +332,36 @@ async function add(file) {
   adding = true;
   clearTimeout(hint);
   $('add').disabled = true;
-  const worker = new Worker('import-worker.mjs', { type: 'module' }), name = file.name; let began = false;
-  note(t.adding.replace('{name}', name));
+  const worker = new Worker('import-worker.mjs', { type: 'module' }), reading = t.adding.replace('{name}', file.name);
+  let opened = null;
+  note(reading);
+  const take = async ({ seconds, sound, progress }) => {
+    if (seconds) return opened = api.addBegin(file, seconds);
+    await opened;
+    await api.addSound(sound);
+    note(`${reading}, ${t.percent.replace('{n}', Math.round(progress * 100))}`);
+    worker.postMessage({});
+  };
   try {
     await new Promise((done, bad) => {
       worker.onerror = e => bad(new Error(e.message));
-      worker.onmessage = async ({ data }) => { try {
-        if (data.error) bad(new Error(data.error)); else if (data.done) done(); else if (data.seconds) {
-          began = true;
-          opened = api.addBegin(file, data.seconds);
-          opened.catch(bad);
-        }
-        else {
-          await opened;
-          await api.addSound(data.sound);
-          note(`${t.adding.replace('{name}', name)}, ${t.percent.replace('{n}', Math.round(data.progress * 100))}`);
-          worker.postMessage({});
-        }
-      } catch (e) { bad(e); } };
-      let opened;
+      worker.onmessage = ({ data }) => { if (data.error) bad(new Error(data.error)); else if (data.done) done(); else take(data).catch(bad); };
       worker.postMessage({ file });
     });
-    await api.addEnd(false); note('');
-  } catch (e) { console.warn(e); if (began) await api.addEnd(true).catch(() => {}); say(e.message === 'sound' ? t.addNoSound : t.addFailed); }
-  worker.terminate(); adding = false; $('add').disabled = false;
+    await api.addEnd(false);
+    note('');
+  } catch (e) {
+    if (opened) await api.addEnd(true).catch(() => {});
+    say(e.message === 'sound' ? t.addNoSound : t.addFailed);
+  }
+  worker.terminate();
+  adding = false;
+  $('add').disabled = false;
 }
-$('add').onclick = () => $('file').click(); $('file').onchange = e => { add(e.target.files[0]); e.target.value = ''; };
-let over = 0; const drops = e => [...e.dataTransfer.items].some(i => i.kind === 'file'), drag = on => document.body.classList.toggle('dropping', on);
+$('add').onclick = () => $('file').click();
+$('file').onchange = e => { add(e.target.files[0]); e.target.value = ''; };
+let over = 0;
+const drops = e => [...e.dataTransfer.items].some(i => i.kind === 'file'), drag = on => document.body.classList.toggle('dropping', on);
 ondragenter = e => { if (drops(e)) { over++; if (mayAdd()) drag(true); } };
 ondragleave = () => { over = Math.max(0, over - 1); if (!over) drag(false); };
 ondragover = e => e.preventDefault();
@@ -359,7 +370,7 @@ ondrop = e => { e.preventDefault(); over = 0; drag(false); add(e.dataTransfer.fi
 // ---- the running recording: clock and waveform, in the accent colour when I speak ----
 
 const BEAT = 66; // one bar every so many milliseconds; between two bars the row glides on
-let colours = null, bars = [], born = 0, drawn = 0, gliding = false, silentSince = 0, warned = false;
+let colours = null, bars = [], born = 0, drawn = 0, gliding = false, silentSince = 0, warned = false, told = false;
 const showsWave = () => visible && open === null && recorder?.ready;
 function drawWave(now) {
   const c = $('wave'), scale = devicePixelRatio, w = Math.round(c.clientWidth * scale), h = Math.round(c.clientHeight * scale);
@@ -372,7 +383,10 @@ function drawWave(now) {
     const b = bars[bars.length - 1 - i], tall = Math.max(wide, b.loud * h * 0.92), at = w - (i + gone - 1) * step - wide;
     x.globalAlpha = Math.max(0, Math.min(1, at / (w * 0.18))) * (b.loud ? 1 : 0.35);
     if (at <= 0) break;
-    x.fillStyle = b.me ? colours.me : colours.others; x.beginPath(); x.roundRect(at, (h - tall) / 2, wide, tall, wide / 2); x.fill();
+    x.fillStyle = b.me ? colours.me : colours.others;
+    x.beginPath();
+    x.roundRect(at, (h - tall) / 2, wide, tall, wide / 2);
+    x.fill();
   }
 }
 // Thirty times a second, half as often behind the meeting.
@@ -400,20 +414,18 @@ setInterval(() => {
   if (!showsWave()) return;
   if (!gliding) { gliding = true; requestAnimationFrame(glide); }
   $('silent').hidden = now - silentSince < 30000;
-  const text = short(state.since ? Math.floor((now - state.since) / 1000) : 0);
-  if ($('clock').textContent !== text) $('clock').textContent = text;
+  put($('clock'), short(state.since ? Math.floor((now - state.since) / 1000) : 0));
 }, 50);
-let told = false;
 
 // ---- recording ----
 
 api.on('visible', v => { visible = v; if (v) shownOnce(); pace(); });
 api.on('state', render);
 api.on('rec:start', async options => {
-  const r = recorder = new Recorder({ onChunk: api.chunk, onSound: api.sound, onWarning: kind => {
-    if (kind === 'mic') setMic(false);
-    api.warn(kind);
-  }, needSource: api.source, onStrain: api.strain, onBlind: api.pictureEnded });
+  const onWarning = kind => { if (kind === 'mic') setMic(false); api.warn(kind); };
+  const r = recorder = new Recorder({
+    onChunk: api.chunk, onSound: api.sound, onWarning, needSource: api.source, onStrain: api.strain, onBlind: api.pictureEnded,
+  });
   try {
     silentSince = Date.now();
     warned = false;
@@ -422,11 +434,14 @@ api.on('rec:start', async options => {
     $('silent').hidden = true;
     $('clock').textContent = '00:00';
     $('mic-live').checked = options.mic;
-    await r.start(options); r.ready = true; api.started(r.headset());
+    await r.start(options);
+    r.ready = true;
+    api.started(r.headset());
     await r.done; // rejects when the encoder fails
   } catch (e) { r.stop().catch(() => {}); if (recorder === r) recorder = null; api.finished({ error: e.message }); }
 });
-api.on('rec:switch', () => recorder?.openPicture()); api.on('rec:blind', () => recorder?.noPicture());
+api.on('rec:switch', () => recorder?.openPicture());
+api.on('rec:blind', () => recorder?.noPicture());
 api.on('rec:stop', async () => {
   const r = recorder;
   if (!r) return;
@@ -458,4 +473,5 @@ navigator.getBattery?.().then(b => {
   b.onlevelchange = b.onchargingchange = tell;
   tell();
 });
-glass(); api.ready();
+glass();
+api.ready();

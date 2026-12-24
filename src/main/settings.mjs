@@ -2,10 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { replaceFile } from './library.mjs';
-import { QUALITIES } from '../shared/quality.mjs';
-
-const FPS = [30, 60];
-const KEEP = [0, 30, 90]; // days a video is kept once its transcript exists; 0 = always
+import { FPS, KEEP, QUALITIES } from '../shared/quality.mjs';
 
 // Common words of the team's work to begin with; everyone changes the list as they like.
 export const TERMS = 'Dataverse, Power Automate, Power BI, Power Apps, Dynamics 365, ServiceLayer, SharePoint, Azure, SAP, Supabase, Notion, Figma, API, MCP, POC, plugin, webhook, backlog, sprint, prompt, use case, Copilot, GitHub, Claude';

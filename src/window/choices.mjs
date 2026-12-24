@@ -15,6 +15,20 @@ const scene = dark => {
 };
 export const look = theme => `<svg class="look" viewBox="0 0 120 74" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${scene(theme === 'dark')}${theme === 'auto' ? `<clipPath id="half"><path d="M76 0h44v74H44Z"/></clipPath><g clip-path="url(#half)">${scene(true)}</g>` : ''}</svg>`;
 
+// The thumb of a row stands behind what is chosen; it glides only once it has a place. -> puts it there
+export function thumbOf(box) {
+  const thumb = box.querySelector('.thumb');
+  const place = () => {
+    const on = box.querySelector('[aria-checked=true], [aria-selected=true]');
+    if (!thumb || !on?.offsetWidth) return;
+    thumb.style.width = `${on.offsetWidth}px`;
+    thumb.style.translate = `${on.offsetLeft}px 0`;
+    requestAnimationFrame(() => thumb.classList.add('placed'));
+  };
+  new ResizeObserver(place).observe(box);
+  return place;
+}
+
 // entries: [{ value, art }]. The names come later, because the language can change. Arrow keys move the choice, Tab leaves it.
 export function choices(box, entries, onPick) {
   const all = entries.map(({ value, art = '' }) => {
@@ -25,11 +39,7 @@ export function choices(box, entries, onPick) {
   });
   box.setAttribute('role', 'radiogroup');
   box.append(...all);
-  const thumb = box.querySelector('.thumb'), place = () => {
-    const on = box.querySelector('[aria-checked=true]');
-    if (thumb && on?.offsetWidth) { thumb.style.width = `${on.offsetWidth}px`; thumb.style.translate = `${on.offsetLeft}px 0`; }
-  };
-  new ResizeObserver(place).observe(box);
+  const place = thumbOf(box);
   function show(value) {
     box.value = value;
     for (const b of all) { const on = b.dataset.value === String(value); b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; }
@@ -54,13 +64,12 @@ export function words(box, onChange) {
   const list = make('span', { className: 'chips' }), input = make('input', { type: 'text', maxLength: 60, spellcheck: false });
   box.append(list, input);
   let all = [], remove = '';
-  const draw = () => list.replaceChildren(...all.map((w, i) => {
-    const x = make('button', { type: 'button', textContent: '×', title: remove, ariaLabel: `${remove}: ${w}`, onclick: () => {
-      set(all.filter((_, k) => k !== i));
-      input.focus();
-    } });
-    return make('span', { className: 'chip' }, make('span', { textContent: w }), x);
-  }));
+  const chip = (word, i) => {
+    const drop = () => { set(all.filter((_, k) => k !== i)); input.focus(); };
+    const x = make('button', { type: 'button', textContent: '×', title: remove, ariaLabel: `${remove}: ${word}`, onclick: drop });
+    return make('span', { className: 'chip' }, make('span', { textContent: word }), x);
+  };
+  const draw = () => list.replaceChildren(...all.map(chip));
   const set = next => { all = next; draw(); onChange?.(all.join(', ')); };
   const take = () => {
     const fresh = input.value.split(',').map(w => w.replace(/\s+/g, ' ').trim()).filter(w => w
@@ -73,16 +82,16 @@ export function words(box, onChange) {
   };
   input.onblur = take;
   box.onclick = e => { if (e.target === box || e.target === list) input.focus(); };
-  return { get value() {
-    take();
-    return all.join(', ');
-  }, show(text, { label, hint, del }) {
-    input.ariaLabel = label;
-    input.placeholder = hint;
-    const next = text.split(',').map(w => w.trim()).filter(Boolean);
-    if (next.join() === all.join() && del === remove) return;
-    remove = del;
-    all = next;
-    draw();
-  } };
+  return {
+    get value() { take(); return all.join(', '); },
+    show(text, { label, hint, del }) {
+      const next = text.split(',').map(w => w.trim()).filter(Boolean);
+      input.ariaLabel = label;
+      input.placeholder = hint;
+      if (next.join() === all.join() && del === remove) return;
+      remove = del;
+      all = next;
+      draw();
+    },
+  };
 }

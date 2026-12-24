@@ -3,7 +3,7 @@
 // at, text }], names, from }
 //   who: a person of the transcript, so that a new name reaches the summary too. name: anyone else. from: the transcript it was made from.
 import { createHash } from 'node:crypto';
-import { KINDS, clock, replaceWord } from '../shared/words.mjs';
+import { KINDS, clock, dayText, replaceWord } from '../shared/words.mjs';
 
 const HEADS = {
   tr: {
@@ -91,7 +91,6 @@ export function shown(notes, names) {
   };
 }
 
-export const dayText = (due, lang) => new Date(`${due}T12:00`).toLocaleDateString(lang === 'en' ? 'en-GB' : 'tr-TR', { day: 'numeric', month: 'long' });
 export const bare = s => s.replace(/[\s.;,]+$/, ''); // without the full stop
 
 export function notesMarkdown(title, view, lang) {

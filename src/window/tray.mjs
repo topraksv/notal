@@ -33,7 +33,7 @@ api.on('menu', s => {
   if (job) { put('job-name', job.name); bar(); }
   $('last').hidden = !last || last.id === job?.id;
   if (last) { put('last-name', last.name); put('last-text', t.lastOne); }
-  put('folder-text', t.folderShort); put('open-text', t.openApp); put('settings-text', t.settings); put('quit-text', t.quit);
+  put('folder-text', t.folder); put('open-text', t.openApp); put('settings-text', t.settings); put('quit-text', t.quit);
   clearInterval(ticking);
   if (s.open && (running || job)) { const move = () => { if (running) time(); if (job) bar(); }; move(); ticking = setInterval(move, 250); }
   if (!running) level(0);

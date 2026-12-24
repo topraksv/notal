@@ -1,10 +1,13 @@
 import { THEMED, mark } from '../shared/brand/logo.mjs';
 import { strings } from '../shared/strings.mjs';
-import { $ } from './dom.mjs';
+import { $, make } from './dom.mjs';
 
-const { api } = window; let edited = false;
+const { api } = window;
+let edited = false;
 $('mark').innerHTML = mark({ ...THEMED, small: true });
-const answer = record => api.answer({ record, edited, name: $('name').value, source: $('source').value });
+const answer = record => api.answer({ record, edited, name: $('name').value, source: document.querySelector('[name=source]:checked').value });
+const option = ({ id, name }, i) => make('label', { className: 'option', title: name },
+  make('input', { type: 'radio', name: 'source', value: id, checked: !i }), make('span', { textContent: name }));
 
 api.on('ask', ({ app, name, sources, lang, motion }) => {
   const t = strings(lang);
@@ -14,7 +17,8 @@ api.on('ask', ({ app, name, sources, lang, motion }) => {
   $('l-source').textContent = t.askSource;
   $('yes').firstChild.textContent = t.recordNow;
   $('no').firstChild.textContent = t.notNow;
-  $('name').value = name; $('source').replaceChildren(...sources.map(s => new Option(s.name, s.id)));
+  $('name').value = name;
+  $('source').replaceChildren(...sources.map(option));
   api.resize(document.querySelector('form').offsetHeight);
 });
 api.on('ask:name', name => { if (!edited) $('name').value = name; }); // the calendar answers a moment later

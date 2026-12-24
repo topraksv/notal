@@ -1,5 +1,6 @@
 // The notes as a message to send by hand: plain text for any window, HTML for mail and Teams. The app itself never sends anything and never guesses an address.
-import { bare as end, dayText, heads } from './summary.mjs';
+import { dayText } from '../shared/words.mjs';
+import { bare as end, heads } from './summary.mjs';
 
 const TEXT = {
   tr: {

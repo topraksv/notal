@@ -24,14 +24,11 @@ function bend(w, h, radius, rim) {
   x.putImageData(image, 0, 0);
   return c;
 }
-const url = async c => {
-  const bytes = new Uint8Array(await (await c.convertToBlob()).arrayBuffer());
-  let s = '';
-  for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));
-  return `data:image/png;base64,${btoa(s)}`;
-};
+const url = async c => `data:image/png;base64,${new Uint8Array(await (await c.convertToBlob()).arrayBuffer()).toBase64()}`;
 
-let defs, count = 0; const panes = new Map();
+const NEAR = 240; // px at which a pane notices the pointer
+const panes = new Map();
+let defs, count = 0;
 
 // data-rim: how wide the bent edge is; data-bend: how far it reaches, in pixels.
 function add(pane) {
@@ -66,7 +63,7 @@ export function glass(root = document) {
   for (const pane of root.querySelectorAll('.glass')) if (!panes.has(pane)) add(pane);
 }
 
-// The highlight on the rim turns towards the pointer.
+// The highlight on the rim turns towards a pointer that is near.
 let pointer = null;
 addEventListener('pointermove', e => {
   if (pointer) { pointer = e; return; }
@@ -78,6 +75,7 @@ addEventListener('pointermove', e => {
     const all = [...panes.keys()].map(p => [p, p.getBoundingClientRect()]).filter(([, b]) => b.width);
     for (const [p, b] of all) {
       const away = Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom));
+      if (away > NEAR) continue;
       p.style.setProperty('--light', `${Math.round(Math.atan2(y - b.top - b.height / 2, x - b.left - b.width / 2) * 180 / Math.PI + 90)}deg`);
       if (!away) { p.style.setProperty('--px', `${Math.round(x - b.left)}px`); p.style.setProperty('--py', `${Math.round(y - b.top)}px`); }
     }

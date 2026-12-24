@@ -21,6 +21,7 @@
   <symbol id="i-spark" viewBox="0 0 20 20"><path d="M9 3.2c.7 3.7 2.1 5.1 5.8 5.8-3.7.7-5.1 2.1-5.8 5.8-.7-3.7-2.1-5.1-5.8-5.8C6.9 8.3 8.3 6.9 9 3.2ZM15.2 12.6c.3 1.5.9 2.1 2.4 2.4-1.5.3-2.1.9-2.4 2.4-.3-1.5-.9-2.1-2.4-2.4 1.5-.3 2.1-.9 2.4-2.4Z"/></symbol>
   <symbol id="i-pencil" viewBox="0 0 20 20"><path d="m4 16 .8-3.4 8.6-8.6a1.6 1.6 0 0 1 2.3 0l.3.3a1.6 1.6 0 0 1 0 2.3l-8.6 8.6L4 16ZM12 5.4 14.6 8"/></symbol>
   <symbol id="i-send" viewBox="0 0 20 20"><path d="M16.6 3.4 3.2 8.2l5.2 3.4 3.4 5.2 4.8-13.4ZM8.4 11.6l3.6-3.6"/></symbol>
+  <symbol id="i-again" viewBox="0 0 20 20"><path d="M15.9 11.4a6 6 0 1 1-1.5-5.5l1.8 1.7M16.4 3.8v3.9h-3.9"/></symbol>
   <symbol id="i-cross" viewBox="0 0 20 20"><path d="m5.8 5.8 8.4 8.4M14.2 5.8l-8.4 8.4"/></symbol>
   <symbol id="i-full" viewBox="0 0 20 20"><path d="M11.8 3.5h4.7v4.7M16.2 3.8l-5 5M8.2 16.5H3.5v-4.7M3.8 16.2l5-5"/></symbol>
 </svg>
@@ -41,7 +42,7 @@
       <div class="live"><canvas id="wave" aria-hidden="true"></canvas><div id="clock"></div></div><p class="tip" id="live-text" hidden></p>
       <div class="orb"><button class="record glass" id="action" data-rim="56" data-bend="190"><i></i></button></div><p id="action-text" aria-hidden="true"></p>
       <div class="tabs choice glass" id="choice" role="radiogroup" data-rim="18" data-bend="70"><i class="thumb"></i></div><p id="choice-note"></p>
-      <label class="mic glass" id="mic-row" data-rim="18" data-bend="70"><svg><use href="#i-mic"/></svg><span data-t="mic"></span><input type="checkbox" class="switch" id="mic-live"></label>
+      <label class="mic glass" data-rim="18" data-bend="70"><svg><use href="#i-mic"/></svg><span data-t="mic"></span><input type="checkbox" class="switch" role="switch" id="mic-live"></label>
       <p class="tip" id="small" data-t="small" hidden></p><p class="tip" id="silent" data-t="silent" hidden></p>
       <p class="tip bad" id="notice" role="alert" hidden></p>
     </section>
@@ -52,10 +53,9 @@
           <button class="glass" id="v-big" data-rim="26" data-bend="60" data-label="watch"><svg><use href="#i-play"/></svg></button>
           <div class="controls glass" data-rim="20" data-bend="50"><button class="icon" id="v-play" data-label="watch"><svg class="go solid"><use href="#i-play"/></svg><svg class="pause solid"><use href="#i-pause"/></svg></button><span id="v-now">00:00</span><input type="range" id="seek" min="0" max="1000" step="1" value="0" data-label="position"><span id="v-all">00:00</span><button class="icon" id="v-speed" data-label="speed">1×</button><button class="icon" id="v-mute" data-label="mute"><svg class="on"><use href="#i-sound"/></svg><svg class="off"><use href="#i-mute"/></svg></button><button class="icon" id="v-full" data-label="fullscreen"><svg><use href="#i-full"/></svg></button></div></div></div>
         <div class="text">
-          <div class="bar"><div class="tabs glass" role="tablist" data-rim="18" data-bend="70"><i class="thumb"></i><button role="tab" id="tab-transcript"><span data-t="transcript"></span></button><button role="tab" id="tab-summary"><span data-t="summary"></span></button><button role="tab" id="tab-chat"><span data-t="chat"></span></button></div>
-          <div class="tools glass" data-rim="18" data-bend="70"><button class="icon" id="draft" data-label="draft"><svg><use href="#i-send"/></svg></button><button class="icon" id="d-copy" data-label="copy"><svg class="a"><use href="#i-copy"/></svg><svg class="b"><use href="#i-check"/></svg></button><button class="icon" id="d-show" data-label="show"><svg><use href="#i-folder"/></svg></button></div></div>
+          <div class="bar"><div class="tabs glass" role="tablist" data-rim="18" data-bend="70"><i class="thumb"></i><button role="tab" aria-controls="sheet" id="tab-transcript"><span data-t="transcript"></span></button><button role="tab" aria-controls="sheet" id="tab-summary"><span data-t="summary"></span></button><button role="tab" aria-controls="sheet" id="tab-chat"><span data-t="chat"></span></button></div>
+          <div class="tools glass" data-rim="18" data-bend="70"><button class="icon" id="draft" data-label="draft"><svg><use href="#i-send"/></svg></button><button class="icon" id="redo"><svg><use href="#i-again"/></svg></button><button class="icon" id="d-copy" data-label="copy"><svg class="a"><use href="#i-copy"/></svg><svg class="b"><use href="#i-check"/></svg></button><button class="icon" id="d-show" data-label="show"><svg><use href="#i-folder"/></svg></button></div></div>
           <div id="people" hidden></div>
-          <p class="foot" id="again"><span></span><button class="button" id="redo" data-t="redo"></button></p>
           <div id="sheet" role="tabpanel"></div>
         </div>
       </div>
@@ -67,29 +67,29 @@
 <div class="glass float" id="drafts" role="dialog" hidden></div>
 <div class="glass" id="toast" role="status" hidden><span></span></div>
 <div class="drop" aria-hidden="true"><span data-t="addDrop"></span></div>
-<dialog id="redo-ask" class="glass small" data-rim="22" data-bend="40"><h2 data-t="redoTitle"></h2>
+<dialog id="redo-ask" class="glass small" data-rim="22" data-bend="40" aria-labelledby="h-redo"><h2 id="h-redo" data-t="redoTitle"></h2>
   <div class="group"><div class="row"><span data-t="speech"></span><div class="tabs flat" id="redo-speech"><i class="thumb"></i></div></div><div class="row tall"><span data-t="terms"></span><p data-t="termsNote"></p><div class="words" id="redo-terms"></div></div></div>
   <p class="foot" id="redo-note"></p><footer><button class="button" id="redo-no" data-t="cancel"></button><button class="button main" id="redo-yes" data-t="redo"></button></footer></dialog>
-<dialog id="claude-ask" class="glass small" data-rim="22" data-bend="40"><h2 data-t="claudeTitle"></h2>
+<dialog id="claude-ask" class="glass small" data-rim="22" data-bend="40" aria-labelledby="h-claude"><h2 id="h-claude" data-t="claudeTitle"></h2>
   <ol class="steps"><li data-t="claudeStep1"></li><li data-t="claudeStep2"></li><li data-t="claudeStep3"></li></ol>
   <p id="claude-state" role="status"></p><p class="foot" data-t="claudeByHand" id="claude-hand" hidden></p><p class="foot" data-t="claudePrivacy"></p>
   <footer><button class="button" id="claude-no" data-t="close"></button><button class="button main" id="claude-yes" data-t="claudeConnect"></button></footer></dialog>
-<dialog id="settings" class="glass" data-rim="22" data-bend="40">
-  <header><h2 data-t="settings"></h2><button class="button main" id="settings-close" data-t="done"></button></header>
+<dialog id="settings" class="glass" data-rim="22" data-bend="40" aria-labelledby="h-settings">
+  <header><h2 id="h-settings" data-t="settings"></h2><button class="button main" id="settings-close" data-t="done"></button></header>
   <div class="scroll">
   <h3 data-t="groupRecording"></h3>
   <div class="group">
     <div class="row"><div><span data-t="folder"></span><p id="folder"></p></div><div class="actions"><button class="button" id="open" data-t="open"></button><button class="button" id="pick" data-t="change"></button></div></div>
     <div class="row"><div><span data-t="quality"></span><p id="quality-note"></p></div><div class="tabs flat" id="quality"><i class="thumb"></i></div></div>
     <div class="row"><span data-t="fps"></span><div class="tabs flat" id="fps"><i class="thumb"></i></div></div>
-    <label class="row"><span data-t="enlarge"></span><input type="checkbox" class="switch" id="enlarge"></label>
-    <label class="row"><span data-t="system"></span><input type="checkbox" class="switch" id="systemAudio"></label>
-    <label class="row"><span data-t="mic"></span><input type="checkbox" class="switch" id="mic"></label>
+    <label class="row"><span data-t="enlarge"></span><input type="checkbox" class="switch" role="switch" id="enlarge"></label>
+    <label class="row"><span data-t="system"></span><input type="checkbox" class="switch" role="switch" id="systemAudio"></label>
+    <label class="row"><span data-t="mic"></span><input type="checkbox" class="switch" role="switch" id="mic"></label>
     <div class="row"><div><span data-t="keepVideo"></span><p data-t="keepNote"></p></div><div class="tabs flat" id="keepVideo"><i class="thumb"></i></div></div>
-  </div><p class="foot" data-t="nextRecording"></p>
+  </div><p class="foot" id="next-note" data-t="nextRecording"></p>
   <h3 data-t="transcript"></h3>
   <div class="group">
-    <label class="row"><div><span data-t="makeTranscript"></span><p data-t="localNote"></p></div><input type="checkbox" class="switch" id="transcript"></label>
+    <label class="row"><div><span data-t="makeTranscript"></span><p data-t="localNote"></p></div><input type="checkbox" class="switch" role="switch" id="transcript"></label>
     <div class="row"><div><span data-t="speech"></span><p data-t="speechNote"></p></div><div class="tabs flat" id="speech"><i class="thumb"></i></div></div>
     <div class="row"><div><span data-t="voices"></span><p id="known"></p></div><button class="button" id="forget" data-t="forget"></button></div>
   </div>
@@ -103,8 +103,8 @@
   <h3 data-t="groupApp"></h3>
   <div class="group">
     <div class="row"><span data-t="lang"></span><div class="tabs flat" id="lang"><i class="thumb"></i></div></div>
-    <label class="row"><span data-t="motion"></span><input type="checkbox" class="switch" id="motion"></label>
-    <label class="row"><div><span data-t="autoStart"></span><p id="auto-note"></p></div><input type="checkbox" class="switch" id="autoStart"></label>
+    <label class="row"><span data-t="motion"></span><input type="checkbox" class="switch" role="switch" id="motion"></label>
+    <label class="row"><div><span data-t="autoStart"></span><p id="auto-note"></p></div><input type="checkbox" class="switch" role="switch" id="autoStart"></label>
   </div>
   <h3 data-t="terms"></h3>
   <div class="group"><div class="row tall"><p data-t="termsNote"></p><div class="words" id="terms"></div></div></div>

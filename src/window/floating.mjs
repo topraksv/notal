@@ -18,8 +18,8 @@ export function place(box, anchor) {
 
 let closing = null; // ends the open list
 export const closeMenu = () => closing?.(null);
-// people: [{ who, name, me }] of this meeting. known: names from other meetings. nobody: label for "no one". Resolves to { who, name } | { name } | {
-// nobody: true } | null.
+// people: [{ who, name, me }] of this meeting. known: names from other meetings. nobody: label for "no one".
+// Resolves to { who, name }, { name }, { nobody: true } or null.
 export function pick(anchor, { title, hint, addAs, people, known = [], nobody = null, start = '' }) {
   closeMenu();
   const box = $('menu'), [head, input, list] = box.children;
@@ -70,11 +70,8 @@ export function pick(anchor, { title, hint, addAs, people, known = [], nobody = 
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         if (rows.length) mark((at + (e.key === 'ArrowDown' ? 1 : -1) + rows.length + (at < 0 && e.key === 'ArrowUp' ? 1 : 0)) % rows.length);
-      }
-      else if (e.key === 'Enter') {
-        e.preventDefault();
-        if (rows[at]) closing(rows[at].value);
-      } else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closing(null); }
+      } else if (e.key === 'Enter') { e.preventDefault(); if (rows[at]) closing(rows[at].value); }
+      else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closing(null); }
     };
     fill();
     place(box, anchor);
@@ -90,17 +87,12 @@ export function toast(text, buttons = []) {
   const box = $('toast');
   clearTimeout(timer);
   const wait = () => { clearTimeout(timer); timer = setTimeout(hideToast, 8000); };
-  box.replaceChildren(make('span', { textContent: text }), ...buttons.map(([textContent, act]) => make('button', {
-    className: 'button', textContent, onclick: () => {
-      hideToast();
-      act();
-    },
-  })));
+  const button = ([textContent, act]) => make('button', { className: 'button', textContent, onclick: () => { hideToast(); act(); } });
+  box.replaceChildren(make('span', { textContent: text }), ...buttons.map(button));
   box.hidden = false;
-  box.classList.remove('in');
-  void box.offsetWidth;
-  box.classList.add('in');
-  box.onpointerenter = box.onfocusin = () => clearTimeout(timer); box.onpointerleave = box.onfocusout = wait; wait();
+  box.onpointerenter = box.onfocusin = () => clearTimeout(timer);
+  box.onpointerleave = box.onfocusout = wait;
+  wait();
 }
 export function hideToast() { clearTimeout(timer); $('toast').hidden = true; }
 
@@ -128,13 +120,11 @@ export function write(el, { save, next = null, empty = false, at = null }) {
   };
   el.onkeydown = e => {
     e.stopPropagation();
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      end(true);
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      end(false);
-    } else if (e.key === 'Tab' && next) { e.preventDefault(); const go = next(e.shiftKey); end(true); go?.(); }
+    if (e.key !== 'Enter' && e.key !== 'Escape' && (e.key !== 'Tab' || !next)) return;
+    e.preventDefault();
+    const go = e.key === 'Tab' ? next(e.shiftKey) : null;
+    end(e.key !== 'Escape');
+    go?.();
   };
   el.onblur = () => end(true);
 }

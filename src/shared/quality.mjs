@@ -5,6 +5,7 @@ export const QUALITIES = {
   1080: { name: 'Full HD', width: 1920, height: 1080, bitrate: 6_000_000 },
   1440: { name: '2K', width: 2560, height: 1440, bitrate: 11_000_000 },
 };
+export const FPS = [30, 60], KEEP = [30, 90, 0]; // frames a second; days a video is kept once its transcript exists, 0 = always
 const even = v => Math.round(v / 2) * 2;
 
 // The largest picture for this choice. Never larger than the screen: enlarging adds no detail. The bitrate of the choice stays, so 2K on a Full HD screen
