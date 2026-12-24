@@ -1,0 +1,31 @@
+# Değişiklik Kaydı
+
+Her sürümde neyin değiştiği, en yeni üstte. Sürüm numarası `package.json` içindeki `version`'dır. Yeni bir yetenek küçük sürümü, bir düzeltme yamayı, senden bir şey yapmanı isteyen değişiklik büyük sürümü artırır.
+
+## 0.1.0
+
+### Minor Changes
+
+- Teams ve Zoom toplantısı başlayınca Notal köşede sorar, toplantı bitince kayıt kendiliğinden durur.
+- Görüntü, bilgisayar sesi ve mikrofon tek MP4'e yazılır. 2K, Full HD, HD ve 480p, saniyede 30 ya da 60 kare seçilir.
+- Transcript kayıt sürerken bu bilgisayarda yazılır, toplantı bitince kalan kısmı tamamlanır.
+- Konuşanlar sesinden ayrılır. Bir kez ad verdiğin kişi sonraki toplantılarda adıyla yazılır.
+- Türkçe konuşmanın arasına giren İngilizce cümleler İngilizce yazılır.
+- Özet, konular, kararlar, aksiyonlar ve açık konular bu bilgisayardaki modelle ya da kendi Claude hesabınla çıkar.
+- Transcript ve özetteki her şey tıklayınca düzeltilir. "Hep böyle yaz" dediğin düzeltme sonraki toplantılara da uygulanır.
+- Teams ve Zoom sohbetinde yazılanlar kaydın yanına eklenir, özet onları da okur.
+- Başka yerde kaydedilmiş video ve ses dosyaları pencereye bırakılarak eklenir.
+- Kararlar ve aksiyonlar e-posta ya da Teams mesajı olarak hazırlanır, göndermek sana kalır.
+- Açık ve koyu tema, Türkçe ve İngilizce arayüz, bildirim alanı menüsü.
+- `npm run models` modelleri sabit sürümleriyle indirir ve her dosyayı doğrular.
+
+### Patch Changes
+
+- Yeni bir toplantıya girip onu kaydetmediğinde önceki kaydın transcript'i ve özeti artık toplantının bitmesini beklemiyor.
+- İlerleme çubuğu iş boyunca kesintisiz ilerliyor ve kalan süreyi yazıyor.
+- Kısa ve sessiz sözler artık uydurma İngilizce cümlelere dönüşmüyor. Dil, bütün pencereye bakılarak seçiliyor.
+- Claude, Copilot, GitHub gibi adlar özel kelimeler listesinden doğru yazılıyor.
+- Canlı transcript iki tarafın sesini aynı pencerede dinliyor, bu yüzden toplantıyı daha yakından izliyor.
+- Yerel özet, zor anlaşılan cümlelerden karar ve aksiyon çıkarmıyor.
+- Aynı kişinin farklı ses veren bölümleri iki ayrı konuşmacıya bölünmüyor.
+- Özel kelimeler Ayarlar'ın en altına taşındı.

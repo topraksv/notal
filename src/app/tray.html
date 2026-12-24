@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:">
+<title>Notal</title><link rel="stylesheet" href="style.css"><script type="module" src="tray.mjs"></script></head>
+<body class="tray"><div class="menu" id="menu" role="menu" aria-label="Notal">
+  <header><svg id="mark" viewBox="40 96 432 320" aria-hidden="true"></svg><div><b id="title"></b><small id="sub"></small></div></header>
+  <section id="running" hidden>
+    <div class="time"><span id="clock">00:00</span><span class="level" aria-hidden="true"><i id="level"></i></span></div>
+    <div class="pair"><button class="button" id="mic" role="menuitemcheckbox"><svg viewBox="0 0 20 20"><rect x="7.4" y="2.8" width="5.2" height="9" rx="2.6"/><path d="M4.6 9.6a5.4 5.4 0 0 0 10.8 0M10 15v2.4"/><path class="cut" d="M4 3.5 16 16.5"/></svg><span id="mic-text"></span></button><button class="button red" id="stop" role="menuitem"></button></div>
+  </section>
+  <button class="start" id="record" role="menuitem"><i></i><span id="record-text"></span></button>
+  <button class="entry job" id="job" role="menuitem" hidden><svg viewBox="0 0 20 20"><path d="M5 5.5h10M5 10h10M5 14.5h6"/></svg><span><b id="job-name"></b><small id="job-text"></small><progress id="job-bar" max="1" value="0"></progress></span></button>
+  <nav>
+    <button class="entry" id="last" role="menuitem"><svg viewBox="0 0 20 20"><path d="M6 4.3c0-1 1.1-1.6 2-1.1l8.2 5.6c.8.5.8 1.8 0 2.3L8 16.8c-.9.5-2-.1-2-1.1Z"/></svg><span><b id="last-name"></b><small id="last-text"></small></span></button>
+    <button class="entry" id="folder" role="menuitem"><svg viewBox="0 0 20 20"><path d="M2.8 6.2c0-1.1.8-1.9 1.9-1.9h2.9l1.7 1.8h6c1.1 0 1.9.8 1.9 1.9v5.8c0 1.1-.8 1.9-1.9 1.9H4.7c-1.1 0-1.9-.8-1.9-1.9Z"/></svg><span id="folder-text"></span></button>
+    <button class="entry" id="open" role="menuitem"><svg viewBox="0 0 20 20"><rect x="2.8" y="3.8" width="14.4" height="12.4" rx="2.4"/><path d="M7.4 3.8v12.4"/></svg><span id="open-text"></span></button>
+  </nav>
+  <footer><button class="entry" id="settings" role="menuitem"><span id="settings-text"></span></button><button class="entry" id="quit" role="menuitem"><span id="quit-text"></span></button></footer>
+</div></body></html>
