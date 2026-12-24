@@ -1,12 +1,10 @@
 // The texts of one recording: transcript, summary and chat, and the user's corrections to them. Only what changed is drawn again, so that a long meeting stays light and nobody loses their place.
-import { along } from './along.mjs';
-import { clock } from '../transcribe/speech.mjs';
+import { along } from '../shared/along.mjs';
+import { KINDS, clock, short, spelling } from '../shared/words.mjs';
 import { choices, flag, words as chips } from './choices.mjs';
-import { closeMenu, face, hideToast, make, pick, place, toast, write } from './floating.mjs';
-import { spelling } from './texts.mjs';
+import { $, icon, make, put } from './dom.mjs';
+import { closeMenu, face, hideToast, pick, place, toast, write } from './floating.mjs';
 
-const $ = id => document.getElementById(id), short = s => clock(s).replace(/^00:/, ''), use = name => { const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', `#i-${name}`); svg.append(u); return svg; };
-const KINDS = ['decision', 'task', 'open'];
 
 // items: [{ key, data, build, update }]. A node stays as long as its data stays; update(node, data) changes it where it is, or says false when it cannot.
 function patch(parent, items) {
@@ -66,8 +64,8 @@ export function page(app) {
   };
   // A new name for a speaker touches half of a long meeting: the lines keep their place and only the words change.
   const lineAgain = (box, l) => {
-    const who = box.querySelector('.who'), all = box.querySelectorAll('.s'); if (all.length !== l.parts.length) return false; if (who.textContent !== l.name) who.textContent = l.name; who.className = l.who === 'me' ? 'who me' : 'who';
-    l.parts.forEach((p, i) => { if (!all[i].isContentEditable && all[i].textContent !== p.text) all[i].textContent = p.text; }); box.line = l; return true;
+    const who = box.querySelector('.who'), all = box.querySelectorAll('.s'); if (all.length !== l.parts.length) return false; put(who, l.name); who.className = l.who === 'me' ? 'who me' : 'who';
+    l.parts.forEach((p, i) => { if (!all[i].isContentEditable) put(all[i], p.text); }); box.line = l; return true;
   };
   const chatNode = m => make('div', { className: 'line chat' }, make('time', { textContent: m.time }), make('div', {}, make('b', { className: 'who', textContent: m.who }), make('p', { textContent: m.text })));
 
@@ -79,7 +77,7 @@ export function page(app) {
     const date = make('input', { type: 'date', value: i.due ?? '', tabIndex: -1, ariaHidden: 'true' }), when = i.due ? dayText(i.due) : i.said; date.onchange = () => change({ notes: { id: i.id, due: date.value || null } }, t().changed);
     li.append(task ? make('button', { className: 'by', title: t().owner, ariaLabel: `${t().owner} ${i.name ?? t().nobody}`, onclick: owner }, face(i.name, i.who === 'me')) : make('span', { className: 'dot' }),
       make('div', {}, make('p', { className: 'say', tabIndex: 0, textContent: i.text, title: editable() ? t().overviewHint : '' }), task ? make('small', {}, make('button', { className: i.name ? 'owner' : 'owner none', textContent: i.name ?? t().nobody, onclick: owner }), make('span', { className: 'when' }, make('button', { className: when ? 'due' : 'due none', textContent: when || t().addDate, onclick: () => { if (editable()) date.showPicker(); } }), date)) : null),
-      i.at === null ? '' : make('button', { className: 'at', title: t().play, textContent: short(i.at), onclick: () => jump(i.at) }), make('button', { className: 'icon del', title: t().remove, ariaLabel: t().remove, onclick: () => drop(i) }, use('cross')));
+      i.at === null ? '' : make('button', { className: 'at', title: t().play, textContent: short(i.at), onclick: () => jump(i.at) }), make('button', { className: 'icon del', title: t().remove, ariaLabel: t().remove, onclick: () => drop(i) }, icon('cross')));
     return li;
   };
   const drop = i => { if (editable()) change({ notes: { id: i.id, deleted: true } }, t().removed); };
@@ -96,7 +94,7 @@ export function page(app) {
     const out = []; if (n.stale) out.push({ key: 'stale', data: t().stale, build: () => make('div', { className: 'strip' }, make('div', {}, make('b', { textContent: t().stale }), make('small', { textContent: t().refreshNote })), make('button', { className: 'button', textContent: t().refresh, onclick: () => (n.by === 'claude' ? askClaude() : api.again({ id, steps: 'summary' })) })) });
     out.push({ key: 'overview', data: n.overview, build: () => make('p', { className: 'say over', tabIndex: 0, textContent: n.overview, title: t().overviewHint, data: { empty: t().overviewEmpty } }) });
     out.push({ key: 'check', data: [n.by, t().check], build: () => make('div', { className: 'foot check' }, make('span', { textContent: `${n.by === 'claude' ? t().byClaude : t().byHere} ${t().check}` }), make('button', { className: 'button', textContent: n.by === 'claude' ? t().againClaude : t().withClaude, onclick: askClaude })) });
-    for (const kind of KINDS) out.push({ key: `h-${kind}`, data: t()[words[kind][0]], build: textContent => make('h3', { textContent }) }, { key: `l-${kind}`, data: kind, build: () => make('ul', { className: 'cards', data: { kind } }) }, { key: `a-${kind}`, data: t()[words[kind][1]], build: text => make('button', { className: 'add', onclick: () => addItem(kind, sheet.querySelector(`[data-kind=${kind}]`)) }, use('plus'), text) });
+    for (const kind of KINDS) out.push({ key: `h-${kind}`, data: t()[words[kind][0]], build: textContent => make('h3', { textContent }) }, { key: `l-${kind}`, data: kind, build: () => make('ul', { className: 'cards', data: { kind } }) }, { key: `a-${kind}`, data: t()[words[kind][1]], build: text => make('button', { className: 'add', onclick: () => addItem(kind, sheet.querySelector(`[data-kind=${kind}]`)) }, icon('plus'), text) });
     if (n.topics?.length) out.push({ key: 'h-topics', data: t().topics, build: textContent => make('h3', { textContent }) }, { key: 'l-topics', data: n.topics, build: list => make('ul', { className: 'cards topics' }, ...list.map(x => make('li', {}, make('button', { className: 'at', title: t().play, textContent: short(x.at), onclick: () => jump(x.at) }), make('p', { textContent: x.text })))) });
     return out;
   }
@@ -157,7 +155,8 @@ export function page(app) {
   let on = null;
   $('video').ontimeupdate = () => {
     const lines = tab === 'transcript' && data?.lines, now = $('video').currentTime + 0.2; let a = 0, b = lines ? lines.length : 0; while (a < b) { const m = a + b >> 1; if (lines[m].start <= now) a = m + 1; else b = m; }
-    const next = !$('video').paused && a ? sheet.children[a - 1] : null; if (next === on) return; const old = on?.getBoundingClientRect(), follow = !old?.height || old.bottom > 60 && old.top < innerHeight; on?.classList.remove('on'); // who scrolled away to read something else is left alone on = next?.line ? next : null; on?.classList.add('on'); if (on && follow && !writing && $('menu').hidden) on.scrollIntoView({ block: 'nearest', behavior: app.settings().motion ? 'smooth' : 'auto' });
+    const next = !$('video').paused && a ? sheet.children[a - 1] : null; if (next === on) return; const old = on?.getBoundingClientRect(), follow = !old?.height || old.bottom > 60 && old.top < innerHeight; on?.classList.remove('on'); // who scrolled away to read something else is left alone
+    on = next?.line ? next : null; on?.classList.add('on'); if (on && follow && !writing && $('menu').hidden) on.scrollIntoView({ block: 'nearest', behavior: app.settings().motion ? 'smooth' : 'auto' });
   };
 
   // ---- tabs, copying, the draft, making it again ----
@@ -201,7 +200,7 @@ export function page(app) {
       const now = [row.transcript, row.summary, row.claude, row.chat, row.todo, row.error, row.job?.step, row.name, app.busy(), app.settings().lang].join('|'); if (now === key) return; key = now;
       const texts = await api.texts(row.id); if (row.id !== id || key !== now) return; if (texts && !writing) { data = texts; draw(); } else if (writing) key = '';
     },
-    progress(job) { if ($('wait')) { const text = app.jobText(job); if ($('wait').textContent !== text) $('wait').textContent = text; if ($('bar')) $('bar').value = along(job); } },
+    progress(job) { if ($('wait')) { put($('wait'), app.jobText(job)); if ($('bar')) $('bar').value = along(job); } },
     reset() { id = null; key = ''; closeMenu(); closeDraft(); hideToast(); $('pencil').hidden = true; },
   };
 }

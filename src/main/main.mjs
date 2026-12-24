@@ -15,20 +15,20 @@ import { watchDisk } from './disk.mjs';
 import { createMeetingFolder, folderName, renameMeetingFolder } from './files.mjs';
 import { findClaude, isLinked, launch, makeExtension, requestLink, takeAll, watchFolder } from './claude.mjs';
 import { Jobs } from './jobs.mjs';
-import { missing } from '../cli/models.mjs';
+import { missing } from '../transcribe/models.mjs';
 import { clearBroken, importFile } from './import.mjs';
 import { ALL, FILES, expired, fileOf, has, listRecordings, readInfo, recordingDir, unfinished, writeFile, writeInfo, writeJson } from './library.mjs';
 import { goLive } from './live.mjs';
-import { NAME } from './brand/logo.mjs';
-import { box, perHour, videoBitrate } from './quality.mjs';
+import { NAME } from '../shared/brand/logo.mjs';
+import { box, perHour, videoBitrate } from '../shared/quality.mjs';
 import { change, draftOf, flush, forget, load as readRecord, undo, view, writeTexts } from './record.mjs';
 import { cleanSettings, loadSettings, saveSettings } from './settings.mjs';
 import { keptSound } from './sound.mjs';
-import { strings } from './strings.mjs';
-import { isUser, like, loadVoices, remember, saveVoices } from './voices.mjs';
+import { strings } from '../shared/strings.mjs';
+import { isUser, like, loadVoices, remember, saveVoices } from './known.mjs';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const ourPage = url => { try { return path.dirname(fileURLToPath(url)) === HERE; } catch { return false; } }; // compared as paths: Node and Chromium write some characters differently in a URL
+const WINDOW = path.join(import.meta.dirname, '../window'), BRAND = path.join(import.meta.dirname, '../shared/brand');
+const ourPage = url => { try { return path.dirname(fileURLToPath(url)) === WINDOW; } catch { return false; } }; // compared as paths: Node and Chromium write some characters differently in a URL
 const HIDDEN = '--hidden'; // started with Windows
 
 app.setName(NAME);
@@ -102,15 +102,15 @@ function note(text) {
 // ---- windows ----
 
 function page(file, options) {
-  const win = new BrowserWindow({ show: false, autoHideMenuBar: true, backgroundColor: '#00000000', backgroundMaterial: 'acrylic', ...options, webPreferences: { preload: path.join(HERE, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: false } });
-  win.removeMenu(); win.loadFile(path.join(HERE, file));
+  const win = new BrowserWindow({ show: false, autoHideMenuBar: true, backgroundColor: '#00000000', backgroundMaterial: 'acrylic', ...options, webPreferences: { preload: path.join(import.meta.dirname, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: false } });
+  win.removeMenu(); win.loadFile(path.join(WINDOW, file));
   return win;
 }
 
 const overlay = () => ({ color: '#00000000', symbolColor: nativeTheme.shouldUseDarkColors ? '#ffffff' : '#1d1d1f', height: 46 });
 
 function createMain() {
-  main = page('index.html', { width: 1080, height: 720, minWidth: 720, minHeight: 440, title: NAME, icon: path.join(HERE, 'brand/notal.ico'), backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f1419' : '#eef0ee', backgroundMaterial: 'none', titleBarStyle: 'hidden', titleBarOverlay: overlay() });
+  main = page('index.html', { width: 1080, height: 720, minWidth: 720, minHeight: 440, title: NAME, icon: path.join(BRAND, 'notal.ico'), backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f1419' : '#eef0ee', backgroundMaterial: 'none', titleBarStyle: 'hidden', titleBarOverlay: overlay() });
   if (!process.argv.includes(HIDDEN)) main.once('ready-to-show', () => main.show());
   nativeTheme.on('updated', () => main.setTitleBarOverlay(overlay()));
   for (const event of ['show', 'restore', 'focus', 'hide', 'minimize']) main.on(event, () => main.webContents.send('visible', main.isVisible() && !main.isMinimized())); // nothing is drawn for a window nobody sees
@@ -141,7 +141,7 @@ async function openAsk(appId) {
   ];
   const name = appId ? meetingName(appId, windows, generic(appId)) : t().manualName;
   const area = screen.getPrimaryDisplay().workArea, width = 400, height = 250;
-  prompt = page('prompt.html', { width, height, x: area.x + area.width - width - 18, y: area.y + area.height - height - 18, frame: false, resizable: false, skipTaskbar: true, alwaysOnTop: true, title: NAME, icon: path.join(HERE, 'brand/notal.ico') });
+  prompt = page('prompt.html', { width, height, x: area.x + area.width - width - 18, y: area.y + area.height - height - 18, frame: false, resizable: false, skipTaskbar: true, alwaysOnTop: true, title: NAME, icon: path.join(BRAND, 'notal.ico') });
   prompt.setAlwaysOnTop(true, 'screen-saver'); // above a full-screen meeting
   prompt.on('closed', () => { prompt = null; asking = null; pushState(); });
   prompt.webContents.once('did-finish-load', async () => {
@@ -320,7 +320,7 @@ function onReport(report) {
 let trayKey = null, menu = null, menuHidden = 0, menuEnd = null, menuFallback = null;
 function drawTray() {
   const live = liveApp(), key = [appPhase(), live, settings.lang].join(); if (key === trayKey) return; trayKey = key;
-  const image = name => path.join(HERE, `brand/${name}.png`); tray ??= new Tray(image('tray')).on('click', showMain).on('right-click', openMenu).on('balloon-click', async () => { const dir = offered; offered = null; if (!dir || !fs.existsSync(dir)) return showMain(); if (await askClaude(dir) !== 'open') { showMain(); main.webContents.send('go', { id: path.basename(dir) }); } });
+  const image = name => path.join(BRAND, `${name}.png`); tray ??= new Tray(image('tray')).on('click', showMain).on('right-click', openMenu).on('balloon-click', async () => { const dir = offered; offered = null; if (!dir || !fs.existsSync(dir)) return showMain(); if (await askClaude(dir) !== 'open') { showMain(); main.webContents.send('go', { id: path.basename(dir) }); } });
   tray.setImage(image(rec ? 'tray-rec' : live ? 'tray-live' : 'tray'));
   tray.setToolTip(`${NAME}: ${rec ? t().recording : live ? `${APPS[live]} ${t().live}` : t().waiting}`);
 }
@@ -418,7 +418,7 @@ const from = (win, fn) => (e, data) => { if (e.sender === win()?.webContents && 
 const onMain = (channel, fn) => ipcMain.on(channel, from(() => main, fn));
 const withRecording = fn => id => { const dir = recordingDir(settings.folder, id); return dir ? fn(dir) : null; };
 const onRecording = (channel, fn) => ipcMain.handle(channel, from(() => main, ({ id, ...rest }) => { const dir = recordingDir(settings.folder, id); return dir ? fn(dir, rest) : null; }));
-const seen = dir => ({ ...view(dir, settings.lang), known: voices.filter(v => !v.me).map(v => v.name) });
+const seen = dir => ({ ...view(dir), known: voices.filter(v => !v.me).map(v => v.name) });
 
 function wire() {
   onMain('ready', () => { isReady(); pushState(); opening = false; });

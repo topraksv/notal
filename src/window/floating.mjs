@@ -1,6 +1,6 @@
 // What floats above the page: the list of people to choose from, and the note after a change with the way back.
-const $ = id => document.getElementById(id);
-export const make = (tag, props = {}, ...kids) => { const { data, role, ...rest } = props, e = Object.assign(document.createElement(tag), rest); if (role) e.setAttribute('role', role); if (data) Object.assign(e.dataset, data); e.append(...kids.filter(k => k !== null && k !== undefined)); return e; };
+import { $, make } from './dom.mjs';
+
 const low = s => s.toLocaleLowerCase('tr').trim();
 
 export const face = (name, me) => make('span', { className: me ? 'face me' : 'face', ariaHidden: 'true', textContent: name ? /\d+$/.exec(name)?.[0] ?? name.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toLocaleUpperCase('tr') : '?' });

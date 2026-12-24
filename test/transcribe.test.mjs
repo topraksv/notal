@@ -1,27 +1,28 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { isGhost, paragraphs, parseTranscript, transcriptMarkdown, unloop } from '../src/transcribe/speech.mjs';
+import { isGhost, paragraphs, transcriptMarkdown } from '../src/transcribe/speech.mjs';
 import { hintOf, tellApart } from '../src/transcribe/jargon.mjs';
 import { STEP, findPeople, speakers, timeline } from '../src/transcribe/people.mjs';
 import { echoLevel, level, settle } from '../src/transcribe/transcribe.mjs';
 import { halves, missed, nextHoles, nextWindow, placeWord, shape, speech } from '../src/transcribe/windows.mjs';
 import { silence, stuck } from '../src/transcribe/patience.mjs';
-import { isUser, labels, remember, renameIn } from '../src/app/voices.mjs';
+import { isUser, labels, remember } from '../src/main/known.mjs';
+import { replaceWord } from '../src/shared/words.mjs';
 
 test('subtitle ghosts and loops are dropped, real sentences stay', () => {
   for (const g of ['Altyazı M.K.', ' İzlediğiniz için teşekkürler.', '...', 've ve ve ve ve ve ve ve ve ve']) assert.ok(isGhost(g), g);
   assert.ok(isGhost('Nağme, Tuğberk, Örnek', 'Nağme, Tuğberk, Örnek, KVKK')); assert.ok(!isGhost('Nağme bakacak.', 'Nağme, Tuğberk')); // the hint read aloud
   for (const ok of ['Teşekkürler.', 'Altyazıyı videoya ekleyelim.', 'Tamam.']) assert.ok(!isGhost(ok), ok);
 });
-test('transcript text survives writing and reading', () => {
+test('the readable transcript: in order, sentences of one person together', () => {
   const list = paragraphs([{ who: 'Karşı taraf', start: 3661, end: 3663, text: 'Merhaba.' }, { who: 'Ben', start: 1, end: 2, text: 'Bir.' }, { who: 'Ben', start: 2.5, end: 3, text: 'İki.' }]);
-  assert.deepEqual(parseTranscript(transcriptMarkdown('X', 'y', list)), [{ start: 1, who: 'Ben', text: 'Bir. İki.' }, { start: 3661, who: 'Karşı taraf', text: 'Merhaba.' }]);
+  assert.equal(transcriptMarkdown('X', 'y', list), '# X: transcript\n\ny\n\n**[00:00:01] Ben:** Bir. İki.\n\n**[01:01:01] Karşı taraf:** Merhaba.\n');
 });
 test('names: known voice, call of two, otherwise numbers', () => {
   const words = { others: 'Karşı taraf', speaker: 'Konuşmacı' }, known = remember(remember([], 'Ayşe', [1, 0, 0]), 'Mehmet', [0, 1, 0]);
   assert.deepEqual(labels([[0.9, 0.1, 0.1], [0, 0, 1]], known, words), ['Ayşe', 'Konuşmacı 2']); assert.deepEqual(labels([[0.7, 0.7, 0]], known, words), ['Karşı taraf']); // could be either
   assert.deepEqual(labels([[1, 0, 0], [0.95, 0.1, 0]], known, words), ['Ayşe', 'Konuşmacı 2']); assert.deepEqual(labels([[0, 0, 1]], known, { ...words, people: ['Can Er'] }), ['Can Er']); assert.deepEqual(labels([], known, words), ['Karşı taraf']); assert.deepEqual(labels([undefined, [1, 0, 0]], known, words), ['Konuşmacı 1', 'Ayşe']);
   assert.deepEqual(remember(known, 'Ayşe', [0, 0, 1]).find(v => v.name === 'Ayşe'), { name: 'Ayşe', heard: 2, print: [0.5, 0, 0.5] });
-  assert.equal(renameIn('**[00:00:01] Konuşmacı 1:** a\nKonuşmacı 12, Konuşmacı 1.', 'Konuşmacı 1', 'Işıl $&'), '**[00:00:01] Işıl $&:** a\nKonuşmacı 12, Işıl $&.');
+  assert.equal(replaceWord('**[00:00:01] Konuşmacı 1:** a\nKonuşmacı 12, Konuşmacı 1.', 'Konuşmacı 1', 'Işıl $&'), '**[00:00:01] Işıl $&:** a\nKonuşmacı 12, Işıl $&.');
   assert.ok(isUser('Işıl Çağlar', 'isil.caglar')); assert.ok(!isUser('Işıl Demir', 'isil.caglar'));
 });
 
@@ -30,8 +31,8 @@ test('names: known voice, call of two, otherwise numbers', () => {
 const steps = s => Math.round(s / STEP), unit = (...v) => { const n = Math.hypot(...v); return v.map(x => x / n); };
 const heard = (start, ...voices) => ({ start, voices: voices.map(([from, to, print]) => ({ runs: [[steps(from), steps(to)]], alone: [[steps(from), steps(to)]], seconds: to - from, print })) });
 test('speech of overlapping windows is one list, short pauses are bridged, clicks dropped', () => {
-  const w = [heard(0, [1, 9]), heard(5, [0, 4], [6, 6.1]), heard(10, [5, 8])]; const { list, settled } = speech(w); // the first window says 1-9, the second 5-9: the same talk
-  assert.deepEqual(list.map(p => p.map(x => +x.toFixed(1))), [[0.9, 9.1], [14.9, 18.1]]); assert.equal(settled, Infinity); assert.equal(speech(w, { ended: false }).settled, 17.5); assert.deepEqual(speech([]).list, []);
+  const w = [heard(0, [1, 9]), heard(5, [0, 4], [6, 6.1]), heard(10, [5, 8])]; const list = speech(w); // the first window says 1-9, the second 5-9: the same talk
+  assert.deepEqual(list.map(p => p.map(x => +x.toFixed(1))), [[0.9, 9.1], [14.9, 18.1]]); assert.deepEqual(speech([]), []);
 });
 test('a window for the speech model: full, cut at a pause, and patient while the meeting runs', () => {
   const full = nextWindow([[0, 10], [10.8, 20], [20.25, 27], [27.2, 40]], Infinity); assert.ok(full.length <= 28); assert.deepEqual(full.pieces.map(p => p.to), [10, 20, 27]);

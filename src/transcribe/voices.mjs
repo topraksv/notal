@@ -1,6 +1,7 @@
 // Where people speak and how their voices sound. One model cuts ten seconds into up to three voices, a second one takes a print of each voice.
 import path from 'node:path';
 import { voiceBank } from './features.mjs';
+import { unit } from './people.mjs';
 import { load, tensor } from './runtime.mjs';
 
 export const RATE = 16000, WINDOW = 10 * RATE, HOP = 5 * RATE;
@@ -27,10 +28,8 @@ export async function openVoices(models, { threads } = {}) {
   return { cut, print };
 }
 
-export const unit = v => { let s = 0; for (const x of v) s += x * x; s = Math.sqrt(s) || 1; return Float32Array.from(v, x => x / s); };
-
 // runs: when a voice is heard. alone: when nobody else is; only that is used to recognise it. In answers from the start of the window.
-export function localVoices(scores, at) {
+function localVoices(scores, at) {
   const voices = [0, 1, 2].map(() => ({ runs: [], alone: [] }));
   const mark = (list, i) => { const last = list.at(-1); if (last && last[1] === i) last[1] = i + 1; else list.push([i, i + 1]); };
   for (let i = 0; i < CUTS; i++) { let best = 0; for (let k = 1; k < 7; k++) if (scores[at + i * 7 + k] > scores[at + i * 7 + best]) best = k; for (const v of HEARD[best]) { mark(voices[v].runs, i); if (HEARD[best].length === 1) mark(voices[v].alone, i); } }

@@ -1,27 +1,15 @@
 // One recording as the window shows it, and the user's changes to it. Every change can be taken back.
-import { parseTranscript } from '../transcribe/speech.mjs';
 import { draft, owners } from './draft.mjs';
-import { fileOf, has, readInfo, readJson, writeFile, writeJson } from './library.mjs';
-import { amend, markOf, notesMarkdown, parseNotes, shown } from './notes.mjs';
+import { readInfo, readJson, writeFile, writeJson } from './library.mjs';
+import { amend, markOf, notesMarkdown, shown } from './summary.mjs';
 import { canRestore } from './sound.mjs';
-import { corrected, readable, reading, respell } from './texts.mjs';
+import { corrected, readable, reading, respell } from './corrections.mjs';
 import fs from 'node:fs';
 
-const text = (dir, f) => { try { return fs.readFileSync(fileOf(dir, f), 'utf8'); } catch { return null; } };
+export const load = dir => ({ machine: readJson(dir, 'machine'), edits: readJson(dir, 'edits', []), notes: readJson(dir, 'notes') });
+const talk = dir => readJson(dir, 'talk', []).map(({ at, who, text }) => ({ time: new Date(at).toTimeString().slice(0, 5), who, text }));
 
-// Recordings made before December 2026 have only the readable texts.
-function fromText(dir) {
-  const md = text(dir, 'transcript'); if (md === null) return null; const prints = readInfo(dir).voices ?? {}, ids = {}, me = ['Ben', 'Me']; let n = 0;
-  const lines = parseTranscript(md), phrases = lines.map((l, i) => ({ c: me.includes(l.who) ? 0 : 1, who: ids[l.who] ??= me.includes(l.who) ? 'me' : String(n++), start: l.start, end: Math.max(l.start + 1, Math.min(l.start + 60, lines[i + 1]?.start ?? l.start + 5)), text: l.text }));
-  return { phrases, names: Object.fromEntries(Object.entries(ids).map(([name, id]) => [id, name])), prints: Object.fromEntries(Object.entries(prints).filter(([name]) => ids[name]).map(([name, p]) => [ids[name], p])) };
-}
-export function load(dir) {
-  const machine = readJson(dir, 'machine') ?? fromText(dir), edits = readJson(dir, 'edits', []); if (!machine) return { machine, edits, notes: null };
-  const md = has(dir, 'notes') ? null : text(dir, 'summary'); return { machine, edits, notes: readJson(dir, 'notes') ?? (md && parseNotes(md, corrected(machine, edits).names)) };
-}
-const talk = dir => readJson(dir, 'talk')?.map(({ at, who, text }) => ({ time: new Date(at).toTimeString().slice(0, 5), who, text })) ?? [...(text(dir, 'chat') ?? '').matchAll(/^- \*\*([\d:.]+) (.+?):\*\* ([\s\S]*?)(?=\n- \*\*|\n\n|\n*$(?![\s\S]))/gm)].map(([, at, who, said]) => ({ time: at.slice(0, 5), who, text: said }));
-
-export function view(dir, lang) {
+export function view(dir) {
   const { machine, edits, notes } = load(dir), chat = talk(dir), again = canRestore(dir), undo = Boolean(past.get(dir)?.length); if (!machine) return { lines: null, people: [], notes: null, chat, again, undo };
   const { lines, people } = reading(machine, edits), { phrases, names } = corrected(machine, edits), seen = notes && shown(notes, names);
   return { lines, people, notes: seen && { ...seen, by: notes.by ?? 'here', owners: owners(seen).filter(o => o.name !== names.me), stale: Boolean(notes.from && notes.from !== markOf(phrases)) }, chat, again, undo };
@@ -48,8 +36,8 @@ export function undo(dir, lang) { const list = past.get(dir); if (!list?.length)
 export const forget = dir => past.delete(dir); // the transcript was made anew, or the folder has another name
 export const newNotes = dir => { for (const b of past.get(dir) ?? []) delete b.notes; }; // a new summary: corrections of the transcript can still be taken back
 
-function save(dir, { machine, edits, notes }, lang) {
-  if (!has(dir, 'machine')) writeJson(dir, 'machine', machine); writeJson(dir, 'edits', edits); if (notes) writeJson(dir, 'notes', notes);
+function save(dir, { edits, notes }, lang) {
+  writeJson(dir, 'edits', edits); if (notes) writeJson(dir, 'notes', notes);
   clearTimeout(waiting.get(dir)?.timer); waiting.set(dir, { lang, timer: setTimeout(() => settle(dir), 300) }); // the readable texts follow a moment later, so that the window answers at once
 }
 const waiting = new Map(), settle = dir => { const w = waiting.get(dir); waiting.delete(dir); clearTimeout(w.timer); if (fs.existsSync(dir)) writeTexts(dir, w.lang); };

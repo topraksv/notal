@@ -1,18 +1,18 @@
-import { clock } from '../transcribe/speech.mjs';
 import { Backdrop } from './backdrop.mjs';
-import { lockup } from './brand/logo.mjs';
+import { lockup } from '../shared/brand/logo.mjs';
 import { choices, flag, look, words } from './choices.mjs';
-import { make } from './floating.mjs';
+import { $, make, put } from './dom.mjs';
 import { glass } from './glass.mjs';
 import { intro } from './intro.mjs';
 import { page } from './page.mjs';
 import { player } from './player.mjs';
 import { Recorder, warmUp } from './recorder.mjs';
-import { QUALITIES, box, perHour } from './quality.mjs';
-import { along } from './along.mjs';
-import { jobText as textOf, strings } from './strings.mjs';
+import { QUALITIES, box, perHour } from '../shared/quality.mjs';
+import { along } from '../shared/along.mjs';
+import { jobText as textOf, strings } from '../shared/strings.mjs';
+import { short } from '../shared/words.mjs';
 
-const $ = id => document.getElementById(id), { api } = window, root = document.documentElement;
+const { api } = window, root = document.documentElement;
 const SWITCHES = ['systemAudio', 'mic', 'enlarge', 'autoStart', 'transcript', 'summary', 'claude', 'motion'];
 let state = null, recorder = null, open = null, playing = null, visible = true, t = strings('tr');
 
@@ -52,7 +52,7 @@ const locale = () => (state.settings.lang === 'en' ? 'en-GB' : 'tr-TR');
 const dayOf = d => { const a = new Date(d).setHours(0, 0, 0, 0), today = new Date().setHours(0, 0, 0, 0), n = Math.round((today - a) / 864e5); return n === 0 ? t.today : n === 1 ? t.yesterday : new Date(d).toLocaleDateString(locale(), { day: 'numeric', month: 'long' }); };
 const timeOf = d => new Date(d).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 const length = s => { if (!s) return ''; const m = Math.round(s / 60), h = Math.floor(m / 60); return s < 60 ? `${s} ${t.seconds}` : [h && `${h} ${t.hours}`, m % 60 && `${m % 60} ${t.minutes}`].filter(Boolean).join(' '); };
-const inRecording = () => state.phase === 'recording', jobText = (j, brief) => (j.step !== 'queued' && inRecording() ? t.pausedNote : textOf(j, t, brief)), put = (e, text) => { if (e.textContent !== text) e.textContent = text; }; // screen readers read a status again whenever it is written
+const inRecording = () => state.phase === 'recording', jobText = (j, brief) => (j.step !== 'queued' && inRecording() ? t.pausedNote : textOf(j, t, brief));
 
 let listed = '', known = null; // what the list shows now; ids seen before
 function renderList() {
@@ -90,7 +90,7 @@ const texts = page({
 function renderDetail() {
   const r = state.recordings.find(x => x.id === open), { job } = r, title = $('d-name');
   if (document.activeElement !== title && title.textContent !== r.name) title.textContent = r.name; title.title = job ? '' : t.renameHint; if (job) title.removeAttribute('contenteditable'); else if (!title.isContentEditable) title.contentEditable = 'plaintext-only';
-  $('d-meta').textContent = [new Date(r.start).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }), timeOf(r.start), length(r.seconds), r.app && { zoom: 'Zoom', teams: 'Teams' }[r.app], !r.video && t.noVideo, r.video && r.videoEnd !== null && t.videoEnded.replace('{t}', clock(r.videoEnd).replace(/^00:/, ''))].filter(Boolean).join(' · ');
+  $('d-meta').textContent = [new Date(r.start).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }), timeOf(r.start), length(r.seconds), r.app && { zoom: 'Zoom', teams: 'Teams' }[r.app], !r.video && t.noVideo, r.video && r.videoEnd !== null && t.videoEnded.replace('{t}', short(r.videoEnd))].filter(Boolean).join(' · ');
   $('stage').hidden = !r.video; if (playing !== r.video) { playing = r.video; if (r.video) $('video').src = r.video; else { $('video').removeAttribute('src'); $('video').load(); } }
   texts.show(r);
 }
@@ -133,7 +133,7 @@ function render(s) {
 }
 
 // How far the transcript has come while the meeting is still on.
-function liveView({ phase, live }) { const text = phase !== 'recording' || !live ? '' : live.later ? t.liveLater : live.at ? t.liveAt.replace('{t}', clock(live.at).replace(/^00:/, '')) : ''; $('live-text').hidden = !text; if ($('live-text').textContent !== text) $('live-text').textContent = text; }
+function liveView({ phase, live }) { const text = phase !== 'recording' || !live ? '' : live.later ? t.liveLater : live.at ? t.liveAt.replace('{t}', short(live.at)) : ''; $('live-text').hidden = !text; if ($('live-text').textContent !== text) $('live-text').textContent = text; }
 api.on('live', live => { if (state) liveView(Object.assign(state, { live })); });
 
 // The logo is drawn when the app starts, but never keeps anyone from a meeting that is already running.
@@ -231,7 +231,7 @@ setInterval(() => {
   if (listening && (told = !told)) api.level(voice);
   if (!showsWave()) return; if (!gliding) { gliding = true; requestAnimationFrame(glide); }
   $('silent').hidden = now - silentSince < 30000;
-  const text = clock(state.since ? Math.floor((now - state.since) / 1000) : 0).replace(/^00:/, ''); if ($('clock').textContent !== text) $('clock').textContent = text;
+  const text = short(state.since ? Math.floor((now - state.since) / 1000) : 0); if ($('clock').textContent !== text) $('clock').textContent = text;
 }, 50); let told = false;
 
 // ---- recording ----

@@ -3,9 +3,8 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
-import { fileURLToPath } from 'node:url';
+import { POWERSHELL } from '../detect/watcher.mjs';
 
-const SCRIPT = fileURLToPath(new URL('./zoom-chat.ps1', import.meta.url)), POWERSHELL = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe');
 const TIME = /(?<!\d)(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?(?:\s*(AM|PM|ÖÖ|ÖS|a\.m\.|p\.m\.))?(?![\d:])/iu;
 const ALL = String.raw`everyone|herkes(?:e)?|me|you|ben|siz(?:e)?|sana|bana|[^,:\n]{2,60}`, TO = new RegExp(String.raw`^(?:from |kimden:? )?(.{1,60}?)\s+(?:to|kime:?|→|->|>|⟶)\s+(?:${ALL})(?:\s*\((?:direct message|privately|özel|doğrudan)[^)]*\))?$`, 'iu');
 const EVERYONE = /^(?:from |kimden:? )?(.{1,60}?)[,\s]+(?:to everyone|herkese|everyone)$/iu;
@@ -49,7 +48,7 @@ export function readSaved(file, day) {
 
 const dayOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 function savedChats(folder, from, to) {
-  const out = []; let dirs = []; try { dirs = fs.readdirSync(folder, { withFileTypes: true }).filter(d => d.isDirectory()); } catch { return out; }
+  const out = []; let dirs; try { dirs = fs.readdirSync(folder, { withFileTypes: true }).filter(d => d.isDirectory()); } catch { return out; }
   for (const d of dirs) try { for (const f of fs.readdirSync(path.join(folder, d.name))) { const file = path.join(folder, d.name, f); if (!/\.txt$/i.test(f)) continue; const t = fs.statSync(file).mtimeMs; if (t < from || t > to + 60000) continue; out.push(...readSaved(fs.readFileSync(file, 'utf8'), dayOf(new Date(from)))); } } catch { /* not readable */ }
   return out.filter(m => Date.parse(m.at) >= from - 60000 && Date.parse(m.at) <= to + 60000);
 }
@@ -73,10 +72,10 @@ export function collector(from) {
 }
 
 // me: what the app calls the user; Zoom says "You".
-export function watchZoomChat({ me = 'Ben', note = () => {}, documents = null, script = SCRIPT, args = [] } = {}) {
+export function watchZoomChat({ me = 'Ben', note = () => {}, documents = null } = {}) {
   const from = Date.now(), found = collector(from); let items = 0, child = null, stopped = false, tries = 0;
   const start = () => {
-    child = spawn(POWERSHELL, ['-NoProfile', '-NonInteractive', '-File', script, '-ParentPid', String(process.pid), ...args], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); let said = '';
+    child = spawn(POWERSHELL, ['-NoProfile', '-NonInteractive', '-File', path.join(import.meta.dirname, 'zoom-chat.ps1'), '-ParentPid', String(process.pid)], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); let said = '';
     readline.createInterface({ input: child.stdout }).on('line', l => { try { found.add(JSON.parse(l)); items++; } catch { /* half a line */ } });
     child.stderr.on('data', d => { said = (said + d).slice(-500); }); child.on('error', () => {}); // a chat that cannot be read must not disturb the recording
     child.on('exit', code => { if (stopped) return; note(`zoom chat ended ${code} ${said.trim().split('\n')[0]}`); if (++tries < 3) setTimeout(() => { if (!stopped) start(); }, 5000); });

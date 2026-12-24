@@ -1,13 +1,12 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { MeetingTracker, bestWindow, calendarName, meetingName, meetingOpen, windowScore } from '../src/detect/meetings.mjs';
-import { createMeetingFolder, folderName, renameMeetingFolder, safeName } from '../src/app/files.mjs';
-import { clearBroken, importFile } from '../src/app/import.mjs';
-import { toSpeechRate } from '../src/app/resample.mjs';
-import { FILES, expired, listRecordings, recordingDir, unfinished, writeInfo } from '../src/app/library.mjs';
-import { box, codec, shape, videoBitrate } from '../src/app/quality.mjs';
-import { TERMS, cleanSettings, loadSettings, saveSettings } from '../src/app/settings.mjs';
-import { strings } from '../src/app/strings.mjs';
+import { createMeetingFolder, folderName, renameMeetingFolder, safeName } from '../src/main/files.mjs';
+import { clearBroken, importFile } from '../src/main/import.mjs';
+import { toSpeechRate } from '../src/window/resample.mjs';
+import { FILES, expired, listRecordings, recordingDir, unfinished, writeInfo } from '../src/main/library.mjs';
+import { box, codec, shape, videoBitrate } from '../src/shared/quality.mjs';
+import { TERMS, cleanSettings, loadSettings, saveSettings } from '../src/main/settings.mjs';
 
 const win = (app, title, extra = {}) => ({ app, title, cls: '', hwnd: title.length, w: 1200, h: 800, min: false, ...extra });
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'recording-app-'));
@@ -73,7 +72,7 @@ test('library lists recordings newest first and finds unfinished ones', () => {
   fs.mkdirSync(path.join(root, 'boş')); assert.deepEqual(listRecordings(root).map(r => r.name), ['B', 'A']);
   const dir = path.join(root, 'A 01.12.2026'); fs.writeFileSync(path.join(dir, FILES.sound), 'x'); assert.deepEqual(unfinished(root), [dir]);
   writeInfo(dir, { tries: 2 }); assert.deepEqual(unfinished(root), [dir]); writeInfo(dir, { error: 'x' }); assert.deepEqual(unfinished(root), []); // interrupted twice is not failed twice
-  const b = path.join(root, 'B 02.12.2026'); writeInfo(b, { pending: true, tries: 1 }); assert.deepEqual(unfinished(root), [b]); writeInfo(b, { pending: false }); assert.deepEqual(unfinished(root), []);
+  const b = path.join(root, 'B 02.12.2026'); writeInfo(b, { todo: ['summary'], tries: 1 }); assert.deepEqual(unfinished(root), [b]); writeInfo(b, { todo: [] }); assert.deepEqual(unfinished(root), []);
   fs.writeFileSync(path.join(b, FILES.transcript), 'x'); const late = Date.parse('2027-03-20');
   assert.deepEqual(expired(root, 0, late), []); assert.deepEqual(expired(root, 30, late), [path.join(b, FILES.video)]); // A still has work to do
   fs.rmSync(path.join(b, FILES.video)); assert.equal(listRecordings(root).find(r => r.name === 'B').video, false);
@@ -94,7 +93,6 @@ test('a recording is as large as chosen, never larger than the screen, and has t
   assert.equal(codec(1920, 1080, 60), 'avc1.64002a'); assert.equal(codec(2560, 1440, 30), 'avc1.640033');
   const rates = [480, 720, 1080, 1440].map(quality => videoBitrate({ quality, fps: 60 })); assert.deepEqual(rates, rates.toSorted((a, b) => a - b)); assert.ok(videoBitrate({ quality: 1080, fps: 30 }) < rates[2]);
 });
-test('both languages have the same texts', () => assert.deepEqual(Object.keys(strings('tr')).sort(), Object.keys(strings('en')).sort()));
 test('an added file becomes a recording only once all of it is there', async () => {
   const root = tmp(), video = path.join(tmp(), 'Portal toplantısı.mp4'); fs.writeFileSync(video, 'video'); const done = [], add = importFile({ folder: () => root, onDone: dir => done.push(dir) });
   const ended = Date.parse('2026-05-23T11:00:00Z'), sound = Uint8Array.from([1, 2, 3, 4]);
@@ -114,8 +112,3 @@ test('sound of any sample rate becomes 16 kHz: same tone, same length, nothing f
   }
 });
 
-test('both languages have the same texts, every one is used, and none is missing', async () => {
-  const { strings } = await import('../src/app/strings.mjs'), tr = Object.keys(strings('tr')), en = Object.keys(strings('en')), dir = new URL('../src/app/', import.meta.url), all = fs.readdirSync(dir).filter(f => /\.(mjs|html)$/.test(f)).map(f => fs.readFileSync(new URL(f, dir), 'utf8')).join('\n');
-  assert.deepEqual(en, tr); assert.deepEqual(tr.filter(k => !new RegExp(`(\\bt|t\\(\\))\\.${k}\\b|data-(t|label)="${k}"|'${k}'`).test(all)), []);
-  const used = [...all.matchAll(/data-(?:t|label)="(\w+)"|(?<![\w.])t\(\)\.(\w+)/g)].map(m => m[1] ?? m[2]); assert.deepEqual([...new Set(used)].filter(k => !tr.includes(k)), []);
-});

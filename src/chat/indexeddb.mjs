@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import v8 from 'node:v8';
 
-export function uvarint(b, p) {
+function uvarint(b, p) {
   let r = 0, m = 1;
   for (;;) { const x = b[p++]; if (x === undefined) throw new Error('eof'); r += (x & 127) * m; if (x < 128) return [r, p]; m *= 128; }
 }
@@ -45,24 +45,23 @@ function* entries(b) {
   }
 }
 
-function readTable(file, put, stats) {
-  const f = fs.readFileSync(file);
-  if (f.length < 48) return;
-  let p = f.length - 48, x;
-  [x, p] = uvarint(f, p); [x, p] = uvarint(f, p);
-  let io, is; [io, p] = uvarint(f, p); [is, p] = uvarint(f, p);
-  for (const [, h] of entries(block(f, io, is))) {
+// A block or batch that cannot be read is left out: Teams may be writing it at this moment.
+function readTable(file, put) {
+  const f = fs.readFileSync(file); if (f.length < 48) return;
+  let p = f.length - 48; for (let i = 0; i < 2; i++) p = uvarint(f, p)[1]; // the first two numbers of the footer point to an index not needed here
+  const [at, q] = uvarint(f, p), [size] = uvarint(f, q);
+  for (const [, h] of entries(block(f, at, size))) {
     try {
-      let q = 0, o, s; [o, q] = uvarint(h, q); [s, q] = uvarint(h, q);
+      const [o, r] = uvarint(h, 0), [s] = uvarint(h, r);
       for (const [k, v] of entries(block(f, o, s))) {
         const tag = k.readBigUInt64LE(k.length - 8);
         put(Buffer.from(k.subarray(0, k.length - 8)), tag >> 8n, Number(tag & 255n), v);
       }
-    } catch (e) { stats.badBlocks++; stats.lastError = e.message; }
+    } catch {}
   }
 }
 
-function readLog(file, put, stats) {
+function readLog(file, put) {
   const f = fs.readFileSync(file); let p = 0, parts = [];
   while (p + 7 <= f.length) {
     const left = 32768 - (p % 32768);
@@ -80,13 +79,13 @@ function readLog(file, put, stats) {
         if (type === 1) { [vl, q] = uvarint(b, q); v = b.subarray(q, q + vl); q += vl; }
         put(k, seq++, type, v);
       }
-    } catch (e) { stats.badBatches++; stats.lastError = e.message; }
+    } catch {}
   }
 }
 
 const utf16be = b => { const c = Buffer.from(b.subarray(0, b.length & ~1)); c.swap16(); return c.toString('utf16le'); };
 
-export function parseKey(k) {
+function parseKey(k) {
   const a = k[0], dl = (a >> 5) + 1, ol = ((a >> 2) & 7) + 1, il = (a & 3) + 1;
   let p = 1; const db = k.readUIntLE(p, Math.min(dl, 6)); p += dl;
   const os = k.readUIntLE(p, Math.min(ol, 6)); p += ol;
@@ -95,15 +94,13 @@ export function parseKey(k) {
 }
 
 export function load(dir) {
-  const live = new Map(), stats = { files: 0, locked: 0, badBlocks: 0, badBatches: 0, lastError: null };
+  const live = new Map();
   const put = (k, seq, type, v) => {
     const id = k.toString('latin1'), cur = live.get(id);
     if (!cur || seq > cur.seq) live.set(id, { k, seq, type, v: Buffer.from(v) });
   };
   for (const n of fs.readdirSync(dir)) {
-    if (!/\.(ldb|sst|log)$/.test(n)) continue;
-    try { (n.endsWith('.log') ? readLog : readTable)(path.join(dir, n), put, stats); stats.files++; }
-    catch (e) { stats.locked++; stats.lastError = e.code || e.message; }
+    if (/\.(ldb|sst|log)$/.test(n)) try { (n.endsWith('.log') ? readLog : readTable)(path.join(dir, n), put); } catch {} // locked, or gone meanwhile
   }
   const dbs = new Map(), stores = new Map(), records = [];
   for (const { k, type, v } of live.values()) {
@@ -117,7 +114,7 @@ export function load(dir) {
       const [os, p] = uvarint(r, 1); if (r[p] === 0) stores.set(q.db + '/' + os, utf16be(v));
     } else if (q.db && q.os && q.ix === 1) records.push({ db: q.db, os: q.os, v });
   }
-  return { dbs, stores, records, stats };
+  return { dbs, stores, records };
 }
 
 export function decode(v) {

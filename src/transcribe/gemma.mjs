@@ -3,7 +3,7 @@
 import { Tokenizer } from '@huggingface/tokenizers';
 import fs from 'node:fs';
 import path from 'node:path';
-import { core, load, tensor } from './runtime.mjs';
+import { load, tensor } from './runtime.mjs';
 
 const VOCAB = 262144, ROWS = 16, SLICE = 1600, READ = 6; // answers written together; tokens read in one go, so that the screen keeps its share of the graphics chip; reading a slice takes as long as writing about six words
 const STOP = new Set([1, 50, 106]), plain = text => text.replace(/<(\|?\w+\|?)>/g, '($1)'); // nobody in the chat gets to end a turn and speak as somebody else

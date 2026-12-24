@@ -1,12 +1,11 @@
-// npm run models: fetches the models from Hugging Face, 4.7 GB in all. Every file is pinned to a version and checked, and a download that was cut off goes on where it stopped.
-import { createHash } from 'node:crypto';
+// The models of the app: every file is pinned to a version. `npm run models` fetches them.
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-export const HOME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../models');
+export const FOLDER = path.resolve(import.meta.dirname, '../../models');
+
 // publisher/model@version: [file, bytes, sha256]
-export const MODELS = {
+const MODELS = {
   'onnx-community/pyannote-segmentation-3.0@733a93b6473d019a773298e08cefa686894b1854': [
     ['config.json', 408, '5a4c6bb4f49f1b47c9bd398aac78b8cd4a9f30a0ff91b5c2dc68d05e13e160cf'],
     ['onnx/model.onnx', 5986908, '057ee564753071c0b09b5b611648b50ac188d50846bff5f01e9f7bbf1591ea25'],
@@ -46,29 +45,5 @@ export const MODELS = {
   ],
 };
 
-export const files = () => Object.entries(MODELS).flatMap(([id, list]) => { const [repo, version] = id.split('@'); return list.map(([name, size, sha]) => ({ url: `https://huggingface.co/${repo}/resolve/${version}/${name}`, file: path.join(HOME, repo, name), name: `${repo}/${name}`, size, sha })); });
+export const files = () => Object.entries(MODELS).flatMap(([id, list]) => { const [repo, version] = id.split('@'); return list.map(([name, size, sha]) => ({ url: `https://huggingface.co/${repo}/resolve/${version}/${name}`, file: path.join(FOLDER, repo, name), name: `${repo}/${name}`, size, sha })); });
 export const missing = () => files().filter(f => { try { return fs.statSync(f.file).size !== f.size; } catch { return true; } });
-
-const hashOf = async file => { const h = createHash('sha256'); for await (const part of fs.createReadStream(file)) h.update(part); return h.digest('hex'); };
-const mb = n => (n / 1e6).toFixed(n < 1e7 ? 1 : 0);
-
-async function fetchOne({ url, file, name, size, sha }) {
-  const part = `${file}.part`; fs.mkdirSync(path.dirname(file), { recursive: true });
-  for (let tries = 0; ; tries++) {
-    let have = fs.existsSync(part) ? fs.statSync(part).size : 0; if (have > size) { fs.rmSync(part); have = 0; }
-    try {
-      if (have < size) {
-        const answer = await fetch(url, { headers: have ? { range: `bytes=${have}-` } : {} }); if (!answer.ok) throw new Error(`HTTP ${answer.status}`); if (have && answer.status !== 206) { fs.rmSync(part); have = 0; }
-        const out = fs.openSync(part, 'a'); let told = 0;
-        try { for await (const bytes of answer.body) { for (let at = 0; at < bytes.length;) at += fs.writeSync(out, bytes, at); have += bytes.length; if (process.stdout.isTTY && Date.now() - told > 500) { told = Date.now(); process.stdout.write(`\r${name}  ${mb(have)} / ${mb(size)} MB   `); } } } finally { fs.closeSync(out); }
-      }
-      if (await hashOf(part) !== sha) { fs.rmSync(part); throw new Error('file is damaged'); }
-      fs.renameSync(part, file); console.log(`${process.stdout.isTTY ? '\r' : ''}${name}  ${mb(size)} MB   `); return;
-    } catch (e) { if (tries === 4) throw new Error(`${name}: ${e.message}`); await new Promise(r => setTimeout(r, 2000 * (tries + 1))); }
-  }
-}
-
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (process.argv.includes('--check')) { let bad = 0; for (const f of files()) { const ok = fs.existsSync(f.file) && await hashOf(f.file) === f.sha; if (!ok) { bad++; console.log(`eksik ya da bozuk: ${f.name}`); } } console.log(bad ? `${bad} dosya eksik ya da bozuk.` : 'Bütün modeller tamam.'); process.exit(bad ? 1 : 0); }
-  const list = missing(); if (!list.length) console.log('Bütün modeller yerinde.'); else { console.log(`${list.length} dosya inecek, ${(list.reduce((n, f) => n + f.size, 0) / 1e9).toFixed(1)} GB.`); for (const f of list) await fetchOne(f); console.log('Tamam. Uygulamayı npm start ile aç.'); }
-}

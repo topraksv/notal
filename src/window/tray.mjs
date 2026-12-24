@@ -1,14 +1,15 @@
 // The menu at the notification area. The window exists only while it is used; the main process decides where it stands and when it goes.
-import { clock } from '../transcribe/speech.mjs';
-import { along } from './along.mjs';
-import { THEMED, mark } from './brand/logo.mjs';
-import { jobText, strings } from './strings.mjs';
+import { along } from '../shared/along.mjs';
+import { THEMED, mark } from '../shared/brand/logo.mjs';
+import { jobText, strings } from '../shared/strings.mjs';
+import { short } from '../shared/words.mjs';
+import { $, put as write } from './dom.mjs';
 
-const $ = id => document.getElementById(id), { api } = window, root = document.documentElement; let state = null, ticking = null;
+const { api } = window, root = document.documentElement; let state = null, ticking = null;
 $('mark').innerHTML = mark(THEMED); const sides = $('mark').querySelectorAll('.sides rect');
-const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+const put = (id, text) => write($(id), text);
 const bar = () => { const { job, phase, lang } = state, t = strings(lang); put('job-text', phase === 'recording' && job.step !== 'queued' ? t.pausedNote : jobText(job, t)); $('job-bar').value = along(job); };
-const time = () => put('clock', clock(state.since ? Math.floor((Date.now() - state.since) / 1000) : 0).replace(/^00:/, ''));
+const time = () => put('clock', short(state.since ? (Date.now() - state.since) / 1000 : 0));
 
 api.on('menu', s => {
   const opens = s.open && !state?.open; state = s; const t = strings(s.lang), { phase, job, last } = s, running = phase === 'recording' || phase === 'saving';

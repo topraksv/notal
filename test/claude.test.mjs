@@ -5,9 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { cleanFound, fromLines } from '../src/claude/found.mjs';
-import { findClaude, isLinked, makeExtension, profilesIn, requestLink, take, takeAll, watchFolder } from '../src/app/claude.mjs';
-import { change, load, view, writeTexts } from '../src/app/record.mjs';
-import { readInfo, writeInfo, writeJson } from '../src/app/library.mjs';
+import { findClaude, isLinked, makeExtension, profilesIn, requestLink, take, takeAll, watchFolder } from '../src/main/claude.mjs';
+import { change, load, view, writeTexts } from '../src/main/record.mjs';
+import { readInfo, writeInfo, writeJson } from '../src/main/library.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'notal-test-'));
 function meeting(root, id = 'Haftalık 24.12.2026') {
@@ -36,15 +36,15 @@ test('the extension lists, reads and saves, and nothing outside the recordings',
   assert.match(text(4), /Haftalık 24\.12\.2026 \| Haftalık/); assert.match(text(5), /\[1\] 00:00:02 Ayşe: Raporu cuma günü gönderirim\./); assert.match(text(5), /2026-12-24, Thursday/); assert.equal(by(6).result.isError, true); assert.match(text(7), /no line 7/); assert.equal(by(8).result.isError, undefined);
   assert.deepEqual(fs.readdirSync(root), [id]);
   assert.deepEqual(takeAll(root, 'tr', () => true), []); assert.deepEqual(takeAll(root, 'tr', () => false), [dir]); // not while something else writes there
-  const { notes } = view(dir, 'tr'); assert.equal(notes.by, 'claude'); assert.equal(notes.stale, false); assert.equal(notes.items[0].who, '0'); assert.equal(notes.items[0].due, '2026-12-25'); assert.ok(readInfo(dir).claude); assert.equal(fs.existsSync(path.join(dir, 'veri', 'claude.json')), false);
+  const { notes } = view(dir); assert.equal(notes.by, 'claude'); assert.equal(notes.stale, false); assert.equal(notes.items[0].who, '0'); assert.equal(notes.items[0].due, '2026-12-25'); assert.ok(readInfo(dir).claude); assert.equal(fs.existsSync(path.join(dir, 'veri', 'claude.json')), false);
   assert.match(fs.readFileSync(path.join(dir, 'özet.md'), 'utf8'), /hata yapabilir/);
 });
 
 test('a second summary by Claude keeps what the user changed', () => {
   const dir = meeting(tmp()), found = { overview: 'o', items: [{ kind: 'task', text: 'Raporu göndermek', who: 'Ayşe', at: 2 }, { kind: 'decision', text: 'Yayın pazartesi yapılacak', at: 20 }], topics: [] };
   writeJson(dir, 'claude', found); assert.equal(take(dir, 'tr'), true); const [task, decision] = load(dir).notes.items; change(dir, { notes: { id: task.id, text: 'Satış raporunu göndermek' } }, 'tr'); change(dir, { notes: { id: decision.id, deleted: true } }, 'tr');
-  writeJson(dir, 'claude', found); take(dir, 'tr'); assert.deepEqual(view(dir, 'tr').notes.items.map(i => i.text), ['Satış raporunu göndermek']); assert.equal(load(dir).notes.by, 'claude');
-  fs.writeFileSync(path.join(dir, 'veri', 'claude.json'), '{"items":'); assert.equal(take(dir, 'tr'), false); assert.equal(view(dir, 'tr').notes.items.length, 1); // half a file changes nothing
+  writeJson(dir, 'claude', found); take(dir, 'tr'); assert.deepEqual(view(dir).notes.items.map(i => i.text), ['Satış raporunu göndermek']); assert.equal(load(dir).notes.by, 'claude');
+  fs.writeFileSync(path.join(dir, 'veri', 'claude.json'), '{"items":'); assert.equal(take(dir, 'tr'), false); assert.equal(view(dir).notes.items.length, 1); // half a file changes nothing
 });
 
 test('the folder is watched from the first day on, before there is a recording', async () => {

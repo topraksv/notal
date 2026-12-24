@@ -54,7 +54,7 @@ export async function openWhisper(dir, { cache, device = hasGraphics() ? 'GPU' :
   const judge = (heard, first, second) => { const scores = begin(heard).step([START]); return { lean: scores[languages[`<|${second}|>`]] - scores[languages[`<|${first}|>`]], silence: chance(scores, SILENT) }; };
 
   // Writes down one window. hint: what the model has read before.
-  const write = async (heard, { seconds, hint = [], language, limit = 440, step: alive = () => {} }) => {
+  const write = async (heard, { seconds, hint, language, step: alive }) => {
     const pass = begin(heard), { request } = pass, T = Math.min(LAST_TIME, Math.ceil(seconds * 50));
     let scores = pass.step([...(hint.length ? [PREVIOUS, ...hint] : []), START, languages[`<|${language}|>`], settings.task_to_id.transcribe]);
     const tokens = [], sure = [], asked = [], maxTime = TIMES + T; let time = -1, sum = 0;
@@ -63,8 +63,8 @@ export async function openWhisper(dir, { cache, device = hasGraphics() ? 'GPU' :
       const at = HEADS.map(([layer, head]) => { const a = request.getTensor(`asks${layer}`), rows = a.getShape()[2], from = (head * rows + rows - 1) * WIDTH; return a.data.slice(from, from + WIDTH); });
       if (token === END) { asked.push(at); break; }
       tokens.push(token); sure.push(p); asked.push(at); if (token >= TIMES) time = token; else sum += Math.log(p);
-      if (pass.used + 1 >= limit || loops(tokens)) { asked.push(at); break; }
-      scores = pass.step([token]); if (tokens.length % 16 === 0) alive(tokens.length), await new Promise(r => setImmediate(r)); // lets the process answer meanwhile
+      if (pass.used >= 439 || loops(tokens)) { asked.push(at); break; }
+      scores = pass.step([token]); if (tokens.length % 16 === 0) { alive(tokens.length); await new Promise(r => setImmediate(r)); } // lets the process answer meanwhile
     }
     offered.infer({ encoder_hidden_states: heard }); const sound = HEADS.map(([layer, head]) => offered.getTensor(`offers${layer}`).data.subarray(head * LAST_TIME * WIDTH, (head + 1) * LAST_TIME * WIDTH)), traces = asked.map(at => { const to = new Float32Array(HEADS.length * T); at.forEach((q, h) => attend(q, sound[h], to, h * T, T)); return to; });
     const written = tokens.filter(t => t < TIMES).length;
@@ -110,7 +110,7 @@ function words(tokens, sure, follow, T, pieces, heads) {
   const sum = new Float64Array((rows + 1) * (T + 1)).fill(Infinity), way = new Uint8Array((rows + 1) * (T + 1)), W = T + 1; sum[0] = 0;
   for (let r = 1; r <= rows; r++) for (let t = 1; t <= T; t++) { const a = sum[(r - 1) * W + t - 1], b = sum[(r - 1) * W + t], c = sum[r * W + t - 1]; let v = a, w = 0; if (b < v) { v = b; w = 1; } if (c < v) { v = c; w = 2; } sum[r * W + t] = v + cost[(r - 1) * T + t - 1]; way[r * W + t] = w; }
   const start = new Float32Array(rows + 1); start[rows] = T / 50; for (let r = rows, t = T; r > 0 && t > 0;) { start[r - 1] = (t - 1) / 50; const w = way[r * W + t]; if (w !== 2) r--; if (w !== 1) t--; }
-  const out = [], text = new TextDecoder(); let cur = null, wait = [], mark = null; const flush = () => { if (cur) { cur.text = text.decode(Uint8Array.from(cur.bytes)); delete cur.bytes; } };
+  const out = [], text = new TextDecoder(); let cur = null, mark = null; const flush = () => { if (cur) { cur.text = text.decode(Uint8Array.from(cur.bytes)); delete cur.bytes; } };
   for (let i = 0; i < N; i++) {
     if (tokens[i] >= TIMES) { mark = (tokens[i] - TIMES) / 50; if (cur && !cur.closed) cur.closed = mark; continue; }
     const b = pieces[tokens[i]] ?? [], fresh = b[0] === 32 || !cur || mark !== null;

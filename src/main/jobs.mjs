@@ -1,12 +1,12 @@
 // After a meeting: sound to transcript, transcript to summary, sound to a small file. One recording at a time, and nothing heavy while one is being recorded.
 import fs from 'node:fs';
 import os from 'node:os';
-import { along } from './along.mjs';
+import { along } from '../shared/along.mjs';
 import { ALL, fileOf, has, left, readInfo, readJson, writeInfo, writeJson } from './library.mjs';
-import { follow, markOf, merge } from './notes.mjs';
+import { follow, markOf, merge } from './summary.mjs';
 import { forget, load, newNotes, writeTexts } from './record.mjs';
-import { carry, cased, corrected, respell, sameVoices } from './texts.mjs';
-import { labels } from './voices.mjs';
+import { carry, cased, corrected, respell, sameVoices } from './corrections.mjs';
+import { labels } from './known.mjs';
 
 const GB = 2 ** 30, NEED = { transcribe: 3 * GB, summarize: 6 * GB }, FLOOR = GB, PATIENCE = 600; // free memory a model is started with, and below which it is ended before the computer begins to crawl
 

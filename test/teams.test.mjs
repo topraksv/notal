@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import v8 from 'node:v8';
 import { unsnappy } from '../src/chat/indexeddb.mjs';
-import { findCall, htmlToText, participants, readMeetings, toMarkdown } from '../src/chat/teams.mjs';
+import { findCall, htmlToText, participants, readMeetings } from '../src/chat/teams.mjs';
 
 const varint = n => { const b = []; while (n > 127) { b.push((n & 127) | 128); n = Math.floor(n / 128); } return Buffer.from([...b, n]); };
 const be = s => { const b = Buffer.from(s, 'utf16le'); b.swap16(); return b; };
@@ -35,26 +35,22 @@ function cache(messages) {
 }
 
 test('reads title, sender, time and text of a meeting chat', () => {
-  const { meetings, stats } = readMeetings(cache([msg('2', '<p>ikinci</p>'), msg('1', '<p>ilk</p>')]));
-  assert.equal(stats.undecoded, 0); assert.equal(meetings.length, 1); assert.equal(meetings[0].title, 'Sprint Planlama');
+  const meetings = readMeetings(cache([msg('2', '<p>ikinci</p>'), msg('1', '<p>ilk</p>')]));
+  assert.equal(meetings.length, 1); assert.equal(meetings[0].title, 'Sprint Planlama');
   assert.deepEqual(meetings[0].messages.map(m => m.text), ['ilk', 'ikinci']);
   assert.equal(+meetings[0].messages[0].at, T + 1000); assert.equal(meetings[0].messages[0].sender, 'Test Kişi');
 });
-test('ignores chats that are not meetings', () => assert.equal(readMeetings(cache([msg('1', 'özel', { conv: '19:x@unq.gbl.spaces' })])).meetings.length, 0));
+test('ignores chats that are not meetings', () => assert.equal(readMeetings(cache([msg('1', 'özel', { conv: '19:x@unq.gbl.spaces' })])).length, 0));
 test('keeps the edited version once and drops deleted messages', () => {
-  const m = readMeetings(cache([msg('1', 'yeni', { version: '9', properties: { edittime: '9' } }), msg('1', 'eski'), msg('3', '')])).meetings[0].messages;
-  assert.equal(m.length, 1); assert.equal(m[0].text, 'yeni'); assert.equal(m[0].edited, true);
+  const m = readMeetings(cache([msg('1', 'yeni', { version: '9' }), msg('1', 'eski'), msg('3', '')]))[0].messages;
+  assert.equal(m.length, 1); assert.equal(m[0].text, 'yeni');
 });
 test('reads records longer than one 32 KB log block', () => {
-  const long = 'ş'.repeat(50000); assert.equal(readMeetings(cache([msg('1', long)])).meetings[0].messages[0].text, long);
+  const long = 'ş'.repeat(50000); assert.equal(readMeetings(cache([msg('1', long)]))[0].messages[0].text, long);
 });
 test('reads attendees from the call-ended event', () => {
   const xml = '<ended/><partlist><part identity="a"><name>x</name><displayName>Ay&#x15F;e</displayName><duration>61.4</duration></part></partlist>';
-  assert.deepEqual(readMeetings(cache([msg('1', xml, { messageType: 'Event/Call' })])).meetings[0].calls[0].attendees, [{ name: 'Ayşe', seconds: 61 }]);
-});
-test('markdown keeps only the recorded time range', () => {
-  const m = readMeetings(cache([msg('1', 'önce'), msg('60', 'kayıtta')])).meetings[0], md = toMarkdown(m, { from: new Date(T + 30000) });
-  assert.ok(md.includes('kayıtta') && !md.includes('önce'));
+  assert.deepEqual(readMeetings(cache([msg('1', xml, { messageType: 'Event/Call' })]))[0].calls[0].attendees, [{ name: 'Ayşe', seconds: 61 }]);
 });
 test('html to text: links, line breaks, emoji, entities', () => {
   assert.equal(htmlToText('<p>a &amp; b<br>c</p><p><a href="https://x.y">link</a> <img alt="🙂" src="z"></p>'), 'a & b\nc\nlink (https://x.y) 🙂');

@@ -1,6 +1,6 @@
 // Liquid Glass: what lies behind a pane is blurred, bent at the rim like light in a thick lens, and lit by the pointer.
 // The bending is an SVG displacement map made for the size and corner of each pane; red moves a pixel sideways, green up and down, 128 leaves it alone.
-const SVG = 'http://www.w3.org/2000/svg', el = (name, set) => { const e = document.createElementNS(SVG, name); for (const [k, v] of Object.entries(set)) e.setAttribute(k, v); return e; };
+import { svg } from './dom.mjs';
 
 function bend(w, h, radius, rim) {
   const c = new OffscreenCanvas(w, h), x = c.getContext('2d'), image = x.createImageData(w, h), d = image.data, r = Math.min(radius, w / 2, h / 2), edge = Math.min(rim, r);
@@ -19,9 +19,9 @@ let defs, count = 0; const panes = new Map();
 
 // data-rim: how wide the bent edge is; data-bend: how far it reaches, in pixels.
 function add(pane) {
-  if (!defs) document.body.append(defs = el('svg', { width: 0, height: 0 }));
-  const id = `lens-${++count}`, image = el('feImage', { x: 0, y: 0, preserveAspectRatio: 'none', result: 'map' }), filter = el('filter', { id, filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', x: 0, y: 0, 'color-interpolation-filters': 'sRGB' });
-  filter.append(image, el('feDisplacementMap', { in: 'SourceGraphic', in2: 'map', scale: pane.dataset.bend ?? 36, xChannelSelector: 'R', yChannelSelector: 'G' })); defs.append(filter);
+  if (!defs) document.body.append(defs = svg('svg', { width: 0, height: 0 }));
+  const id = `lens-${++count}`, image = svg('feImage', { x: 0, y: 0, preserveAspectRatio: 'none', result: 'map' }), filter = svg('filter', { id, filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', x: 0, y: 0, 'color-interpolation-filters': 'sRGB' });
+  filter.append(image, svg('feDisplacementMap', { in: 'SourceGraphic', in2: 'map', scale: pane.dataset.bend ?? 36, xChannelSelector: 'R', yChannelSelector: 'G' })); defs.append(filter);
   const one = { image, filter, made: '', timer: 0 }; panes.set(pane, one);
   new ResizeObserver(() => {
     const w = pane.offsetWidth, h = pane.offsetHeight; if (!w || !h) return;

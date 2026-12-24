@@ -2,10 +2,9 @@
 import { execFile, spawn } from 'node:child_process';
 import path from 'node:path';
 import readline from 'node:readline';
-import { fileURLToPath } from 'node:url';
 
-const script = name => fileURLToPath(new URL(name, import.meta.url));
-const POWERSHELL = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe');
+const script = name => path.join(import.meta.dirname, name);
+export const POWERSHELL = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe');
 
 export function watchMeetings({ onReport, onError }) {
   let child = null, stopped = false, retry = null, failures = 0;

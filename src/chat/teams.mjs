@@ -4,7 +4,6 @@ import path from 'node:path';
 import { load, decode } from './indexeddb.mjs';
 
 const CACHE = 'Packages/MSTeams_8wekyb3d8bbwe/LocalCache/Microsoft/MSTeams/EBWebView/WV2Profile_tfw/IndexedDB/https_teams.microsoft.com_0.indexeddb.leveldb';
-export const defaultCacheDir = () => path.join(process.env.LOCALAPPDATA ?? '', CACHE);
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 const unescape = s => s.replace(/&(#x?[0-9a-f]+|\w+);/gi, (all, e) => {
@@ -37,16 +36,14 @@ const attendees = xml => [...xml.matchAll(/<part\b[^>]*>([\s\S]*?)<\/part>/g)].m
   seconds: Math.round(+(p.match(/<duration>([\d.]+)</)?.[1] ?? 0)),
 })).filter(p => p.name);
 
-export function readMeetings(dir = defaultCacheDir()) {
-  const { dbs, stores, records, stats } = load(dir);
-  const titles = new Map(), messages = new Map();
-  let undecoded = 0;
+export function readMeetings(dir = path.join(process.env.LOCALAPPDATA ?? '', CACHE)) {
+  const { dbs, stores, records } = load(dir), titles = new Map(), messages = new Map();
   for (const r of records) {
     const db = dbs.get(r.db) ?? '', store = stores.get(`${r.db}/${r.os}`) ?? '';
     const chats = db.startsWith('Teams:replychain-manager:') && /^replychains(-\d+)?$/.test(store);
     const convs = db.startsWith('Teams:conversation-manager:') && store === 'conversations';
     if (!chats && !convs) continue;
-    let o; try { o = decode(r.v); } catch { undecoded++; continue; }
+    let o; try { o = decode(r.v); } catch { continue; }
     if (convs) {
       if (String(o.id).startsWith('19:meeting_')) newest(titles, o.id, o.threadProperties?.topic || o.chatTitle?.shortTitle || '', +o.version || 0);
     } else if (String(o.conversationId).startsWith('19:meeting_')) {
@@ -62,7 +59,7 @@ export function readMeetings(dir = defaultCacheDir()) {
       const text = htmlToText(m.content);
       const files = (Array.isArray(m.properties?.files) ? m.properties.files : []).map(f => f.fileName ?? f.title).filter(Boolean);
       if (!text && !files.length) continue; // deleted messages keep an empty body
-      meeting.messages.push({ at, sender: m.imDisplayName || m.fromDisplayNameInToken || 'Bilinmeyen', text, files, edited: Boolean(m.properties?.edittime), mine: Boolean(m.isSentByCurrentUser) });
+      meeting.messages.push({ at, sender: m.imDisplayName || m.fromDisplayNameInToken || 'Bilinmeyen', text, files, mine: Boolean(m.isSentByCurrentUser) });
     } else if (m.messageType === 'Event/Call') {
       const ended = /<ended\s*\/?>/.test(m.content);
       meeting.calls.push({ at, type: ended ? 'ended' : 'started', attendees: ended ? attendees(m.content) : [] });
@@ -73,20 +70,7 @@ export function readMeetings(dir = defaultCacheDir()) {
     m.messages.sort((a, b) => a.at - b.at); m.calls.sort((a, b) => a.at - b.at);
     m.lastActivity = new Date(Math.max(...m.messages.map(x => +x.at), ...m.calls.map(x => +x.at), 0));
   }
-  return { meetings: list.sort((a, b) => b.lastActivity - a.lastActivity), stats: { ...stats, undecoded } };
-}
-
-// from/to let the recorder keep only what was written while it was running.
-export function toMarkdown(meeting, { from, to } = {}) {
-  const day = d => d.toLocaleDateString('tr-TR'), time = d => d.toLocaleTimeString('tr-TR');
-  const out = [`# ${meeting.title}: chat`]; let last = '';
-  for (const m of meeting.messages) {
-    if ((from && m.at < from) || (to && m.at > to)) continue;
-    if (day(m.at) !== last) out.push('', `## ${last = day(m.at)}`, '');
-    const files = m.files.length ? ` [dosya: ${m.files.join(', ')}]` : '';
-    out.push(`- **${time(m.at)} ${m.sender}:** ${m.text.replace(/\n/g, '\n  ')}${files}${m.edited ? ' (düzenlendi)' : ''}`);
-  }
-  return out.join('\n') + '\n';
+  return list.sort((a, b) => b.lastActivity - a.lastActivity);
 }
 
 // Everyone else known to have been in the meeting while it was recorded.

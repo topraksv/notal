@@ -1,7 +1,8 @@
-import { THEMED, mark } from './brand/logo.mjs';
-import { strings } from './strings.mjs';
+import { THEMED, mark } from '../shared/brand/logo.mjs';
+import { strings } from '../shared/strings.mjs';
+import { $ } from './dom.mjs';
 
-const $ = id => document.getElementById(id), { api } = window; let edited = false;
+const { api } = window; let edited = false;
 $('mark').innerHTML = mark({ ...THEMED, small: true });
 const answer = record => api.answer({ record, edited, name: $('name').value, source: $('source').value });
 

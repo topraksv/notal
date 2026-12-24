@@ -2,12 +2,10 @@
 import { app, utilityProcess } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { NAME } from '../app/brand/logo.mjs';
+import { NAME } from '../shared/brand/logo.mjs';
+import { FOLDER } from './models.mjs';
 import { silence, stuck } from './patience.mjs';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../..');
-export const MODELS = path.join(ROOT, 'models');
 const cache = (task = '') => path.join(process.env.LOCALAPPDATA ?? app.getPath('userData'), NAME, 'models', task); // models made ready for this computer's graphics chip; can be deleted at any time
 const SILENT = 30000; // ms without any sign of life
 
@@ -19,13 +17,13 @@ export function prepare(options) { const e = startEngine('prepare', { caches: { 
 // Returns { done, post, listen, stop }. done: the result, or an error when the process ends, hangs or reports one. listen: somebody else wants to hear about it from now on.
 export function startEngine(task, job, options = {}) {
   const on = { onProgress() {}, onOpening() {}, onState() {}, onLog() {}, ...options };
-  const child = utilityProcess.fork(path.join(HERE, 'worker.mjs'), [], { serviceName: 'Notal modelleri', stdio: 'pipe' }); const quiet = silence(); let end, said = '';
+  const child = utilityProcess.fork(path.join(import.meta.dirname, 'worker.mjs'), [], { serviceName: 'Notal modelleri', stdio: 'pipe' }); const quiet = silence(); let end, said = '';
   child.stderr?.on('data', d => { said = (said + d).slice(-2000); });
   const done = new Promise((resolve, reject) => {
     const watch = setInterval(() => { if (quiet.ms > SILENT) end(new Error('no answer')); }, 5000);
     end = (error, result) => { clearInterval(watch); child.kill(); if (error) reject(error); else resolve(result); };
     child.on('message', m => {
-      quiet.reset(); if (m.ready) return child.postMessage({ task, job: { models: MODELS, cache: cache(task), ...job } });
+      quiet.reset(); if (m.ready) return child.postMessage({ task, job: { models: FOLDER, cache: cache(task), ...job } });
       if (stuck(m)) return end(new Error('no progress')); if ('opening' in m) on.onOpening(m.opening); if ('progress' in m) on.onProgress(m.progress); if (m.state || m.device) on.onState(m); if (m.log) on.onLog(m.log);
       if (m.fail) end(new Error(m.fail)); else if (m.done) end(null, m.done);
     });

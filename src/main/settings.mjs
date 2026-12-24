@@ -1,15 +1,15 @@
 // Settings on disk. Anything missing or invalid falls back to the default, so a damaged file cannot stop the app.
 import fs from 'node:fs';
 import path from 'node:path';
-import { QUALITIES } from './quality.mjs';
+import { replaceFile } from './library.mjs';
+import { QUALITIES } from '../shared/quality.mjs';
 
-export const FPS = [30, 60];
-
-export const KEEP = [0, 30, 90]; // days a video is kept once its transcript exists; 0 = always
+const FPS = [30, 60];
+const KEEP = [0, 30, 90]; // days a video is kept once its transcript exists; 0 = always
 
 // Common words of the team's work to begin with; everyone changes the list as they like.
 export const TERMS = 'Dataverse, Power Automate, Power BI, Power Apps, Dynamics 365, ServiceLayer, SharePoint, Azure, SAP, Supabase, Notion, Figma, API, MCP, POC, plugin, webhook, backlog, sprint, prompt, use case, Copilot, GitHub, Claude';
-const BEFORE = ['', 'ServiceLayer, Dataverse, Power Automate, Power BI, Dynamics 365, plugin, webhook, API, backlog, sprint, SharePoint, Azure']; // earlier beginnings, never touched by the user
+const BEFORE = 'ServiceLayer, Dataverse, Power Automate, Power BI, Dynamics 365, plugin, webhook, API, backlog, sprint, SharePoint, Azure'; // the first list; who never touched it gets the present one
 
 export function cleanSettings(raw, defaults) {
   const s = raw && typeof raw === 'object' ? raw : {};
@@ -38,11 +38,8 @@ export function cleanSettings(raw, defaults) {
 
 export function loadSettings(file, defaults) {
   let raw = null; try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* first run or damaged file */ }
-  if (raw && (raw.terms === BEFORE[1] || !raw.spellings && raw.terms === BEFORE[0])) delete raw.terms;
+  if (raw?.terms === BEFORE) delete raw.terms;
   return cleanSettings(raw, defaults);
 }
 
-export function saveSettings(file, settings) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file + '.tmp', JSON.stringify(settings, null, 2)); fs.renameSync(file + '.tmp', file);
-}
+export const saveSettings = (file, settings) => replaceFile(file, JSON.stringify(settings, null, 2));

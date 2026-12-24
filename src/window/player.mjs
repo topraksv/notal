@@ -1,7 +1,8 @@
 // The video with its own controls: glass that floats over the picture, in a frame with exactly the shape of the recording.
-import { clock } from '../transcribe/speech.mjs';
+import { short } from '../shared/words.mjs';
+import { $, put } from './dom.mjs';
 
-const $ = id => document.getElementById(id), short = s => clock(s).replace(/^00:/, ''), SPEEDS = [1, 1.25, 1.5, 2, 0.75];
+const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
 
 export function player() {
   const box = $('player'), video = $('video'), seek = $('seek'), glow = $('glow').getContext('2d'); let idle = 0, lit = 0;
@@ -10,7 +11,7 @@ export function player() {
   const shine = () => { if (video.readyState > 1) glow.drawImage(video, 0, 0, 32, 18); };
   const show = () => {
     const d = Number.isFinite(video.duration) ? video.duration : 0; if (document.activeElement !== seek || !seek.matches(':active')) seek.value = d ? video.currentTime / d * 1000 : 0;
-    seek.style.setProperty('--p', `${seek.value / 10}%`); const text = short(Math.floor(video.currentTime)); if ($('v-now').textContent !== text) $('v-now').textContent = text;
+    seek.style.setProperty('--p', `${seek.value / 10}%`); put($('v-now'), short(Math.floor(video.currentTime)));
   };
   const tick = at => { if (video.paused || video.ended) return; show(); if (at - lit > 300) { lit = at; shine(); } requestAnimationFrame(tick); };
 

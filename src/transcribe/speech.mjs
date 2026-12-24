@@ -1,4 +1,6 @@
 // The texts of a transcript: throwing away what nobody said, paragraphs, and the readable file.
+import { clock } from '../shared/words.mjs';
+
 // Whisper fills silence with lines it learned from subtitles.
 const GHOSTS = /^(altyaz[ıi]( m\.? ?k\.?)?|izlediğiniz için teşekkür(ler| ederim| ederiz)|abone olmay[ıi] unutmay[ıi]n.*|bir sonraki videoda görüşmek üzere.*|thanks? (you )?for watching.*|please subscribe.*|subtitles by.*|♪+)$/i;
 // terms: the words of the hint, said: its sentences. People really say such sentences too, so one of them only counts as read aloud when the model was not sure of it.
@@ -26,6 +28,4 @@ export function paragraphs(phrases, { pause = 2, max = 420 } = {}) {
   return out;
 }
 
-export const clock = s => [s / 3600, (s / 60) % 60, s % 60].map(x => String(Math.floor(x)).padStart(2, '0')).join(':');
 export const transcriptMarkdown = (title, when, list) => `# ${title}: transcript\n\n${when}\n\n${list.map(p => `**[${clock(p.start)}] ${p.who}:** ${p.text}`).join('\n\n')}\n`;
-export const parseTranscript = md => [...md.matchAll(/^\*\*\[(\d+):(\d\d):(\d\d)\] (.+?):\*\* (.*)$/gm)].map(([, h, m, s, who, text]) => ({ start: +h * 3600 + +m * 60 + +s, who, text }));

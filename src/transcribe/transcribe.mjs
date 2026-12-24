@@ -1,7 +1,7 @@
 // Sound of a meeting -> who said what. Left channel: microphone, right: computer. The same steps run while a meeting is recorded, on what is there so far,
 // and over a finished file; so the result is the same, only that during a meeting nearly all of it is ready when the meeting ends.
 import path from 'node:path';
-import { STEP, findPeople, speakers, timeline } from './people.mjs';
+import { STEP, dot, findPeople, speakers, timeline } from './people.mjs';
 import { isGhost, unloop } from './speech.mjs';
 import { HOP, RATE, WINDOW, openVoices } from './voices.mjs';
 import { hintOf, tellApart } from './jargon.mjs';
@@ -19,7 +19,7 @@ const MIC = 0, OTHERS = 1;
 export async function openTranscriber({ read, models, cache, language = 'tr', terms = '', threads, device, note = () => {}, notes = [], step = () => {}, pause = async () => {}, log = () => {} }) {
   const [voices, whisper] = await Promise.all([openVoices(models, { threads }), openWhisper(path.join(models, 'OpenVINO/whisper-large-v3-turbo-int8-ov'), { cache, threads, device })]);
   const other = language === 'tr' ? 'en' : 'tr', names = terms.split(',').map(x => x.trim()).filter(x => x.length > 1), reads = Object.fromEntries([language, other].map(l => {
-    const h = hintOf(names, l); let list = [...names], full; do full = whisper.encode(` ${h.full(list.join(', '))}`); while (full.length > 220 && list.pop()); return [l, { full: [...full], short: [...whisper.encode(` ${h.short}`)], sentences: h.sentences }]; // the model reads 223 pieces of words at most
+    const h = hintOf(names, l); let list = [...names], full; do full = whisper.encode(` ${h.full(list.join(', '))}`); while (full.length > 220 && list.pop()); return [l, { full: [...full], short: [...whisper.encode(` ${h.short}`)], none: [], sentences: h.sentences }]; // the model reads 223 pieces of words at most
   })), cost = { voices: 0.45, window: 9, runs: 0 }; // seconds a step takes, learned while running: a ten-second window of voices, a window of words
   const sides = [MIC, OTHERS].map(c => ({ c, windows: [], loud: [], until: 0, words: [] })), again = { parts: [], holes: [] }, time = { voices: 0, listen: 0, write: 0, windows: 0 };
   for (const n of notes) { n.cut?.forEach(([w, loud], c) => { sides[c].windows.push(w); sides[c].loud.push(...loud); }); if (n.words && Array.isArray(n.until)) learn(n); }
@@ -47,7 +47,7 @@ export async function openTranscriber({ read, models, cache, language = 'tr', te
       side.loud.push(...loud); jobs[i].w = w; jobs[i].newLoud = loud;
     }
     let micLoud = null; const echo = echoLevel(sides[MIC].loud, sides[OTHERS].loud);
-    for (const { n, c, start, sound, w, newLoud } of jobs) {
+    for (const { n, c, sound, w, newLoud } of jobs) {
       if (c === MIC && echo) w.voices = w.voices.map(v => ({ runs: own(v.runs, w.start, echo), alone: own(v.alone, w.start, echo) })).filter(v => v.runs.length);
       for (const v of w.voices) {
         v.seconds = v.alone.reduce((s, [a, b]) => s + b - a, 0) * STEP; if (v.seconds < 1) continue;
@@ -77,7 +77,7 @@ export async function openTranscriber({ read, models, cache, language = 'tr', te
   async function write(window, cuts) {
     let t = performance.now(); const began = t, heard = await whisper.listen(await soundOf(window)); step(); time.listen += performance.now() - t; t = performance.now();
     const spoken = window.pieces.reduce((s, p) => s + p.to - p.from, 0), { lean, silence } = whisper.judge(heard, language, other), parts = cuts && window.pieces.length > 1; step(); if (parts && spoken >= 2 * HALF && Math.abs(lean) < DOUBT) { log(`mixed ${lean.toFixed(1)} in ${window.length.toFixed(0)} s`); return null; }
-    const say = (lang, how = 'full') => whisper.write(heard, { step, seconds: window.length, hint: reads[lang][how] ?? [], language: lang }), first = lean > OTHER(spoken) ? other : language; let r = await say(first);
+    const say = (lang, how = 'full') => whisper.write(heard, { step, seconds: window.length, hint: reads[lang][how], language: lang }), first = lean > OTHER(spoken) ? other : language; let r = await say(first);
     // Unsure words in the language nobody expected are most often no words of it at all: the usual language gets its try, and the surer text stays.
     if (first === other && r.certainty < RETRY) { const own = await say(language); if (own.certainty > r.certainty - 0.1) r = own; } else if (r.stuck) for (const how of ['short', 'none']) { const again = await say(first, how); if (!again.stuck) { r = again; break; } }
     time.write += performance.now() - t; time.windows++; step(); cost.window += ((performance.now() - began) / 1000 - cost.window) / Math.min(4, ++cost.runs); log.trace?.({ window, lean, silence, spoken, ...r });
@@ -95,7 +95,7 @@ export async function openTranscriber({ read, models, cache, language = 'tr', te
   }
 
   // Speech of both sides that is not yet written, in the order it was said.
-  const unwritten = ended => sides.flatMap(side => speech(side.windows, { from: side.until, ended }).list.map(([a, b]) => [a, b, side.c])).sort((a, b) => a[0] - b[0]);
+  const unwritten = ended => sides.flatMap(side => speech(side.windows, { from: side.until, ended }).map(([a, b]) => [a, b, side.c])).sort((a, b) => a[0] - b[0]);
 
   // During a meeting the halves wait until nothing new is left: they cost as much as whole windows, and the rest must not fall behind because of them. A computer that needs longer than SLOW seconds for one window leaves them for after the meeting.
   const nextPart = () => again.parts[0] && { part: again.parts[0], window: shape(again.parts[0].spans), cuts: again.parts[0].cuts, tried: again.parts[0].tried };
@@ -113,7 +113,7 @@ export async function openTranscriber({ read, models, cache, language = 'tr', te
   // Windows of words still to be written. What nobody has listened to yet counts with the share of speech found so far.
   const long = list => list.reduce((n, [from, to]) => n + to - from, 0), voicesLeft = total => Math.max(0, Math.ceil(total / HOP) - 1 - sides[MIC].windows.length);
   const wordsLeft = total => {
-    const heard = sides[MIC].windows.length * HOP / RATE, share = heard > 60 ? long(sides.flatMap(x => speech(x.windows, { from: 0, ended: true }).list)) / heard : 0.8;
+    const heard = sides[MIC].windows.length * HOP / RATE, share = heard > 60 ? long(sides.flatMap(x => speech(x.windows))) / heard : 0.8;
     return (long(unwritten(true)) + voicesLeft(total) * HOP / RATE * share) / 22 + again.parts.length + again.holes.filter(h => !h.tried && h.to - h.from >= 2.5).length / 3;
   };
 
@@ -152,8 +152,6 @@ export function level(sound, { frame = 800, reach = 30, want = 0.08, most = 16 }
 
 // How loud the others come back through the microphone, as a share of their own loudness; null when that cannot be told.
 export function echoLevel(mic, far) { const r = []; for (let i = 0; i < mic.length; i++) if (far[i] > 0.003) r.push(mic[i] / far[i]); if (r.length < 120) return null; r.sort((a, b) => a - b); return r[r.length >> 1]; }
-
-const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
 
 // Words and voices of both sides -> phrases. who: 'me', 'room1'... (others at the same microphone), 0, 1, 2... (people on the computer side, in the order they first speak).
 export function settle(sides, { seconds, room = false, me = null, terms = '', said = [] } = {}) {

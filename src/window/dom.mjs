@@ -1,0 +1,16 @@
+// The few things every page does with its elements.
+export const $ = id => document.getElementById(id);
+
+export const make = (tag, props = {}, ...kids) => {
+  const { data, role, ...rest } = props, e = Object.assign(document.createElement(tag), rest);
+  if (role) e.setAttribute('role', role);
+  if (data) Object.assign(e.dataset, data);
+  e.append(...kids.filter(k => k !== null && k !== undefined)); return e;
+};
+
+// Only when it changed: a screen reader reads a status again whenever it is written.
+export const put = (e, text) => { if (e.textContent !== text) e.textContent = text; };
+
+const SVG = 'http://www.w3.org/2000/svg';
+export const svg = (name, set = {}) => { const e = document.createElementNS(SVG, name); for (const [k, v] of Object.entries(set)) e.setAttribute(k, v); return e; };
+export const icon = name => { const e = svg('svg'); e.append(svg('use', { href: `#i-${name}` })); return e; };

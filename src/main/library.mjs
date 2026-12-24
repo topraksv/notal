@@ -11,7 +11,8 @@ export const fileOf = (dir, f) => path.join(dir, FILES[f]);
 export const has = (dir, f) => fs.existsSync(fileOf(dir, f));
 
 // Written next to the old one and then put in its place, so that a crash never leaves half a file.
-export function writeFile(dir, f, text) { if (!fs.existsSync(dir)) throw new Error('folder gone'); const file = fileOf(dir, f); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(`${file}.tmp`, text); fs.renameSync(`${file}.tmp`, file); }
+export function replaceFile(file, text) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(`${file}.tmp`, text); fs.renameSync(`${file}.tmp`, file); }
+export function writeFile(dir, f, text) { if (!fs.existsSync(dir)) throw new Error('folder gone'); replaceFile(fileOf(dir, f), text); }
 export const writeJson = (dir, f, value) => writeFile(dir, f, JSON.stringify(value));
 export function readJson(dir, f, otherwise = null) { try { return JSON.parse(fs.readFileSync(fileOf(dir, f), 'utf8')) ?? otherwise; } catch { return otherwise; } }
 
@@ -35,8 +36,8 @@ export function recordingDir(root, id) {
 export const ALL = ['transcript', 'summary', 'keep'];
 // What is still to be done with a recording; null when nothing is.
 export function left(dir) {
-  const { todo, pending } = readInfo(dir); if (Array.isArray(todo)) return todo.length ? todo : null;
-  return pending || has(dir, 'sound') ? ALL : null; // pending: written until December 2026
+  const { todo } = readInfo(dir); if (todo) return todo.length ? todo : null;
+  return has(dir, 'sound') ? ALL : null; // the app ended during that recording
 }
 // After a restart. An error is tried once more; interruptions (the app closed in the middle of a long meeting) get a few more chances.
 export const unfinished = root => listRecordings(root).map(r => path.join(root, r.id)).filter(dir => { const i = readInfo(dir); return left(dir) && (i.tries ?? 0) < (i.error ? 2 : 5); });

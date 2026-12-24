@@ -1,5 +1,5 @@
 // The mark: the bars of a sound wave stand as the letter N, a leaf folded along its vein is the diagonal. Outlines only, so no font is loaded.
-// The colours are those of Helix and say what the parts are: ink for what is written, terracotta for the voices on both sides of the talk, sage for the note that grows out of them.
+// The colours say what the parts are: ink for what is written, terracotta for the voices on both sides of the talk, sage for the note that grows out of them.
 // The name is "not al", set in Newsreader Medium (OFL) and outlined; units with a cap height of 100.
 import { LARGE, SMALL } from './paths.mjs';
 

@@ -2,12 +2,13 @@
 //   transcript.json   { language, seconds, phrases: [{ c, who, start, end, text }], prints: { who: numbers }, names: { who: name } }   c: 0 microphone, 1 computer
 //   düzeltmeler.json  [{ op: 'name', who, name } | { op: 'who', c, start, end, was, who, name } | { op: 'text', c, start, end, was, old, text } | { op: 'same', who, as }]   was: whose words they were
 import { paragraphs, transcriptMarkdown } from '../transcribe/speech.mjs';
+import { replaceWord } from '../shared/words.mjs';
+import { like } from './known.mjs';
 
 const NEAR = 0.3; // seconds the edges of a sentence may move when the transcript is made again
 const within = (p, e) => p.c === e.c && (e.was === undefined || p.who === e.was) && (p.start + p.end) / 2 >= e.start - NEAR && (p.start + p.end) / 2 <= e.end + NEAR;
 // A correction made on this very transcript means exactly its sentence; only on a newer one the edges may have moved.
 const meant = (phrases, e) => { const same = phrases.filter(p => p.c === e.c && (e.was === undefined || p.who === e.was) && Math.abs(p.start - e.start) < 0.01 && Math.abs(p.end - e.end) < 0.01); return same.length ? same : phrases.filter(p => within(p, e)); };
-const like = (a, b) => { let s = 0, x = 0, y = 0; for (let i = 0; i < a.length; i++) { s += a[i] * b[i]; x += a[i] ** 2; y += b[i] ** 2; } return s / (Math.sqrt(x * y) || 1); };
 
 export function corrected(machine, edits = []) {
   let phrases = machine.phrases.map(({ c, who, start, end, text, sure }) => ({ c, who: String(who), start, end, text, ...(sure === undefined ? {} : { sure }) })); const names = { ...machine.names };
@@ -56,16 +57,8 @@ export function carry(before, edits, after) {
   return out;
 }
 
-const escaped = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // Words the user wants written another way, always. Endings stay: "servis yerine" -> "ServiceLayer'a" is beyond this, so only whole words are replaced.
-export const respell = (text, list) => list.reduce((s, { from, to }) => s.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escaped(from)}(?![\\p{L}\\p{N}])`, 'giu'), () => to), text);
+export const respell = (text, list) => list.reduce((s, { from, to }) => replaceWord(s, from, to, 'giu'), text);
 
 // Names of the word list are written the way they stand there: "copilot" becomes "Copilot". Short ones may be other words as well (SAP, sap).
 export const cased = names => names.split(',').map(n => n.trim()).filter(n => n.length >= 5 && /\p{Lu}/u.test(n)).map(n => ({ from: n, to: n }));
-
-// What one correction changed, when it is a single word or two: worth asking whether it should always be written so.
-export function spelling(before, after) {
-  const a = before.split(/\s+/), b = after.split(/\s+/); let i = 0, j = 0; while (i < Math.min(a.length, b.length) && a[i] === b[i]) i++; while (j < Math.min(a.length, b.length) - i && a.at(-1 - j) === b.at(-1 - j)) j++;
-  const clean = l => l.join(' ').replace(/^[\s"'“”‘’(]+|[\s"'“”‘’).,!?:;…]+$/g, ''), from = clean(a.slice(i, a.length - j)), to = clean(b.slice(i, b.length - j));
-  return from && to && from !== to && from.split(' ').length <= 3 && to.split(' ').length <= 3 && from.length >= 4 ? { from, to } : null;
-}

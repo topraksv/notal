@@ -2,7 +2,7 @@
 // The file takes the shape of the first picture and keeps it: the source may be resized, closed or replaced without breaking the file.
 // A frame is written when the source changes, at least once a second. Every piece can be played on its own, so a crash loses seconds, not the meeting.
 import { EncodedAudioPacketSource, EncodedPacket, EncodedVideoPacketSource, Mp4OutputFormat, Output, StreamTarget } from '../../node_modules/mediabunny/dist/bundles/mediabunny.min.mjs';
-import { codec, shape } from './quality.mjs';
+import { codec, shape } from '../shared/quality.mjs';
 
 const KEY_MS = 4000, AAC = 1024;
 let video, sound, output, videoSource, soundSource, options, zero, beat, addPacket;

@@ -1,5 +1,5 @@
 // Choices one can see: a row with a sliding thumb, small pictures of the window, flags, and words as chips. Each stands where a drop-down would.
-import { make } from './floating.mjs';
+import { make } from './dom.mjs';
 
 const FLAGS = {
   tr: '<rect width="24" height="16" fill="#e30a17"/><circle cx="8.6" cy="8" r="4" fill="#fff"/><circle cx="9.6" cy="8" r="3.2" fill="#e30a17"/><path fill="#fff" d="m11.4 8 3.6-1.17-2.22 3.06V6.11L15 9.17Z"/>',

@@ -188,7 +188,7 @@ const CLOSES = /^\P{L}*(?:\p{L}{1,4}\P{L}+)?(?:tamam|tamamdır|peki|olur|o zaman
 const QUESTION = /\?|(?<!\p{L})m[ıiuü](?:y[ıiuü][mz]|s[ıiuü]n(?:[ıiuü]z)?|yd[ıiuü]|d[ıiuü]r)?(?!\p{L})|(?<!\p{L})(ne|neyi|kim|kime|nasıl|kaç|hangi|hangisi|nerede|nereye|neden|niye)(?!\p{L})|^\P{L}*(?:(?:and|so|but|okay|ok)\P{L}+)?(?:do|does|did|is|are|was|were|can|could|should|shall|will|would|have|has|who|what|when|where|which|how|why)(?!\p{L})/iu; // recognised speech seldom writes the question mark
 const NEED = /(?<!\p{L})(lazım|gerek\p{L}*|şart|(?:we|you|i|they) need|needs? to|should|ought to)(?!\p{L})/iu; // what somebody says is needed is not yet settled
 const HEDGE = /(?<!\p{L})(bence(?!\s+de(?!\p{L}))|galiba|sanırım|belki|herhalde|muhtemelen|i think|i guess|i suppose|maybe|perhaps|probably)(?!\p{L})/iu; // an opinion or a guess settles nothing
-const FIRM = /(?:[ıiuü]yoruz|[ae]c[ae]k|(?<![ae]b)[ıiuü]l[ıiuü]yor|l[aeıiuü]n[ıiuü]yor|[ıiuü]ld[ıiuü]|l[aeıiuü]nd[ıiuü])$/u, CLEARLY = /belli değil|belli olmadı|belirsiz|net değil|not clear|unclear|not decided|tbd/iu;
+const CLEARLY = /belli değil|belli olmadı|belirsiz|net değil|not clear|unclear|not decided|tbd/iu;
 
 // ---- Model. Fixed rules and examples come first, so they are read once per kind and only the few lines of each question are new.
 // The line in question is always the last one: a small model answers about what it read last, and what comes after the line is the program's work.

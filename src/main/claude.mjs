@@ -4,15 +4,15 @@ import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { cleanFound } from '../claude/found.mjs';
+import { POWERSHELL } from '../detect/watcher.mjs';
 import { fileOf, has, listRecordings, readJson, writeInfo, writeJson } from './library.mjs';
-import { markOf, merge } from './notes.mjs';
+import { markOf, merge } from './summary.mjs';
 import { load, newNotes, writeTexts } from './record.mjs';
-import { corrected } from './texts.mjs';
+import { corrected } from './corrections.mjs';
 
-const PARTS = fileURLToPath(new URL('../claude/', import.meta.url)), ICON = fileURLToPath(new URL('./brand/notal.png', import.meta.url));
+const PARTS = path.join(import.meta.dirname, '../claude'), ICON = path.join(import.meta.dirname, '../shared/brand/notal.png');
 const manifest = env => ({ manifest_version: '0.3', name: 'notal', display_name: 'Notal', version: '1.0.0', description: 'Notal ile kaydettiğin toplantıları Claude özetler, özet Notal’a yazılır.', author: { name: 'Notal' }, icon: 'notal.png',
   server: { type: 'node', entry_point: 'server.mjs', mcp_config: { command: 'node', args: ['${__dirname}/server.mjs'], env } },
   tools: [{ name: 'list_meetings', description: 'Toplantıları listeler' }, { name: 'read_meeting', description: 'Bir toplantının transcript’ini okur' }, { name: 'save_notes', description: 'Özeti Notal’a kaydeder' }], compatibility: { platforms: ['win32'] } });
@@ -41,7 +41,7 @@ export function isLinked(at) {
 export const profilesIn = lines => [...new Set(lines.filter(l => /\\(WindowsApps|AnthropicClaude)\\/i.test(l) && !/--type=/.test(l)).map(l => { const m = /--user-data-dir="([^"]+)"|"--user-data-dir=([^"]+)"|--user-data-dir=(\S+)/.exec(l); return m ? m[1] ?? m[2] ?? m[3] : null; }))];
 async function open() {
   const ask = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process -Filter \"Name='Claude.exe' or Name='claude-desktop.exe'\" -Property CommandLine | ForEach-Object { $_.CommandLine }";
-  try { return profilesIn((await promisify(execFile)('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ask], { windowsHide: true, timeout: 15000, maxBuffer: 2 ** 24 })).stdout.split(/\r?\n/)); } catch { return []; }
+  try { return profilesIn((await promisify(execFile)(POWERSHELL, ['-NoProfile', '-NonInteractive', '-Command', ask], { windowsHide: true, timeout: 15000, maxBuffer: 2 ** 24 })).stdout.split(/\r?\n/)); } catch { return []; }
 }
 
 // known: the profile used last time.

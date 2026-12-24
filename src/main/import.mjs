@@ -7,7 +7,7 @@ import { ALL, FILES, writeInfo } from './library.mjs';
 
 // The app was closed in the middle of an import: what is left is a folder with nothing but the two unfinished files.
 export function clearBroken(folder) {
-  const parts = [`${FILES.video}.part`, `${FILES.sound}.part`]; let dirs = []; try { dirs = fs.readdirSync(folder, { withFileTypes: true }).filter(d => d.isDirectory()); } catch { return; }
+  const parts = [`${FILES.video}.part`, `${FILES.sound}.part`]; let dirs; try { dirs = fs.readdirSync(folder, { withFileTypes: true }).filter(d => d.isDirectory()); } catch { return; }
   for (const d of dirs) { const dir = path.join(folder, d.name); try { const files = fs.readdirSync(dir); if (files.length && files.every(f => parts.includes(f))) fs.rmSync(dir, { recursive: true }); } catch {} }
 }
 

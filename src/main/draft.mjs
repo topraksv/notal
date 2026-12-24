@@ -1,11 +1,11 @@
 // The notes as a message to send by hand: plain text for any window, HTML for mail and Teams. The app itself never sends anything and never guesses an address.
-import { dayText, heads } from './notes.mjs';
+import { bare as end, dayText, heads } from './summary.mjs';
 
 const TEXT = {
   tr: { hello: 'Merhaba,', intro: m => `${m} toplantısının notları aşağıda.`, one: (m, who) => `${m} toplantısından ${who} için çıkan aksiyonlar aşağıda.`, bye: 'Eksik ya da yanlış bir madde varsa yazın, düzeltirim.', subject: m => `${m}: toplantı notları` },
   en: { hello: 'Hello,', intro: m => `Below are the notes of the meeting “${m}”.`, one: (m, who) => `Below are the action items for ${who} from the meeting “${m}”.`, bye: 'If something is missing or wrong, let me know and I will correct it.', subject: m => `${m}: meeting notes` },
 };
-const safe = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), end = s => s.replace(/[\s.;,]+$/, '');
+const safe = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 // owner: only the action items of this person; null for everything. bare: the notes alone, without the words of a letter.
 export function draft({ title, view, lang, owner = null, bare = false }) {

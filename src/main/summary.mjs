@@ -2,10 +2,8 @@
 //   özet.json   { overview, overviewBy, items: [{ id, kind: 'task' | 'decision' | 'open', text, who, name, due, said, at, by, edited, deleted }], topics: [{ at, text }], names, from }
 //   who: a person of the transcript, so that a new name reaches the summary too. name: anyone else. from: the transcript it was made from.
 import { createHash } from 'node:crypto';
-import { clock } from '../transcribe/speech.mjs';
-import { renameIn } from './voices.mjs';
+import { KINDS, clock, replaceWord } from '../shared/words.mjs';
 
-export const KINDS = ['decision', 'task', 'open'];
 const HEADS = { tr: { overview: 'Özet', decision: 'Kararlar', task: 'Aksiyonlar', open: 'Açık konular', topics: 'Konuşulanlar', none: 'Yok', nobody: 'Sahibi belli değil', check: 'Yapay zekâ hazırladı, hata yapabilir. Kontrol et.' }, en: { overview: 'Summary', decision: 'Decisions', task: 'Action items', open: 'Open questions', topics: 'What was discussed', none: 'None', nobody: 'No owner', check: 'Written by AI, which can make mistakes. Please check.' } };
 export const heads = lang => HEADS[lang] ?? HEADS.tr;
 
@@ -38,26 +36,15 @@ export function amend(notes, change) {
 
 // For the eye: today's names, nothing deleted. The texts may name "Konuşmacı 2", who has a real name since.
 export function shown(notes, names) {
-  const now = text => Object.entries(notes.names ?? {}).reduce((s, [id, was]) => (names[id] && names[id] !== was ? renameIn(s, was, names[id]) : s), text ?? '');
+  const now = text => Object.entries(notes.names ?? {}).reduce((s, [id, was]) => (names[id] && names[id] !== was ? replaceWord(s, was, names[id]) : s), text ?? '');
   return { overview: now(notes.overview), items: notes.items.filter(i => !i.deleted).map(({ id, kind, text, who, name, due, said, at }) => ({ id, kind, text: now(text), who, name: who ? names[who] ?? name : name ? now(name) : null, due, said, at })), topics: (notes.topics ?? []).map(({ at, text }) => ({ at, text: now(text) })) };
 }
 
 export const dayText = (due, lang) => new Date(`${due}T12:00`).toLocaleDateString(lang === 'en' ? 'en-GB' : 'tr-TR', { day: 'numeric', month: 'long' });
-const end = s => s.replace(/[\s.;,]+$/, '');
+export const bare = s => s.replace(/[\s.;,]+$/, ''); // without the full stop
 
 export function notesMarkdown(title, view, lang) {
   const t = heads(lang), when = i => (i.due ? ` (${dayText(i.due, lang)})` : i.said ? ` (${i.said})` : ''), at = i => (i.at === null ? '' : ` [${clock(i.at)}]`);
-  const list = kind => view.items.filter(i => i.kind === kind).map(i => `- ${kind === 'task' ? `**${i.name ?? t.nobody}:** ${end(i.text)}${when(i)}` : end(i.text)}${at(i)}`).join('\n') || t.none;
-  return `# ${title}: ${low(t.overview)}\n\n> ${t.check}\n\n## ${t.overview}\n${view.overview || t.none}\n${KINDS.map(k => `\n## ${t[k]}\n${list(k)}\n`).join('')}${view.topics?.length ? `\n## ${t.topics}\n${view.topics.map(x => `- ${end(x.text)} [${clock(x.at)}]`).join('\n')}\n` : ''}`;
-}
-
-// A summary written before December 2026 exists only as text.
-export function parseNotes(md, names) {
-  const byName = Object.fromEntries(Object.entries(names).map(([id, n]) => [n, id])), items = [], text = []; let kind = null;
-  for (const line of md.split('\n').map(l => l.trim())) {
-    const head = line.match(/^## (.+)$/)?.[1]; if (head) { kind = Object.values(HEADS).flatMap(h => Object.entries(h)).find(([, v]) => v === head)?.[0] ?? null; continue; } if (!line || line.startsWith('# ')) continue;
-    if (kind === 'overview') { text.push(line); continue; } const m = line.match(/^- (?:\*\*(.+?):\*\* )?(.*?)(?: \(([^()]*)\))?(?: \[(\d+):(\d\d):(\d\d)\])?$/); if (!m || !KINDS.includes(kind)) continue;
-    const [, who, said, when, h, min, s] = m, id = byName[who]; items.push({ id: items.length + 1, kind, text: said, who: id ?? null, name: id || !who || Object.values(HEADS).some(x => x.nobody === who) ? null : who, due: null, said: when ?? '', at: h ? +h * 3600 + +min * 60 + +s : null, by: 'model' });
-  }
-  return { overview: text.join(' '), overviewBy: 'model', items, names, from: null };
+  const list = kind => view.items.filter(i => i.kind === kind).map(i => `- ${kind === 'task' ? `**${i.name ?? t.nobody}:** ${bare(i.text)}${when(i)}` : bare(i.text)}${at(i)}`).join('\n') || t.none;
+  return `# ${title}: ${low(t.overview)}\n\n> ${t.check}\n\n## ${t.overview}\n${view.overview || t.none}\n${KINDS.map(k => `\n## ${t[k]}\n${list(k)}\n`).join('')}${view.topics?.length ? `\n## ${t.topics}\n${view.topics.map(x => `- ${bare(x.text)} [${clock(x.at)}]`).join('\n')}\n` : ''}`;
 }

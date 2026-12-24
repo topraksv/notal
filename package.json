@@ -11,20 +11,19 @@
     "url": "git+https://github.com/topraksv/notal.git"
   },
   "type": "module",
-  "main": "src/app/main.mjs",
+  "main": "src/main/main.mjs",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
     "start": "electron .",
-    "models": "node src/cli/models.mjs",
+    "models": "node tools/models.mjs",
     "test": "node --test",
-    "chat": "node src/cli/teams-chat.mjs",
-    "logo": "electron src/cli/logo.mjs"
+    "logo": "electron tools/logo.mjs"
   },
   "dependencies": {
     "@huggingface/tokenizers": "0.2.0",
-    "mediabunny": "^1.66.8",
+    "mediabunny": "1.66.8",
     "openvino-node": "2026.5.1"
   },
   "devDependencies": {

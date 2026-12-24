@@ -1,6 +1,6 @@
 // The opening, once per start: a pen writes the N the way a hand does, the sound bars and the name follow, then the logo goes to its corner and the app comes in around it.
 // Any key or click ends the drawing. The animations run on the browser's clock; nothing here draws a frame.
-import { lockup } from './brand/logo.mjs';
+import { lockup } from '../shared/brand/logo.mjs';
 
 const PEN = 'cubic-bezier(.5, .05, .3, 1)', SPRING = 'cubic-bezier(.3, 1.5, .5, 1)', GLIDE = 'cubic-bezier(.6, 0, .15, 1)';
 
