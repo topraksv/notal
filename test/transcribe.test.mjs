@@ -154,7 +154,7 @@ test('a slow model is not taken for a dead one, and a sleeping computer for neit
   assert.equal(stuck({ beat: 310000, opening: true }), false);
   let t = 0;
   const quiet = silence(() => t);
-  for (t = 0; t < 40000; t += 5000) quiet.ms;
+  for (t = 0; t < 40000; t += 5000) void quiet.ms;
   assert.equal(quiet.ms, 40000);
   t += 3600000;
   assert.equal(quiet.ms, 0);

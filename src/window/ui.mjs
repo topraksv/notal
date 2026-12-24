@@ -77,7 +77,8 @@ const inRecording = () => state.phase === 'recording', jobText = (j, brief) => (
 let listed = '', known = null; // what the list shows now; ids seen before
 function item(r) {
   const running = r.job && r.job.step !== 'queued';
-  const about = r.job ? jobText(r.job, true) : r.error || r.todo ? (r.error ? t.failed : t.stopped).replace(/\.$/, '') : [dayOf(r.start), timeOf(r.start), length(r.seconds)].filter(Boolean).join(' · ');
+  const about = r.job ? jobText(r.job, true) : r.error || r.todo ? (r.error ? t.failed : t.stopped).replace(/\.$/, '')
+    : [dayOf(r.start), timeOf(r.start), length(r.seconds)].filter(Boolean).join(' · ');
   return make(
     'button', { className: known && !known.has(r.id) ? 'item new' : 'item', data: { id: r.id }, onclick: () => select(r.id) },
     make('b', { textContent: r.name, title: r.name }), make('span', { className: r.job ? 'job' : r.error ? 'failed' : '', textContent: about }),
@@ -258,8 +259,11 @@ function choiceView(settings, display) {
   };
   for (const [id, pick] of Object.entries(picks)) { pick.name(...names[id]); pick.show(settings[id === 'choice' ? 'quality' : id]); }
   if (!$('terms').contains(document.activeElement)) terms.show(settings.terms, { label: t.terms, hint: t.termsHint, del: t.removeWord });
-  const wanted = QUALITIES[settings.quality], real = box(settings.quality, display), each = t.perHour.replace('{n}', perHour(settings).toLocaleString(locale(), { maximumFractionDigits: 1 }));
-  const size = real.height < wanted.height ? t.qualityLimit.replace('{screen}', `${display.width} × ${display.height}`).replace('{name}', wanted.name) : `${real.width} × ${real.height}, ${settings.fps} ${t.frames}, ${each}`;
+  const wanted = QUALITIES[settings.quality], real = box(settings.quality, display);
+  const each = t.perHour.replace('{n}', perHour(settings).toLocaleString(locale(), { maximumFractionDigits: 1 }));
+  const size = real.height < wanted.height
+    ? t.qualityLimit.replace('{screen}', `${display.width} × ${display.height}`).replace('{name}', wanted.name)
+    : `${real.width} × ${real.height}, ${settings.fps} ${t.frames}, ${each}`;
   put($('quality-note'), size);
   put($('choice-note'), size);
 }

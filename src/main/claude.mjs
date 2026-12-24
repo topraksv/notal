@@ -90,7 +90,11 @@ export const launch = (at, what) => new Promise(done => {
 });
 
 // A new conversation in the Claude app with the request already written. The person reads it and sends it.
-export const requestLink = (id, lang) => `claude://claude.ai/new?q=${encodeURIComponent(lang === 'en' ? `Read the meeting “${id}” with the Notal extension, write its summary, decisions and action items, and save them to Notal.` : `Notal uzantısıyla “${id}” toplantısını oku; özetini, kararlarını ve aksiyonlarını çıkarıp Notal’a kaydet.`)}`;
+const REQUEST = {
+  tr: id => `Notal uzantısıyla “${id}” toplantısını oku; özetini, kararlarını ve aksiyonlarını çıkarıp Notal’a kaydet.`,
+  en: id => `Read the meeting “${id}” with the Notal extension, write its summary, decisions and action items, and save them to Notal.`,
+};
+export const requestLink = (id, lang) => `claude://claude.ai/new?q=${encodeURIComponent(REQUEST[lang](id))}`;
 
 // What Claude left for a recording becomes its summary; the user's own changes stay.
 export function take(dir, lang) {

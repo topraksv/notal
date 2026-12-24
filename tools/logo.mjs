@@ -68,9 +68,18 @@ app.whenReady().then(async () => {
     path.join(out, 'paths.mjs'),
     `// Made by tools/logo.mjs, not by hand. small: for 16 to 32 pixels, wider and without the vein.\nexport const LARGE = ${JSON.stringify({ stems: thin, leaf, spine })};\nexport const SMALL = ${JSON.stringify({ stems, whole })};\n`,
   );
-  const { COLOURS, WORDMARK, icon, mark } = await import('../src/shared/brand/logo.mjs'), win = new BrowserWindow({ show: false });
+  const { COLOURS, WORDMARK, icon, mark } = await import('../src/shared/brand/logo.mjs');
+  const win = new BrowserWindow({ show: false });
   await win.loadURL('data:text/html,<p>');
-  const png = async options => Buffer.from(await win.webContents.executeJavaScript(`(async () => { const i = new Image(); i.src = 'data:image/svg+xml;base64,${Buffer.from(icon(options)).toString('base64')}'; await i.decode(); const c = new OffscreenCanvas(${options.size}, ${options.size}); c.getContext('2d').drawImage(i, 0, 0); return [...new Uint8Array(await (await c.convertToBlob()).arrayBuffer())]; })()`));
+  // A picture of the drawing. The page hands the bytes over as text.
+  const render = async (svg, w, h) => Buffer.from(await win.webContents.executeJavaScript(`(async () => {
+    const image = new Image(), canvas = new OffscreenCanvas(${w}, ${h});
+    image.src = 'data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}';
+    await image.decode();
+    canvas.getContext('2d').drawImage(image, 0, 0);
+    return new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer()).toBase64();
+  })()`), 'base64');
+  const png = options => render(icon(options), options.size, options.size);
   const sizes = [16, 24, 32, 48, 64, 256], images = [];
   for (const size of sizes) images.push(await png({ size }));
   // ICO: a header, one 16-byte entry per picture, then the PNG files.
@@ -86,7 +95,8 @@ app.whenReady().then(async () => {
     head.writeUInt32LE(at, o + 12);
     at += data.length;
   });
-  fs.writeFileSync(path.join(out, 'notal.ico'), Buffer.concat([head, ...images])); fs.writeFileSync(path.join(out, 'notal.png'), images.at(-1));
+  fs.writeFileSync(path.join(out, 'notal.ico'), Buffer.concat([head, ...images]));
+  fs.writeFileSync(path.join(out, 'notal.png'), images.at(-1));
   for (const [name, badge] of [['tray', null], ['tray-live', '#ff9f0a'], ['tray-rec', '#ff3b30']])
     for (const [size, scale] of [[16, ''], [20, '@1.25x'], [24, '@1.5x'], [32, '@2x']])
       fs.writeFileSync(path.join(out, `${name}${scale}.png`), await png({ size, badge }));
@@ -95,10 +105,7 @@ app.whenReady().then(async () => {
   fs.mkdirSync(wide, { recursive: true });
   for (const [name, colours] of [['light', COLOURS], ['dark', { ink: '#f2ece6', side: '#bf6542', leaf: ['#a5b09c', '#7b8872'] }]]) {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360"><svg x="60" y="30" width="405" height="300" viewBox="40 96 432 320">${mark(colours)}</svg><svg x="520" y="${180 - 96}" width="${192 / h * w}" height="192" viewBox="${WORDMARK.box}"><path fill="${colours.ink}" d="${WORDMARK.d}"/></svg></svg>`;
-    fs.writeFileSync(
-      path.join(wide, `horizontal-${name}.png`),
-      Buffer.from(await win.webContents.executeJavaScript(`(async () => { const i = new Image(); i.src = 'data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}'; await i.decode(); const c = new OffscreenCanvas(1200, 360); c.getContext('2d').drawImage(i, 0, 0); return [...new Uint8Array(await (await c.convertToBlob()).arrayBuffer())]; })()`)),
-    );
+    fs.writeFileSync(path.join(wide, `horizontal-${name}.png`), await render(svg, 1200, 360));
   }
   app.exit(0);
 }).catch(e => { console.error(e); app.exit(1); });

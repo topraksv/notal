@@ -143,10 +143,9 @@ export function page(app) {
         make('span', { className: 'when' }, make('button', { className: when ? 'due' : 'due none', textContent: when || t().addDate, onclick: choose }), date),
       );
     };
+    const by = () => make('button', { className: 'by', title: t().owner, ariaLabel: `${t().owner} ${i.name ?? t().nobody}`, onclick: owner }, face(i.name, i.who === 'me'));
     const li = make(
-      'li', { tabIndex: -1, className: task ? 'task' : '' },
-      task ? make('button', { className: 'by', title: t().owner, ariaLabel: `${t().owner} ${i.name ?? t().nobody}`, onclick: owner }, face(i.name, i.who === 'me'))
-        : make('span', { className: 'dot' }),
+      'li', { tabIndex: -1, className: task ? 'task' : '' }, task ? by() : make('span', { className: 'dot' }),
       make('div', {}, say, task ? about() : null),
       i.at === null ? null : make('button', { className: 'at', title: t().play, textContent: short(i.at), onclick: () => jump(i.at) }),
       make('button', { className: 'icon del', title: t().remove, ariaLabel: t().remove, onclick: () => drop(i) }, icon('cross')),

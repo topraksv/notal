@@ -27,6 +27,7 @@ export function draft({ title, view, lang, owner = null, bare = false }) {
     ],
     full = parts.filter(([, l]) => l.length);
   const intro = owner ? t.one(name, owner) : t.intro(name), over = owner ? '' : view.overview;
+  const row = ([who, what, when]) => `<li>${who ? `<b>${safe(who)}:</b> ` : ''}${safe(what)}${when ? ` (${safe(when)})` : ''}</li>`;
   return {
     subject: t.subject(title),
     text: [
@@ -34,7 +35,10 @@ export function draft({ title, view, lang, owner = null, bare = false }) {
       ...full.flatMap(([head, list]) => ['', head, ...list.map(([who, what, when]) => `- ${who ? `${who}: ` : ''}${what}${when ? ` (${when})` : ''}`)]),
       ...(bare ? [] : ['', t.bye]),
     ].join('\r\n'),
-    html: `${bare ? `<p><b>${safe(title)}</b></p>` : `<p>${t.hello}</p><p>${safe(intro)}</p>`}${over ? `<p>${safe(over)}</p>` : ''}${full.map(([head, list]) => `<p><b>${safe(head)}</b></p><ul>${list.map(([who, what, when]) => `<li>${who ? `<b>${safe(who)}:</b> ` : ''}${safe(what)}${when ? ` (${safe(when)})` : ''}</li>`).join('')}</ul>`).join('')}${bare ? '' : `<p>${t.bye}</p>`}`,
+    html: [
+      ...(bare ? [`<p><b>${safe(title)}</b></p>`] : [`<p>${t.hello}</p>`, `<p>${safe(intro)}</p>`]), ...(over ? [`<p>${safe(over)}</p>`] : []),
+      ...full.map(([head, list]) => `<p><b>${safe(head)}</b></p><ul>${list.map(row).join('')}</ul>`), ...(bare ? [] : [`<p>${t.bye}</p>`]),
+    ].join(''),
   };
 }
 export const owners = view => {

@@ -135,7 +135,7 @@ Bilgisayardaki model taslak çıkarır, Claude daha iyisini yazar. Ayar yapılı
 
 Herkes kendi Claude hesabını kullanır. Notal hesap, şifre ya da API anahtarı istemez, Claude masaüstü uygulamasına küçük bir uzantı verir.
 
-1. Ayarlar'da **Kendi Claude'un** kartını seç, **Bağla**'ya bas.
+1. Ayarlar'da **Claude hesabın** kartını seç, **Bağla**'ya bas.
 2. Claude açılıp Notal uzantısını sorunca yüklemeyi onayla. Notal bağlantıyı kendisi fark eder.
 
 Bundan sonra transcript hazır olunca bildirim gelir. **Claude ile özetle** dediğinde Claude hazır bir mesajla açılır, mesajı sen gönderirsin, özet Notal'daki sayfaya kendiliğinden düşer.
@@ -182,34 +182,40 @@ Electron ilk `npm start` ile iner, bu yüzden ilk açılış daha uzun sürer. Y
 
 Toplantı algılama ve Zoom sohbeti PowerShell betikleriyle çalışır. Betiklerin kapalı olduğu bir bilgisayarda ikisi devre dışı kalır, kaydı elle başlatırsın. Notal bu ayarı aşmaya çalışmaz.
 
-### Testler
+### Güncelleme
+
+Önce Notal'ı bildirim alanından kapat, sonra klasöründe şunları çalıştır:
+
+```powershell
+git pull
+npm ci
+npm run models
+```
+
+`npm run models` yalnızca değişen dosyaları indirir. Kayıtların ve ayarların başka klasörlerde durduğu için güncelleme onlara dokunmaz.
+
+### Geliştirme
 
 ```powershell
 npm test
+npm run lint
 npm run models -- --check
 ```
 
-İlki testleri çalıştırır, ikincisi model dosyalarını özetleriyle karşılaştırır.
-
-### Kod haritası
+Üçüncü komut model dosyalarını SHA-256 özetleriyle karşılaştırır. İlk ikisi GitHub'a gönderilen her değişiklikte de çalışır.
 
 | Yer | Sorumluluk |
 |---|---|
-| `src/app/main.mjs` | Kaydı başlatıp bitirir, dosyaları yazar, sorar |
-| `src/app/recorder.mjs`, `encoder-worker.mjs`, `quality.mjs` | Görüntüyü, bilgisayar sesini ve mikrofonu MP4'e yazar |
-| `src/app/jobs.mjs`, `live.mjs`, `along.mjs` | Kayıttan sonraki işlerin sırası, kayıt sürerken yazılan transcript, ilerleme çubuğu |
-| `src/app/library.mjs`, `record.mjs`, `texts.mjs`, `notes.mjs` | Kayıt klasörleri, düzeltmeler, transcript ve özet dosyaları |
-| `src/app/ui.mjs`, `page.mjs`, `floating.mjs`, `tray.mjs`, `player.mjs` | Ana pencere, kayıt sayfası, menüler, bildirim alanı, oynatıcı |
-| `src/app/backdrop.mjs`, `glass.mjs`, `intro.mjs`, `brand/` | Hareketli arka plan (WebGL), ışığı kıran cam, açılıştaki logo çizimi |
-| `src/app/import.mjs`, `sound.mjs` | Dışarıdan eklenen dosyalar, sesin küçük dosyaya çevrilmesi |
-| `src/app/voices.mjs` | Konuşmacı adları ve tanınan sesler |
+| `src/main/` | Ana süreç. `main.mjs` toplantıyı görünce sorar, kaydı başlatıp bitirir. `jobs.mjs` ve `live.mjs` transcript ile özeti sıraya koyar, `library.mjs` ve `record.mjs` kayıt klasörlerini ve düzeltmeleri tutar |
+| `src/window/` | Pencereler. `recorder.mjs` ve `encoder-worker.mjs` görüntü ile sesi MP4'e yazar, `page.mjs` kaydın sayfasını, `backdrop.mjs` ve `glass.mjs` arka plan ile camı çizer |
+| `src/shared/` | İki tarafın birlikte kullandıkları: metinler, kalite seçenekleri, ilerleme hesabı, logo |
 | `src/transcribe/` | Modeller ve ayrı süreçleri. `transcribe.mjs` sesi pencerelere bölüp yazdırır, `people.mjs` konuşanları ayırır, `notes.mjs` ile `gemma.mjs` özeti çıkarır |
 | `src/detect/` | Mikrofonu kullanan toplantı uygulamasını, penceresini ve takvimdeki adını bulur |
 | `src/chat/` | Teams sohbetini yerel cache'ten, Zoom sohbetini açık panelden okur |
 | `src/claude/` | Claude masaüstü uygulamasına verilen uzantı |
-| `src/cli/` | Model indirme, logo ve ikon üretimi |
+| `tools/` | Model indirme, logo ve ikon üretimi |
 
-Bir toplantı kaçırılırsa sebebi `%APPDATA%\Recording App\algilama.log` dosyasında yazar. Klasör uygulamanın eski adını taşır, ayarlar ve tanınan sesler de oradadır.
+Bir toplantı kaçırılırsa sebebi `%APPDATA%\Notal\algilama.log` dosyasında yazar. Her kaydın sonunda yazılan ve kaybolan kare sayısı da oradadır.
 
 Saniyede 60 kare iki ayara bağlıdır. Windows 11 arkada kalan pencerelerin zamanlayıcısını kabalaştırır, bu yüzden `detector.ps1` kayıt boyunca uygulama için tam zamanlayıcı ister. `main.mjs` içindeki `WebRtcAllowWgcUsingTexture` ise görüntüyü ekran kartında tutar. İkincisi Chromium'da deneyseldir, Electron yükseltilirse kare hızını yeniden ölç.
 

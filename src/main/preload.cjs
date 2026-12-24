@@ -1,14 +1,64 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
+
+const HEARD = [
+  'state', 'visible', 'progress', 'live', 'listen', 'level', 'go', 'release', 'sound', 'menu', 'ask', 'ask:name',
+  'rec:start', 'rec:stop', 'rec:switch', 'rec:blind',
+];
 const send = channel => data => ipcRenderer.send(channel, data);
+const tell = channel => () => ipcRenderer.send(channel);
+const ask = channel => data => ipcRenderer.invoke(channel, data);
+
 contextBridge.exposeInMainWorld('api', {
-  on: (channel, fn) => { if (['state', 'visible', 'progress', 'ask', 'ask:name', 'rec:start', 'rec:stop', 'rec:switch', 'menu', 'level', 'listen', 'go', 'live', 'sound', 'release', 'rec:blind'].includes(channel)) ipcRenderer.on(channel, (_, data) => fn(data)); },
-  ready: send('ready'), set: send('settings'), pickFolder: () => ipcRenderer.send('folder:pick'), openFolder: () => ipcRenderer.send('folder:open'),
-  texts: id => ipcRenderer.invoke('texts', id), show: send('show'), copy: send('copy'), retry: send('retry'), rename: send('rename'), change: what => ipcRenderer.invoke('change', what), undo: id => ipcRenderer.invoke('undo', { id }), again: what => ipcRenderer.invoke('again', what), draft: what => ipcRenderer.invoke('draft', what), claude: id => ipcRenderer.invoke('claude', { id }), claudeConnect: () => ipcRenderer.invoke('claude:connect'), claudeLook: () => ipcRenderer.invoke('claude:look'), forgetVoices: () => ipcRenderer.send('voices:forget'),
-  ask: () => ipcRenderer.send('ask:open'), answer: send('ask:answer'), resize: send('ask:height'), stop: () => ipcRenderer.send('stop'),
-  source: kind => ipcRenderer.invoke('rec:source', kind), chunk: send('rec:chunk'), sound: send('rec:sound'),
-  mic: send('mic'), level: send('level'), menu: send('menu:do'), menuHeight: send('menu:height'),
-  addBegin: (file, seconds) => ipcRenderer.invoke('import:begin', { file: webUtils.getPathForFile(file), seconds, ended: file.lastModified }), addSound: data => ipcRenderer.invoke('import:sound', data), addEnd: failed => ipcRenderer.invoke('import:end', failed),
-  readSound: range => ipcRenderer.invoke('sound:read', range), writeSound: piece => ipcRenderer.invoke('sound:write', piece), soundDone: send('sound:done'), soundProgress: send('sound:progress'),
-  strain: () => ipcRenderer.send('rec:strain'), pictureEnded: send('rec:ended'), battery: send('battery'),
-  started: send('rec:started'), finished: send('rec:finished'), warn: send('rec:warn'),
+  on: (channel, fn) => { if (HEARD.includes(channel)) ipcRenderer.on(channel, (_, data) => fn(data)); },
+  ready: tell('ready'),
+  battery: send('battery'),
+
+  // settings
+  set: send('settings'),
+  pickFolder: tell('folder:pick'),
+  openFolder: tell('folder:open'),
+  forgetVoices: tell('voices:forget'),
+  claude: id => ipcRenderer.invoke('claude', { id }),
+  claudeConnect: ask('claude:connect'),
+  claudeLook: ask('claude:look'),
+
+  // one recording
+  texts: ask('texts'),
+  change: ask('change'),
+  undo: id => ipcRenderer.invoke('undo', { id }),
+  again: ask('again'),
+  draft: ask('draft'),
+  retry: send('retry'),
+  rename: send('rename'),
+  show: send('show'),
+  copy: send('copy'),
+
+  // the question before a recording, and the menu at the notification area
+  ask: tell('ask:open'),
+  answer: send('ask:answer'),
+  resize: send('ask:height'),
+  menu: send('menu:do'),
+  menuHeight: send('menu:height'),
+  level: send('level'),
+
+  // the running recording
+  source: ask('rec:source'),
+  started: send('rec:started'),
+  chunk: send('rec:chunk'),
+  sound: send('rec:sound'),
+  mic: send('mic'),
+  warn: send('rec:warn'),
+  strain: tell('rec:strain'),
+  pictureEnded: send('rec:ended'),
+  stop: tell('stop'),
+  finished: send('rec:finished'),
+
+  // a file from elsewhere, and the sound of a recording
+  addBegin: (file, seconds) => ipcRenderer.invoke('import:begin', { file: webUtils.getPathForFile(file), seconds, ended: file.lastModified }),
+  addSound: ask('import:sound'),
+  addEnd: ask('import:end'),
+  readSound: ask('sound:read'),
+  writeSound: ask('sound:write'),
+  soundDone: send('sound:done'),
+  soundProgress: send('sound:progress'),
 });
