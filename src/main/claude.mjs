@@ -118,7 +118,6 @@ export const takeAll = (root, lang, busy) => listRecordings(root).map(r => path.
 
 // Calls back shortly after Claude has written into the recordings folder.
 export function watchFolder(root, onNew) {
-  // a drive that is not there: looked at when the window comes to the front
   let timer = null;
   try {
     fs.mkdirSync(root, { recursive: true });
@@ -127,5 +126,5 @@ export function watchFolder(root, onNew) {
     });
     w.on('error', () => w.close());
     return () => { clearTimeout(timer); w.close(); };
-  } catch { return () => {}; }
+  } catch { return () => {}; } // a drive that is not there: looked at when the window comes to the front
 }

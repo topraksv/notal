@@ -111,11 +111,10 @@ export function collector(from) {
   const list = new Map(), rows = new Map();
   return {
     add(item, seenAt = Date.now()) {
-      // Zoom shows minutes only
       const m = readItem(item);
       if (!m) return;
       let at = seenAt;
-      if (m.clock !== null) {
+      if (m.clock !== null) { // Zoom shows minutes only
         const d = new Date(seenAt);
         d.setHours(0, 0, 0, 0);
         at = +d + m.clock * 1000;

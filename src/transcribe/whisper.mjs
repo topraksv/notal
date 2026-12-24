@@ -101,9 +101,11 @@ export async function openWhisper(dir, { cache, device = hasGraphics() ? 'GPU' :
       tokens.push(token); sure.push(p); asked.push(at);
       if (token >= TIMES) time = token; else sum += Math.log(p);
       if (pass.used >= 439 || loops(tokens)) { asked.push(at); break; }
-      // lets the process answer meanwhile
       scores = pass.step([token]);
-      if (tokens.length % 16 === 0) { alive(tokens.length); await new Promise(r => setImmediate(r)); }
+      if (tokens.length % 16 === 0) { // lets the process answer meanwhile
+        alive(tokens.length);
+        await new Promise(r => setImmediate(r));
+      }
     }
     offered.infer({ encoder_hidden_states: heard });
     const sound = HEADS.map(([layer, head]) => offered.getTensor(`offers${layer}`).data.subarray(head * LAST_TIME * WIDTH, (head + 1) * LAST_TIME * WIDTH)),

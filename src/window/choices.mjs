@@ -5,7 +5,8 @@ const FLAGS = {
   tr: '<rect width="24" height="16" fill="#e30a17"/><circle cx="8.6" cy="8" r="4" fill="#fff"/><circle cx="9.6" cy="8" r="3.2" fill="#e30a17"/><path fill="#fff" d="m11.4 8 3.6-1.17-2.22 3.06V6.11L15 9.17Z"/>',
   en: '<rect width="24" height="16" fill="#012169"/><path stroke="#fff" stroke-width="3.2" d="m0 0 24 16M24 0 0 16"/><path stroke="#c8102e" stroke-width="1.3" d="m0 0 24 16M24 0 0 16"/><path stroke="#fff" stroke-width="5.2" d="M12 0v16M0 8h24"/><path stroke="#c8102e" stroke-width="3" d="M12 0v16M0 8h24"/>',
 };
-export const flag = lang => `<svg class="flag" viewBox="0 0 24 16" aria-hidden="true">${FLAGS[lang]}</svg>`;
+const flag = lang => `<svg class="flag" viewBox="0 0 24 16" aria-hidden="true">${FLAGS[lang]}</svg>`;
+export const TONGUES = ['tr', 'en'].map(value => ({ value, art: flag(value) })), TONGUE_NAMES = ['Türkçe', 'English'];
 
 // The window itself, small: background, sidebar, a few lines and the button.
 const scene = dark => {

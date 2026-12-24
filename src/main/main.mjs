@@ -5,6 +5,7 @@ import {
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { messagesMarkdown } from '../chat/messages.mjs';
 import { teamsMeeting } from '../chat/teams-lookup.mjs';
@@ -24,7 +25,9 @@ import { clearBroken, importFile } from './import.mjs';
 import { clean, cleanEdit, cleanNote } from './input.mjs';
 import { Jobs } from './jobs.mjs';
 import { isUser, like, loadVoices, remember, saveVoices } from './known.mjs';
-import { ALL, FILES, expired, fileOf, has, listRecordings, readInfo, recordingDir, unfinished, writeFile, writeInfo, writeJson } from './library.mjs';
+import {
+  ALL, FILES, bytesOf, expired, fileOf, has, listRecordings, readInfo, recordingDir, unfinished, writeFile, writeInfo, writeJson,
+} from './library.mjs';
 import { goLive } from './live.mjs';
 import { change, draftOf, flush, forget, load as readRecord, undo, view, writeTexts } from './record.mjs';
 import { cleanSettings, loadSettings, saveSettings } from './settings.mjs';
@@ -59,7 +62,10 @@ let battery = { level: 1, charging: true }, asleep = null; // asleep: the record
 
 const t = () => strings(settings.lang);
 const liveApp = () => Object.keys(APPS).find(a => tracker.isLive(a)) ?? null;
-const look = () => ({ phase: rec ? (rec.stopping ? 'saving' : 'recording') : liveApp() ? 'live' : 'waiting', app: APPS[rec ? rec.app : liveApp()] ?? null });
+const look = () => ({
+  phase: rec ? (rec.stopping ? 'saving' : 'recording') : liveApp() ? 'live' : 'waiting', app: APPS[rec ? rec.app : liveApp()] ?? null,
+  name: rec?.name ?? null, since: rec?.since ?? null,
+});
 const set = patch => { settings = cleanSettings({ ...settings, ...patch }, settings); saveSettings(settingsFile, settings); };
 const names = () => voices.filter(v => !v.me).map(v => v.name);
 const recordings = () => listRecordings(settings.folder).map(r => ({ ...r, dir: path.join(settings.folder, r.id) })).filter(r => r.dir !== rec?.dir);
@@ -68,11 +74,11 @@ function pushState() {
   if (!main || main.isDestroyed()) return;
   const now = jobs.now;
   main.webContents.send('state', {
-    ...look(), name: rec?.name ?? null, since: rec?.since ?? null, small: rec?.small ?? false, live: rec?.live?.state() ?? null,
+    ...look(), small: rec?.small ?? false, live: rec?.live?.state() ?? null,
     notice, settings, opening, shown: main.isVisible(), display: display(), last, known: names(), startBlocked, linked,
     recordings: recordings().map(({ dir, ...r }) => ({
       ...r, video: r.video ? pathToFileURL(path.join(dir, FILES.video)).href : null,
-      job: now?.dir === dir ? { step: now.step, ...barOf(now), short: now.short, opening: now.opening } : jobs.waiting(dir) ? { step: 'queued' } : null,
+      job: now?.dir === dir ? jobOf(now) : jobs.waiting(dir) ? { step: 'queued' } : null,
     })),
   });
   tray.draw();
@@ -138,14 +144,15 @@ function offerClaude(dir) {
 let unwatch = () => {};
 const watchClaude = () => { unwatch(); unwatch = watchFolder(settings.folder, fromClaude); };
 
-const barOf = ({ progress, next, ms, told, base, since }) => ({ progress, next, ms, told, base, since }); // what along() needs to move the bar
+// what the window shows of a job and along() needs to move its bar
+const jobOf = ({ step, progress, next, ms, told, base, since, short, opening }) => ({ step, progress, next, ms, told, base, since, short, opening });
 let progressTimer = null; // progress arrives many times a second; the full state only when a step changes
 const jobsChanged = progress => {
   if (!progress) return fromClaude() || pushState();
   progressTimer ??= setTimeout(() => {
     progressTimer = null;
     const n = jobs.now;
-    if (n) main.webContents.send('progress', { id: path.basename(n.dir), step: n.step, ...barOf(n) });
+    if (n) main.webContents.send('progress', { id: path.basename(n.dir), ...jobOf(n) });
     tray.update();
   }, 250);
 };
@@ -418,7 +425,7 @@ async function named(dir) {
   flush();
   let to = dir;
   for (let i = 0; i < 12 && to === dir; i++) { // a virus scanner may hold a new file for a moment
-    await new Promise(r => setTimeout(r, 250));
+    await wait(250);
     if (!fs.existsSync(dir)) return dir;
     to = renameMeetingFolder(dir, name, date);
   }
@@ -530,9 +537,9 @@ function onReport(report) {
 function menuState() {
   const now = jobs.now, id = now && path.basename(now.dir), newest = recordings()[0];
   return {
-    ...look(), name: rec?.name ?? null, since: rec?.since ?? null, mic: micOn, lang: settings.lang, motion: settings.motion,
+    ...look(), mic: micOn, lang: settings.lang, motion: settings.motion,
     last: newest ? { id: newest.id, name: newest.name } : null,
-    job: now ? { id, name: readInfo(now.dir).name ?? id, step: now.step, ...barOf(now), short: now.short, opening: now.opening } : null,
+    job: now ? { id, name: readInfo(now.dir).name ?? id, ...jobOf(now) } : null,
   };
 }
 
@@ -555,6 +562,7 @@ async function resume() {
   clearBroken(settings.folder);
   // the app ended during that recording
   for (const dir of unfinished(settings.folder)) {
+    if (dir === rec?.dir) continue;
     if (!readInfo(dir).seconds && has(dir, 'sound')) writeInfo(dir, { seconds: Math.round(fs.statSync(fileOf(dir, 'sound')).size / 64000) });
     jobs.add(dir);
   }
@@ -729,7 +737,6 @@ function wire() {
   onMain('voices:forget', () => { voices = []; fs.rmSync(voicesFile, { force: true }); pushState(); });
   onMain('stop', stopRecording);
   onMain('rec:started', headset => { if (rec) { rec.since = Date.now(); writeInfo(rec.dir, { room: settings.mic && !headset }); pushState(); } });
-  const bytesOf = b => Buffer.from(b.buffer, b.byteOffset, b.byteLength); // without copying
   onMain('rec:chunk', b => { if (rec && !rec.file.destroyed) { rec.bytes += b.byteLength; rec.file.write(bytesOf(b)); } });
   onMain('rec:sound', s => { if (rec?.sound && !rec.sound.destroyed) rec.sound.write(bytesOf(s)); });
   onMain('rec:finished', ({ error, frames, dropped }) => { if (frames) note(`pictures ${frames}, lost ${dropped}`); finish(error); });

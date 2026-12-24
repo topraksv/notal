@@ -9,6 +9,7 @@ export const FILES = {
 };
 export const fileOf = (dir, f) => path.join(dir, FILES[f]);
 export const has = (dir, f) => fs.existsSync(fileOf(dir, f));
+export const bytesOf = b => Buffer.from(b.buffer, b.byteOffset, b.byteLength); // without copying
 
 // Written next to the old one and then put in its place, so that a crash never leaves half a file.
 export function replaceFile(file, text) {
@@ -30,7 +31,7 @@ export function writeInfo(dir, patch) {
   return info;
 }
 
-const inside = (dir, options) => { try { return fs.readdirSync(dir, options); } catch { return []; } };
+export const inside = (dir, options) => { try { return fs.readdirSync(dir, options); } catch { return []; } };
 export function listRecordings(root) {
   return inside(root, { withFileTypes: true }).filter(d => d.isDirectory()).flatMap(({ name: id }) => {
     const dir = path.join(root, id), there = new Set(inside(dir)), is = f => there.has(FILES[f]);

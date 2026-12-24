@@ -25,7 +25,7 @@ export function watchMeetings({ onReport, onError }) {
       if (ended || stopped) return;
       ended = true; failures++;
       if (failures >= 3) onError(lastErr.trim() || reason);
-      retry = setTimeout(start, Math.min(600000, 2000 * 2 ** Math.min(failures, 9)));
+      retry = setTimeout(start, Math.min(60000, 2000 * 2 ** failures));
     };
     child.on('error', e => again(e.message));
     child.on('exit', code => again(`detector exit ${code}`));

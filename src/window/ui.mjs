@@ -4,7 +4,7 @@ import { FPS, KEEP, QUALITIES, box, perHour } from '../shared/quality.mjs';
 import { jobText as textOf, strings } from '../shared/strings.mjs';
 import { localeOf, short } from '../shared/words.mjs';
 import { Backdrop } from './backdrop.mjs';
-import { choices, flag, look, words } from './choices.mjs';
+import { TONGUES, TONGUE_NAMES, choices, look, words } from './choices.mjs';
 import { $, make, put } from './dom.mjs';
 import { glass } from './glass.mjs';
 import { intro } from './intro.mjs';
@@ -124,7 +124,7 @@ function select(id) { if (open === id) return; open = id; render(state); $('deta
 const restart = e => { e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; };
 
 const texts = page({
-  t: () => t, locale, jobText, settings: () => state.settings, row: () => state.recordings.find(r => r.id === open) ?? {}, busy: inRecording,
+  t: () => t, jobText, settings: () => state.settings, row: () => state.recordings.find(r => r.id === open) ?? {}, busy: inRecording,
   close: d => close(d),
 });
 function renderDetail() {
@@ -240,21 +240,20 @@ async function begin({ opening, shown, settings, phase }) {
 }
 
 // Every choice shows all it offers. The size of the picture stands on the first page too.
-const tongues = ['tr', 'en'].map(value => ({ value, art: flag(value) })),
-  save = key => value => api.set({ [key]: value }),
+const save = key => value => api.set({ [key]: value }),
   sizes4 = Object.keys(QUALITIES),
   row = values => values.map(value => ({ value }));
 const picks = {
   choice: choices($('choice'), row(sizes4), save('quality')), quality: choices($('quality'), row(sizes4), save('quality')),
   fps: choices($('fps'), row(FPS), save('fps')), keepVideo: choices($('keepVideo'), row(KEEP), save('keepVideo')),
-  speech: choices($('speech'), tongues, save('speech')), lang: choices($('lang'), tongues, save('lang')),
+  speech: choices($('speech'), TONGUES, save('speech')), lang: choices($('lang'), TONGUES, save('lang')),
   theme: choices($('theme'), ['auto', 'light', 'dark'].map(value => ({ value, art: look(value) })), setTheme),
 };
 const terms = words($('terms'), save('terms'));
 function choiceView(settings, display) {
   const names = {
     choice: [t.quality, sizes4.map(id => QUALITIES[id].name)], quality: [t.quality, sizes4.map(id => QUALITIES[id].name)], fps: [t.fps, FPS.map(String)],
-    keepVideo: [t.keepVideo, KEEP.map(n => (n ? `${n} ${t.days}` : t.forever))], speech: [t.speech, ['Türkçe', 'English']], lang: [t.lang, ['Türkçe', 'English']],
+    keepVideo: [t.keepVideo, KEEP.map(n => (n ? `${n} ${t.days}` : t.forever))], speech: [t.speech, TONGUE_NAMES], lang: [t.lang, TONGUE_NAMES],
     theme: [t.theme, [t.themeAuto, t.themeLight, t.themeDark]],
   };
   for (const [id, pick] of Object.entries(picks)) { pick.name(...names[id]); pick.show(settings[id === 'choice' ? 'quality' : id]); }
@@ -303,7 +302,7 @@ const closeSheet = () => close(sheet);
 const openSheet = () => { if (!sheet.open) sheet.showModal(); api.claudeLook(); };
 $('settings-open').onclick = openSheet;
 $('claude-open').onclick = () => texts.connect();
-$('claude').onchange = e => { api.set({ claude: e.target.checked }); if (e.target.checked && !state.linked) texts.connect(); };
+$('claude').addEventListener('change', e => { if (e.target.checked && !state.linked) texts.connect(); });
 $('settings-close').onclick = closeSheet;
 for (const d of [sheet, $('redo-ask'), $('claude-ask')]) {
   d.onclick = e => { if (e.target === d) close(d); };

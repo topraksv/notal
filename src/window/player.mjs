@@ -17,6 +17,7 @@ export function player(label) {
     seek.style.setProperty('--p', `${seek.value / 10}%`);
     put($('v-now'), short(Math.floor(video.currentTime)));
   };
+  const follow = () => { if (video.paused || video.ended) return; show(); requestAnimationFrame(follow); };
   // the first picture is on the screen a little after its data
   video.onloadedmetadata = () => {
     box.classList.toggle('sound', !video.videoWidth);
@@ -26,8 +27,8 @@ export function player(label) {
     video.requestVideoFrameCallback(shine);
   };
   video.onseeked = () => { shine(); show(); };
-  video.addEventListener('timeupdate', () => { show(); shine(); });
-  video.onplay = () => { box.classList.add('playing'); label($('v-play'), 'pause'); wake(); };
+  video.addEventListener('timeupdate', shine);
+  video.onplay = () => { box.classList.add('playing'); label($('v-play'), 'pause'); wake(); follow(); };
   video.onpause = video.onended = () => { box.classList.remove('playing'); label($('v-play'), 'watch'); show(); };
   video.onclick = $('v-play').onclick = $('v-big').onclick = toggle;
   video.ondblclick = () => $('v-full').click();

@@ -2,11 +2,10 @@
 // the two sides on tracks of their own (about 22 MB an hour), so that a transcript can be made again. The window does the converting, sound-worker.mjs.
 import fs from 'node:fs';
 import path from 'node:path';
-import { FILES } from './library.mjs';
+import { bytesOf, fileOf, has } from './library.mjs';
 
 export function keptSound(run) { // run(kind): asks the window, answers when done
   let now = null;
-  const file = (dir, f) => path.join(dir, FILES[f]);
   const convert = async (kind, from, to) => {
     if (now) throw new Error('busy');
     const part = `${to}.part`;
@@ -20,19 +19,19 @@ export function keptSound(run) { // run(kind): asks the window, answers when don
   return {
     // Samples to the small file; the samples go once it is there.
     async keep(dir) {
-      if (!fs.existsSync(file(dir, 'sound'))) return;
-      if (!fs.existsSync(file(dir, 'kept'))) await convert('pack', file(dir, 'sound'), file(dir, 'kept'));
-      fs.rmSync(file(dir, 'sound'), { force: true });
+      if (!has(dir, 'sound')) return;
+      if (!has(dir, 'kept')) await convert('pack', fileOf(dir, 'sound'), fileOf(dir, 'kept'));
+      fs.rmSync(fileOf(dir, 'sound'), { force: true });
     },
     // Back to samples: from the small file, or from the video when the recording is older than this feature. Then everyone is on the computer side.
     async restore(dir) {
-      if (fs.existsSync(file(dir, 'sound'))) return;
-      const ours = fs.existsSync(file(dir, 'kept'));
-      await convert(ours ? 'unpack' : 'mix', file(dir, ours ? 'kept' : 'video'), file(dir, 'sound'));
+      if (has(dir, 'sound')) return;
+      const from = has(dir, 'kept') ? 'kept' : 'video';
+      await convert(from === 'kept' ? 'unpack' : 'mix', fileOf(dir, from), fileOf(dir, 'sound'));
     },
     size: () => now?.size ?? 0,
     read: ([from, count]) => { const b = Buffer.alloc(Math.max(0, Math.min(count, now.size - from))); fs.readSync(now.in, b, 0, b.length, from); return b; },
-    write: ({ data, position }) => { fs.writeSync(now.out, Buffer.from(data.buffer, data.byteOffset, data.byteLength), 0, data.byteLength, position); },
+    write: ({ data, position }) => { fs.writeSync(now.out, bytesOf(data), 0, data.byteLength, position); },
   };
 }
-export const canRestore = dir => ['sound', 'kept', 'video'].some(f => fs.existsSync(path.join(dir, FILES[f])));
+export const canRestore = dir => ['sound', 'kept', 'video'].some(f => has(dir, f));

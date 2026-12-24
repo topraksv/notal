@@ -1,6 +1,7 @@
 // After a meeting: sound to transcript, transcript to summary, sound to a small file. One recording at a time, and nothing heavy while one is being recorded.
 import fs from 'node:fs';
 import os from 'node:os';
+import { setTimeout as wait } from 'node:timers/promises';
 import { along } from '../shared/along.mjs';
 import { ALL, fileOf, has, left, readInfo, readJson, writeInfo, writeJson } from './library.mjs';
 import { follow, markOf, merge } from './summary.mjs';
@@ -55,7 +56,7 @@ export class Jobs {
   touches(dir) { return this.now?.dir === dir || this.waiting(dir); }
   // While the transcript is in the making there is nothing to correct; while the summary is, there is.
   settled(dir) { return !this.waiting(dir) && (this.now?.dir !== dir || ['summary', 'keep'].includes(this.now.step)); }
-  idle = async () => { while (this.busy()) await new Promise(r => setTimeout(r, 1000)); };
+  idle = async () => { while (this.busy()) await wait(1000); };
 
   async next() {
     if (this.now || !this.queue.length) return;
@@ -95,7 +96,7 @@ export class Jobs {
     tell(true);
     for (let seconds = 0; this.free() < need; seconds++) {
       if (this.quitting || seconds > PATIENCE) throw new Error('memory');
-      await new Promise(r => setTimeout(r, 1000));
+      await wait(1000);
     }
     tell(false);
   }
@@ -202,7 +203,7 @@ export class Jobs {
       { phrases, names } = corrected(machine, edits),
       start = Date.parse(info.start ?? Date.now()),
       end = Math.max(...phrases.map(p => p.end)),
-      chat = (readJson(dir, 'talk') ?? []).map(m => ({
+      chat = readJson(dir, 'talk', []).map(m => ({
         at: Math.max(0, Math.min(end, (Date.parse(m.at) - start) / 1000)), who: m.who, text: m.text, chat: true,
       }));
     const lines = [...phrases.map(p => ({ at: p.start, who: names[p.who] ?? p.who, text: p.text, sure: p.sure })), ...chat].sort((a, b) => a.at - b.at);

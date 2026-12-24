@@ -5,7 +5,7 @@ import { $, make } from './dom.mjs';
 const { api } = window;
 let edited = false;
 $('mark').innerHTML = mark({ ...THEMED, small: true });
-const answer = record => api.answer({ record, edited, name: $('name').value, source: document.querySelector('[name=source]:checked').value });
+const answer = record => api.answer({ record, edited, name: $('name').value, source: document.querySelector('[name=source]:checked')?.value ?? '' });
 const option = ({ id, name }, i) => make('label', { className: 'option', title: name },
   make('input', { type: 'radio', name: 'source', value: id, checked: !i }), make('span', { textContent: name }));
 

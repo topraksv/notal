@@ -3,16 +3,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createMeetingFolder } from './files.mjs';
-import { ALL, FILES, writeInfo } from './library.mjs';
+import { ALL, FILES, bytesOf, inside, writeInfo } from './library.mjs';
 
 // The app was closed in the middle of an import: what is left is a folder with nothing but the two unfinished files.
 export function clearBroken(folder) {
   const parts = [`${FILES.video}.part`, `${FILES.sound}.part`];
-  let dirs;
-  try { dirs = fs.readdirSync(folder, { withFileTypes: true }).filter(d => d.isDirectory()); } catch { return; }
-  for (const d of dirs) {
-    const dir = path.join(folder, d.name);
-    try { const files = fs.readdirSync(dir); if (files.length && files.every(f => parts.includes(f))) fs.rmSync(dir, { recursive: true }); } catch {}
+  for (const d of inside(folder, { withFileTypes: true })) {
+    const dir = path.join(folder, d.name), files = d.isDirectory() ? inside(dir) : [];
+    if (files.length && files.every(f => parts.includes(f))) try { fs.rmSync(dir, { recursive: true }); } catch {}
   }
 }
 
@@ -39,7 +37,7 @@ export function importFile({ folder, onDone }) {
     },
     sound(data) {
       if (now.failed) throw now.failed;
-      return new Promise(done => { now.sound.write(Buffer.from(data.buffer, data.byteOffset, data.byteLength), () => done()); });
+      return new Promise(done => { now.sound.write(bytesOf(data), () => done()); });
     },
     async end(failed) {
       if (!now) return;

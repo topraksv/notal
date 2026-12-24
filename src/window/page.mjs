@@ -2,7 +2,7 @@
 // stays light and nobody loses their place.
 import { along } from '../shared/along.mjs';
 import { KINDS, clock, dayText, short, spelling } from '../shared/words.mjs';
-import { choices, flag, thumbOf, words as chips } from './choices.mjs';
+import { TONGUES, TONGUE_NAMES, choices, thumbOf, words as chips } from './choices.mjs';
 import { $, icon, make, put } from './dom.mjs';
 import { closeMenu, face, hideToast, pick, place, toast, write } from './floating.mjs';
 
@@ -20,7 +20,7 @@ function patch(parent, items) {
   parent.kept = kept;
 }
 
-// app: { t(), locale(), row(): the recording as the list knows it, settings(), jobText(job), busy(): a meeting is being recorded }
+// app: { t(), row(): the recording as the list knows it, settings(), jobText(job), busy(): a meeting is being recorded }
 export function page(app) {
   const { api } = window, sheet = $('sheet'), thumb = thumbOf($('tab-summary').parentElement);
   let id = null, tab = 'summary', data = null, key = '', drawn = '', hovered = null, writing = false;
@@ -32,7 +32,8 @@ export function page(app) {
     const line = [...sheet.querySelectorAll('.line')].findLast(l => l.line?.start <= s + 0.1);
     if (line) { line.scrollIntoView({ block: 'center' }); focusLine(line); }
   };
-  const { settings } = app;
+  const { settings } = app, tabs = ['transcript', 'summary', 'chat'];
+  const button = (textContent, onclick, className = 'button') => make('button', { className, textContent, onclick });
   const editable = () => { const { job } = app.row(); return !job || ['summary', 'keep'].includes(job.step); };
   const people = () => data.people.map(p => ({ ...p, me: p.who === 'me' }));
 
@@ -178,7 +179,6 @@ export function page(app) {
   }
   function summaryItems(n) {
     const claude = n.by === 'claude', out = [], add = (key, data, build) => out.push({ key, data, build });
-    const button = (textContent, onclick) => make('button', { className: 'button', textContent, onclick });
     const again = () => (claude ? askClaude() : api.again({ id, steps: 'summary' }));
     if (n.stale) add('stale', t().stale, () => make(
       'div', { className: 'strip' },
@@ -222,7 +222,7 @@ export function page(app) {
       drawn = view;
       setTimeout(() => sheet.classList.remove('fresh'), 700);
     }
-    for (const n of ['summary', 'transcript', 'chat']) { $(`tab-${n}`).setAttribute('aria-selected', tab === n); $(`tab-${n}`).tabIndex = tab === n ? 0 : -1; }
+    for (const n of tabs) { $(`tab-${n}`).setAttribute('aria-selected', tab === n); $(`tab-${n}`).tabIndex = tab === n ? 0 : -1; }
     $('tab-chat').hidden = !texts.chat.length;
     thumb();
     $('d-copy').hidden = !ready;
@@ -251,7 +251,7 @@ export function page(app) {
   }
 
   function waiting({ job, error, todo }, lines) {
-    const p = textContent => make('p', { textContent }), button = (textContent, onclick, className = 'button') => make('button', { className, textContent, onclick });
+    const p = textContent => make('p', { textContent });
     const retry = button(t().retry, () => api.retry(id)), wait = (...all) => make('div', { className: 'wait' }, ...all);
     if (job) return wait(make('p', { id: 'wait', textContent: app.jobText(job) }), job.step === 'queued' ? null : make('progress', { id: 'bar', max: 1, value: along(job) }));
     if (error) return wait(p(error === 'memory' ? t().failedMemory : t().failed), retry);
@@ -316,7 +316,7 @@ export function page(app) {
     pencil.style.top = `${b.top + 3}px`;
   };
   $('detail').addEventListener('scroll', () => { $('pencil').hidden = true; closeMenu(); }, { passive: true });
-  $('sheet').onpointerleave = e => { if (e.relatedTarget?.closest?.('#pencil') === null || !e.relatedTarget) $('pencil').hidden = true; };
+  sheet.onpointerleave = e => { if (!e.relatedTarget?.closest?.('#pencil')) $('pencil').hidden = true; };
   $('pencil').onclick = () => editSentence(hovered);
   const focusLine = box => { sheet.querySelector('.line[tabindex="0"]')?.setAttribute('tabindex', -1); box.tabIndex = 0; box.focus({ preventScroll: true }); };
   sheet.onkeydown = e => {
@@ -358,7 +358,6 @@ export function page(app) {
 
   // ---- tabs, copying, the draft, making it again ----
 
-  const tabs = ['transcript', 'summary', 'chat'];
   const show = name => { if (tab === name) return; tab = name; closeMenu(); closeDraft(); if (data) draw(); };
   for (const n of tabs) $(`tab-${n}`).onclick = () => show(n);
   $('tab-summary').parentElement.onkeydown = e => {
@@ -394,7 +393,6 @@ export function page(app) {
       'label', { className: 'option' },
       make('input', { type: 'radio', name: 'owner', checked: value === null, onchange: () => { owner = value; } }), make('span', { textContent }),
     );
-    const button = (textContent, onclick, className = 'button') => make('button', { className, textContent, onclick });
     const send = async to => {
       if (!await api.draft({ id, to, owner })) return;
       box.replaceChildren(
@@ -449,11 +447,11 @@ export function page(app) {
   $('claude-no').onclick = () => { then = null; app.close(setUp); };
 
   const ask = $('redo-ask'),
-    speech = choices($('redo-speech'), ['tr', 'en'].map(value => ({ value, art: flag(value) })), () => {}),
+    speech = choices($('redo-speech'), TONGUES, () => {}),
     terms = chips($('redo-terms'));
   $('redo').onclick = () => {
     const row = app.row();
-    speech.name(t().speech, ['Türkçe', 'English']);
+    speech.name(t().speech, TONGUE_NAMES);
     speech.show(row.speech ?? settings().speech);
     terms.show(settings().terms, { label: t().terms, hint: t().termsHint, del: t().removeWord });
     $('redo-note').textContent = fill(t().redoNote, { n: Math.max(1, Math.ceil((row.seconds ?? 60) / 60 * 0.23 + 0.5)) });
