@@ -3,6 +3,7 @@
 import path from 'node:path';
 import { hintOf, tellApart } from './jargon.mjs';
 import { echoLevel, level } from './loudness.mjs';
+import { SPEECH } from './models.mjs';
 import { STEP } from './people.mjs';
 import { MIC, OTHERS, settle } from './phrases.mjs';
 import { unloop } from './speech.mjs';
@@ -24,7 +25,7 @@ export async function openTranscriber({
   read, models, cache, language = 'tr', terms = '', threads, device, note = () => {}, notes = [], step = () => {}, pause = async () => {}, log = () => {},
 }) {
   const [voices, whisper] = await Promise.all([
-    openVoices(models, { threads }), openWhisper(path.join(models, 'OpenVINO/whisper-large-v3-turbo-int8-ov'), { cache, threads, device }),
+    openVoices(models, { threads }), openWhisper(path.join(models, SPEECH), { cache, threads, device }),
   ]);
   const other = language === 'tr' ? 'en' : 'tr', names = terms.split(',').map(x => x.trim()).filter(x => x.length > 1);
   const reads = Object.fromEntries([language, other].map(l => {

@@ -1,4 +1,4 @@
-// npm run models: fetches the models from Hugging Face, 4.7 GB in all. Every file is checked, and a download that was cut off goes on where it stopped.
+// npm run models: fetches the models, 5 GB in all. Every file is checked, and a download that was cut off goes on where it stopped.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';

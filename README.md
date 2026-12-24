@@ -105,13 +105,25 @@ Toplantı, şirketin en az yazılı ve en çok sır taşıyan yeridir. Notal bu 
 |---|---|---|---|
 | pyannote segmentation 3.0 | Kim ne zaman konuşuyor | İşlemci | MIT |
 | WeSpeaker ResNet34-LM | Hangi ses kime ait | İşlemci | CC-BY-4.0 |
-| Whisper large-v3-turbo (int8) | Konuşmayı yazıya çevirir | Kayıt sürerken işlemci, bitince Intel ekran kartı | MIT |
+| Whisper large-v3-turbo, [Türkçe ince ayarlı](https://huggingface.co/darkem0/whisperturbo-fp) (int8) | Konuşmayı yazıya çevirir | Kayıt sürerken işlemci, bitince Intel ekran kartı | Apache-2.0 |
 | Gemma 4 E2B (int4) | Özet, konular, kararlar, aksiyonlar | Intel ekran kartı, yoksa işlemci | Apache-2.0 |
 
 - **Toplantıyı yavaşlatmaz.** Kayıt sürerken modeller işlemcinin iki çekirdeğiyle çalışır, ekran kartı görüşmeye kalır.
 - **Yarım kalmaz.** Her adım diske yazılır. Uygulama kapanırsa iş bir sonraki açılışta kaldığı yerden sürer.
 - **Kaydı riske atmaz.** Modeller ayrı bir süreçte çalışır. Biri takılırsa kapatılıp yeniden açılır, kayıt etkilenmez.
 - **Disk dolarken uyarır.** Yer biterse görüntüyü bırakıp sesi yazmayı sürdürür.
+
+### Ne kadar doğru yazar?
+
+Herkese açık kayıtlarda ölçüldü, 24 Aralık 2026:
+
+| Ses | Yanlış, eksik ya da fazla kelime |
+|---|---|
+| Metinden okunan Türkçe, 15 dakika | %6 |
+| Metinden okunan İngilizce, 3 dakika | %4 |
+| Karşılıklı doğal Türkçe konuşma, 31 dakika | %20 |
+
+Bir saatlik konuşmada sözlerin %92'si doğru kişiye yazıldı. Gürültü, uzak mikrofon ve üst üste konuşma hatayı artırır.
 
 ---
 
@@ -149,7 +161,7 @@ Yükleme penceresi çıkmazsa Claude'da Ayarlar → Uzantılar → gelişmiş ay
 - **Ses ve görüntü bilgisayardan çıkmaz.** Transcript, konuşan ayrımı ve yerel özet internet olmadan da çalışır.
 - **Claude'u seçersen** okuttuğun toplantının transcript'i ve sohbeti Claude'a gider. Eklenti kayıt klasöründeki bütün toplantıları listeleyebilir ve sorduğun toplantıyı açabilir; listede ad, tarih ve süre görünür. Kişisel planlarda metnin model eğitiminde kullanılması hesabının gizlilik ayarına bağlıdır.
 - **Tanınan sesler** yalnız bu bilgisayarda durur. Ayarlar'daki **Hepsini unut** düğmesi hepsini siler.
-- **Modeller sabitlenmiştir.** `npm run models` her dosyayı belli bir sürümden indirir ve SHA-256 özetini karşılaştırır.
+- **Modeller sabitlenmiştir.** `npm run models` her dosyayı belli bir sürümden indirir ve SHA-256 özetini karşılaştırır. Konuşma modeli bu deponun [whisper-tr-1](https://github.com/topraksv/notal/releases/tag/whisper-tr-1) sürümünden, ötekiler Hugging Face'ten gelir.
 - **Arayüz kapalı bir kutudur.** Pencereler sandbox içinde, sıkı bir Content Security Policy ile çalışır ve dışarıdan hiçbir şey yüklemez.
 - **Uygulama hiçbir şeyi senin adına göndermez.** E-posta, Teams mesajı ve Claude isteği hazırlanır, göndermek hep sende.
 
@@ -168,7 +180,7 @@ Toplantıyı kaydetmenin ve metnini başka bir servise vermenin kuralları şirk
 
 ## Kurulum
 
-> **Windows 11** ve **Node 24 ya da üstü** gerekir. Intel işlemcili, 16 GB ve üstü bellekli bir dizüstü önerilir. Modeller diskte 4,7 GB tutar.
+> **Windows 11** ve **Node 24 ya da üstü** gerekir. Intel işlemcili, 16 GB ve üstü bellekli bir dizüstü önerilir. Modeller diskte 5 GB, ekran kartı için derlenmiş kopyaları 2 GB tutar.
 
 ```powershell
 git clone https://github.com/topraksv/notal.git

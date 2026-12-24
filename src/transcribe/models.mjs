@@ -4,6 +4,9 @@ import path from 'node:path';
 
 export const FOLDER = path.resolve(import.meta.dirname, '../../models');
 
+export const SPEECH = 'topraksv/whisper-large-v3-turbo-tr-int8-ov', SUMMARY = 'OpenVINO/gemma-4-E2B-it-int4-ov';
+const HUB = 'https://huggingface.co', OWN = 'https://github.com/topraksv/notal/releases/download';
+
 // publisher/model@version: [file, bytes, sha256]
 const MODELS = {
   'onnx-community/pyannote-segmentation-3.0@733a93b6473d019a773298e08cefa686894b1854': [
@@ -16,18 +19,19 @@ const MODELS = {
     ['onnx/model.onnx', 26535549, '3955447b0499dc9e0a4541a895df08b03c69098eba4e56c02b5603e9f7f4fcbb'],
     ['preprocessor_config.json', 371, 'a81bbded0530b1bf5c3d395d2c5c7c266686e348be5989171290ace960f24ec2'],
   ],
-  'OpenVINO/whisper-large-v3-turbo-int8-ov@b568445dd5dc8c695bde596f8acbb4694fd6ba64': [
+  // darkem0/whisperturbo-fp (Apache-2.0) as int8 for OpenVINO: Whisper large-v3-turbo that has heard more Turkish. Nobody else offers it in this form.
+  [`${SPEECH}@whisper-tr-1`]: [
     ['config.json', 1192, 'bfd92c097547ab12cb42abae8008be5a59a91fdc5ab39acce24489eb8a3e8a86'],
     ['generation_config.json', 3767, '4617fcca458af3b91a103143aaac919c1ab6680b552d7abd10811b7248bd77b4'],
-    ['openvino_decoder_model.bin', 172534710, 'c064991cbafc4381567d29972b7013dc24026de9c326d03eb1e6e4fc44aa959f'],
-    ['openvino_decoder_model.xml', 391642, 'aeb09fafbf1c0cbf84baf30f46763436005822faf3b365359b8de0aa04f03047'],
-    ['openvino_encoder_model.bin', 645332592, '0590a8f35f96d57801c55990028d917821ac721026e34b7f3f59d7561fc908e6'],
-    ['openvino_encoder_model.xml', 1518660, '60713d4ed3a8ac8ee020e11c4737ec276d14cabc6a082537bddf2c00ba6ce070'],
+    ['openvino_decoder_model.bin', 172537136, '7ae71e48faad53c1bab426df81363b6ac7ccfccc40ca1cba0bc8e9f611f034f1'],
+    ['openvino_decoder_model.xml', 391845, '56801699f4c1cbc52a7c603dc8c08f7fb73f3a3679ff2c5575a43b8fc2a86341'],
+    ['openvino_encoder_model.bin', 645341232, '35270a8631afe0f36a936960d0d4e4f8ccdf3ec9106075a41b50e0b6a6d184a6'],
+    ['openvino_encoder_model.xml', 1519119, 'ace1b911d66118f659214d83596d6cb4881122095a0058946b84fcef7f84c02e'],
     ['preprocessor_config.json', 357, '654cf18d3e163b948ceaf9766da56ce0b52de265d58673cf61c9376f126bd499'],
     ['tokenizer.json', 3930645, '5c1bf30c9e716e1477bedef846b01be0013daecb89e9e3ef7ab89b23c178df1b'],
     ['tokenizer_config.json', 282873, '3c75940dfce3a294fca7041a5faff011677f1b68fa85e47511bb8cf6dccaded6'],
   ],
-  'OpenVINO/gemma-4-E2B-it-int4-ov@bba0f030530ecfda1afec768dad584eee2abbb55': [
+  [`${SUMMARY}@bba0f030530ecfda1afec768dad584eee2abbb55`]: [
     ['chat_template.jinja', 16804, '33204f1acb5bd0002713e16a593847f24ceeafe711ed88bda2a352dc996a3373'],
     ['config.json', 4983, 'c303b11bd96ddb3d54c9ba7233dc729af75da0f79ef31655bad014e5277538b7'],
     ['generation_config.json', 203, '4c2d18c072dc54cc2ee8f4a29e63525f56bc97a14a0e93c9a30755ba7b6b9014'],
@@ -48,7 +52,7 @@ const MODELS = {
 export const files = () => Object.entries(MODELS).flatMap(([id, list]) => {
   const [repo, version] = id.split('@');
   return list.map(([name, size, sha]) => ({
-    url: `https://huggingface.co/${repo}/resolve/${version}/${name}`, file: path.join(FOLDER, repo, name), name: `${repo}/${name}`, size, sha,
+    url: repo === SPEECH ? `${OWN}/${version}/${name}` : `${HUB}/${repo}/resolve/${version}/${name}`, file: path.join(FOLDER, repo, name), name: `${repo}/${name}`, size, sha,
   }));
 });
 export const missing = () => files().filter(f => { try { return fs.statSync(f.file).size !== f.size; } catch { return true; } });

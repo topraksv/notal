@@ -11,9 +11,10 @@ const cache = (task = '') => path.join(process.env.LOCALAPPDATA ?? app.getPath('
 const SILENT = 30000; // ms without any sign of life
 
 // The first time on a computer a model is built for its graphics chip, which takes about two minutes. Done ahead, nobody waits for it after the first meeting.
-const READY = 'hazır-2.txt'; // the number changes with the models
+const READY = 'hazır-3.txt'; // the number changes with the models
 export const prepared = () => fs.existsSync(path.join(cache(), READY));
 export function prepare(options) {
+  try { fs.rmSync(cache(), { recursive: true, force: true }); } catch {} // those of earlier models take gigabytes
   const e = startEngine('prepare', { caches: { transcribe: cache('transcribe'), summarize: cache('summarize') } }, options);
   e.done.then(() => { fs.mkdirSync(cache(), { recursive: true }); fs.writeFileSync(path.join(cache(), READY), new Date().toISOString()); }).catch(() => {});
   return e;

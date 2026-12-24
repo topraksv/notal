@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { SPEECH } from './models.mjs';
 import { silence } from './patience.mjs';
 
 const port = process.parentPort, send = m => port.postMessage(m);
@@ -59,7 +60,7 @@ async function summarize(options) {
 async function prepare({ models, caches }) {
   const [{ hasGraphics }, { openWhisper }, { openModel }] = await Promise.all([import('./runtime.mjs'), import('./whisper.mjs'), import('./summarize.mjs')]);
   if (!hasGraphics()) return true;
-  await openWhisper(path.join(models, 'OpenVINO/whisper-large-v3-turbo-int8-ov'), { cache: caches.transcribe });
+  await openWhisper(path.join(models, SPEECH), { cache: caches.transcribe });
   await openModel(models, 'GPU', caches.summarize);
   return true;
 }

@@ -6,11 +6,13 @@ Her sürümde neyin değiştiği, en yeni üstte. Sürüm numarası `package.jso
 
 ### Patch Changes
 
+- Konuşmayı yazan model Türkçe ince ayarlı olanla değişti, doğal konuşmada daha az kelime atlıyor. Güncelledikten sonra `npm run models` çalıştır. `models/OpenVINO/whisper-large-v3-turbo-int8-ov` klasörünü silebilirsin.
 - Video oynarken konuşulan satır yeniden işaretleniyor ve liste onu izliyor. 0.1.0'da bu bozuktu.
-- Toplantı sorusunda pencere seçenekleri açık bir listede duruyor, uzun adlar pencereyi taşırmıyor.
+- Toplantı sorusunda pencere seçenekleri açık bir listede duruyor, uzun adlar pencereyi taşırmıyor. Seçilecek pencere yoksa da soru kapanıyor.
 - Ayarlardaki ve bildirimlerdeki metinler kısaltıldı, aynı işi yapan düğmeler her yerde aynı adı ve rengi taşıyor.
 - Kayıt açıkken arka plan daha az kare çiziyor, cam paneller yalnız fare yakınındayken yenileniyor.
 - Klavye ve ekran okuyucu için anahtarlar, sekmeler ve pencereler adlandırıldı.
+- Eski modellerin ekran kartı için derlenmiş kopyaları diskten siliniyor.
 - Pencerelere yalnız kaydın gerektirdiği izinler veriliyor.
 - Kaynak kod `src/main`, `src/window` ve `src/shared` olarak ayrıldı, kullanılmayan kod kaldırıldı, her gönderide koşan testler eklendi.
 

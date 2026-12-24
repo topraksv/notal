@@ -1,10 +1,11 @@
 // Runs the language model for the notes. notes.mjs decides what to ask it; here it is only loaded, asked and kept alive.
 import path from 'node:path';
 import { openGemma } from './gemma.mjs';
+import { SUMMARY } from './models.mjs';
 import { takeNotes } from './notes.mjs';
 import { hasGraphics } from './runtime.mjs';
 
-export const openModel = (models, device, cache) => openGemma(path.join(models, 'OpenVINO/gemma-4-E2B-it-int4-ov'), { device, cache });
+export const openModel = (models, device, cache) => openGemma(path.join(models, SUMMARY), { device, cache });
 
 // step(): called with every word, so that the app knows it is alive. opened(): the model is loaded. pause(): waits while a meeting needs the computer.
 export async function openSummary({
