@@ -1,14 +1,14 @@
 # Değişiklik Kaydı
 
-Her sürümde neyin değiştiği, en yeni üstte. Sürüm numarası `package.json` içindeki `version`'dır. Yeni bir yetenek küçük sürümü, bir düzeltme yamayı, senden bir şey yapmanı isteyen değişiklik büyük sürümü artırır.
+Her sürümde neyin değiştiği, en yeni üstte. Sürüm numarası `package.json` içindeki `version`'dır. Yeni bir yetenek küçük sürümü, bir düzeltme yamayı, kullanıcının bir işlem yapmasını gerektiren değişiklik büyük sürümü artırır.
 
 ## 0.1.1
 
 Transcript doğal konuşmada daha az kelime atlıyor, toplantı sorusu ve ayarlar sadeleşti.
 
-### Güncellerken
+### Güncelleme
 
-Notal'ı bildirim alanından kapat, klasöründe sırayla `git pull`, `npm ci` ve `npm run models` çalıştır. Yeni konuşma modeli 0,8 GB. Eski modelin klasörünü silebilirsin: `models/OpenVINO/whisper-large-v3-turbo-int8-ov`.
+Notal bildirim alanından kapatılır, proje klasöründe sırayla `git pull`, `npm ci` ve `npm run models` çalıştırılır. Yeni konuşma modeli 0,8 GB'tır. Eski modelin klasörü silinebilir: `models/OpenVINO/whisper-large-v3-turbo-int8-ov`.
 
 ### Transcript
 
@@ -25,7 +25,7 @@ Notal'ı bildirim alanından kapat, klasöründe sırayla `git pull`, `npm ci` v
 ### Performans ve güvenlik
 
 - Kayıt açıkken arka plan daha az kare çiziyor, cam paneller yalnız fare yakınındayken yenileniyor.
-- Eski modellerin ekran kartı için derlenmiş kopyaları diskten siliniyor.
+- Eski modellerin GPU için derlenmiş kopyaları diskten siliniyor.
 - Pencerelere yalnız kaydın gerektirdiği izinler veriliyor.
 
 ### Kaynak kod
@@ -35,7 +35,7 @@ Notal'ı bildirim alanından kapat, klasöründe sırayla `git pull`, `npm ci` v
 
 ## 0.1.0
 
-İlk sürüm. Teams ve Zoom toplantılarını kaydeder, bu bilgisayarda yazıya döker ve özetini çıkarır.
+İlk sürüm. Teams ve Zoom toplantılarını kaydeder, yerel modellerle yazıya döker ve özetler.
 
 ### Kayıt
 
@@ -46,15 +46,15 @@ Notal'ı bildirim alanından kapat, klasöründe sırayla `git pull`, `npm ci` v
 
 ### Transcript
 
-- Kayıt sürerken bu bilgisayarda yazılır, toplantı bitince kalan kısmı tamamlanır.
-- Konuşanlar sesinden ayrılır. Bir kez ad verdiğin kişi sonraki toplantılarda adıyla yazılır.
+- Kayıt sürerken yerel modelle yazılır, toplantı bitince kalan kısmı tamamlanır.
+- Konuşanlar sesinden ayrılır. Bir kez adlandırılan kişi sonraki toplantılarda adıyla yazılır.
 - Türkçe konuşmanın arasına giren İngilizce cümleler İngilizce yazılır.
-- Transcript ve özetteki her şey tıklayınca düzeltilir. "Hep böyle yaz" dediğin düzeltme sonraki toplantılara da uygulanır.
+- Transcript ve özetteki her şey tıklayınca düzeltilir. "Hep böyle yaz" seçilen düzeltme sonraki toplantılara da uygulanır.
 
 ### Özet
 
-- Özet, konular, kararlar, aksiyonlar ve açık konular bu bilgisayardaki modelle ya da kendi Claude hesabınla çıkar. Toplantı sohbetinde yazılanlar da özete girer.
-- Kararlar ve aksiyonlar e-posta ya da Teams mesajı olarak hazırlanır, göndermek sana kalır.
+- Özet, konular, kararlar, aksiyonlar ve açık konular yerel modelle ya da kullanıcının kendi Claude hesabıyla çıkarılır. Toplantı sohbetinde yazılanlar da özete girer.
+- Kararlar ve aksiyonlar e-posta ya da Teams mesajı olarak hazırlanır, gönderimi kullanıcı yapar.
 
 ### Arayüz ve kurulum
 

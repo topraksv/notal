@@ -7,14 +7,14 @@
 
 ### Toplantı bitsin, notu hazır olsun.
 
-**Teams ve Zoom toplantını kaydeder, kimin ne dediğini yazar,**
-**özetini, kararlarını ve aksiyonlarını bilgisayarında çıkarır.**
+**Teams ve Zoom toplantılarını kaydeder, kimin ne dediğini yazar,**
+**özeti, kararları ve aksiyonları yerel yapay zekâ modelleriyle çıkarır.**
 
 *A desktop meeting recorder for Windows. It records Teams and Zoom calls,
 writes down who said what while the meeting is still running, and turns it into
 a summary with decisions and action items. Speech recognition, speaker
-separation and the local summary all run on the laptop itself, in Turkish and
-English.*
+separation and the local summary all run on the user's own computer, in Turkish
+and English.*
 
 <a href="#kurulum"><img alt="Notal'ı kur" src="https://img.shields.io/badge/Notal'ı_kur-56644F?style=for-the-badge&logo=electron&logoColor=white"></a>
 
@@ -32,7 +32,7 @@ English.*
   <img src="assets/screenshots/ozet-light.png" alt="Bir toplantının sayfası: solda kayıtlar, sağda video oynatıcı ve altında toplantının özeti" width="860">
 </picture>
 
-<sub>Ekranlar uygulamanın kendisi, içlerindeki toplantılar uydurma. Görseller sistem temana göre açık ya da koyu çıkar.</sub>
+<sub>Ekran görüntüleri uygulamadan alındı, içlerindeki toplantılar kurgudur.</sub>
 
 </div>
 
@@ -40,82 +40,96 @@ English.*
 
 ## Notal ne yapar?
 
-Toplantıda ya konuşursun ya not alırsın. İkisini birden yapmaya çalışınca akşama elinde yarım cümleler kalır, "bunu kim üstlenmişti?" sorusu da ertesi güne. Notal not alma işini üstüne alır.
+Notal, Windows için bir toplantı kayıt uygulamasıdır. Not alma işini üstlenir, toplantıdakiler konuşmaya odaklanır.
 
-- **Kaydeder.** Toplantı başlayınca köşede sorar, bitince kendiliğinden durur. Görüntü, bilgisayarın sesi ve mikrofonun tek videoda toplanır.
-- **Yazar.** Transcript toplantı sürerken oluşur. Konuşanlar sesinden ayrılır, bir kez ad verdiğin kişiyi sonraki toplantılarda da tanır.
-- **Özetler.** Genel bakış, konular, kararlar, sahibi ve tarihiyle aksiyonlar, açık kalan sorular. İstersen bu bilgisayardaki model yazar, istersen kendi Claude hesabın.
+- **Kaydeder.** Teams ya da Zoom toplantısı başlayınca ekranın köşesinde kaydı başlatmayı sorar, toplantı bitince kendiliğinden durur. Görüntü, bilgisayar sesi ve mikrofon tek bir MP4 dosyasında toplanır.
+- **Yazıya döker.** Transcript toplantı sürerken oluşur. Konuşanlar seslerinden ayrılır, bir kez adlandırılan kişi sonraki toplantılarda tanınır.
+- **Özetler.** Genel bakış, konular, kararlar, sahibi ve tarihiyle aksiyonlar, açık kalan sorular. Özeti yerel model ya da kullanıcının kendi Claude hesabı yazar.
 
-Adı "not al"dan gelir. Hesap açtırmaz, abonelik istemez, toplantına bot sokmaz.
+Adı "not al"dan gelir. Hesap, abonelik ya da toplantıya katılan bir bot gerektirmez.
 
 ---
 
-## İş başında
+## Ekranlar
 
 <table>
 <tr>
 <td align="center" colspan="2"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/aksiyonlar-dark.png"><img src="assets/screenshots/aksiyonlar-light.png" alt="Özetin devamı: kararlar, sahibi ve tarihiyle aksiyonlar, açık konular" width="840"></picture></td>
 </tr>
 <tr>
-<td align="center" colspan="2"><b>Kararlar ve aksiyonlar</b><br><sub>Her satırın sağındaki saat, konuşmada geçtiği ana götürür. Sahibini, tarihini ve metnini yerinde değiştirirsin.</sub></td>
+<td align="center" colspan="2"><b>Kararlar ve aksiyonlar</b><br><sub>Her satırın sağındaki saat, videoyu o konunun geçtiği ana götürür. Sahip, tarih ve metin yerinde düzenlenir.</sub></td>
 </tr>
 <tr>
 <td align="center" width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/kayit-dark.png"><img src="assets/screenshots/kayit-light.png" alt="Kayıt sürerken ana ekran: süre, ses dalgası ve hareketli arka plan" width="410"></picture></td>
 <td align="center" width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/transcript-dark.png"><img src="assets/screenshots/transcript-light.png" alt="Transcript sayfası: video oynatıcı ve konuşanların adlarıyla sözleri" width="410"></picture></td>
 </tr>
 <tr>
-<td align="center"><b>Kayıt sürerken</b><br><sub>Süre, iki tarafın ses dalgası ve o ana kadar yazılan kısım. Pencereyi kapatsan da bildirim alanında sürer.</sub></td>
-<td align="center"><b>Kim ne dedi</b><br><sub>Cümleye tıkla, video o ana gitsin. Yanlış yazılanı yerinde düzelt, adı bir kez yaz.</sub></td>
+<td align="center"><b>Kayıt sürerken</b><br><sub>Süre, iki tarafın ses dalgası ve o ana kadar yazılan kısım. Pencere kapatılınca kayıt bildirim alanında sürer.</sub></td>
+<td align="center"><b>Kim ne dedi</b><br><sub>Tıklanan cümle videoyu o ana götürür. Yanlış yazılan yerler ve konuşan adları yerinde düzeltilir.</sub></td>
 </tr>
 <tr>
 <td align="center" width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/hazirlik-dark.png"><img src="assets/screenshots/hazirlik-light.png" alt="Transcript hazırlanırken listede ilerleme çubuğu" width="410"></picture></td>
 <td align="center" width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/ayarlar-dark.png"><img src="assets/screenshots/ayarlar-light.png" alt="Ayarlar: özetin kim tarafından yazılacağını seçen iki kart" width="410"></picture></td>
 </tr>
 <tr>
-<td align="center"><b>Toplantı bitince</b><br><sub>Kalan kısım tamamlanır, çubuk ne kadar kaldığını söyler. Bu sırada başka bir toplantıya girebilirsin.</sub></td>
-<td align="center"><b>Özeti kim yazsın?</b><br><sub>Bu bilgisayardaki model ya da kendi Claude hesabın. İkisini birden de seçebilirsin.</sub></td>
+<td align="center"><b>Toplantı bitince</b><br><sub>Kalan kısım tamamlanır, çubuk kalan süreyi gösterir. Bu sırada yeni bir toplantı kaydedilebilir.</sub></td>
+<td align="center"><b>Özet seçenekleri</b><br><sub>Yerel model, kullanıcının kendi Claude hesabı ya da ikisi birden.</sub></td>
 </tr>
 </table>
 
 ---
 
-## Nereye bakacaksın?
+## Hızlı başvuru
 
-| İhtiyacın | Gideceğin yer | Bulacakların |
+| İşlem | Yer | Ne olur |
 |---|---|---|
-| **Kaydı başlatmak** | Kırmızı düğme ya da köşedeki soru | Toplantı başlayınca kendisi sorar, ortasında da başlatabilirsin |
-| **Kim ne dedi?** | **Kayıt → Transcript** | Konuşanın adı, saati ve sözü. Tıklayınca video o ana gider |
-| **Ne kararlaştırdık?** | **Kayıt → Özet** | Genel bakış, konular, kararlar, aksiyonlar ve açık konular |
-| **Ekibe yollamak** | **Özet → gönder simgesi** | E-posta ya da Teams mesajı olarak hazır metin. Göndermek sana kalır |
-| **Eski bir kaydı yazdırmak** | **Dosyadan ekle** ya da pencereye bırak | Video ve ses dosyaları kopyalanır, aslına dokunulmaz |
-| **Yanlış yazılan bir ad** | Kelimeye tıkla, **Hep böyle yaz** | Düzeltme sonraki toplantılara da uygulanır |
-| **Ekipte sık geçen terimler** | **Ayarlar → Özel kelimeler** | Model dinlemeden önce bu listeyi okur |
-| **Hızlı erişim** | Bildirim alanındaki simge | Kaydı başlat, bitir, mikrofonu kapat, son kaydı aç |
-| **Dosyaların kendisi** | Kayıt klasörü | `kayıt.mp4`, `transcript.md`, `özet.md`, yazışıldıysa `chat.md` |
+| **Kaydı başlatmak** | Kırmızı düğme ya da köşedeki soru | Notal toplantı başlayınca sorar. Kayıt toplantının ortasında da başlatılabilir |
+| **Kimin ne dediğini görmek** | **Kayıt → Transcript** | Konuşanın adı, saati ve sözü görünür. Tıklanan satır videoyu o ana götürür |
+| **Kararları ve aksiyonları görmek** | **Kayıt → Özet** | Genel bakış, konular, kararlar, aksiyonlar ve açık konular listelenir |
+| **Ekiple paylaşmak** | **Özet → gönder simgesi** | E-posta ya da Teams mesajı metni hazırlanır, gönderimi kullanıcı yapar |
+| **Eski bir kaydı yazıya dökmek** | **Dosyadan ekle** ya da pencereye bırakma | Video ya da ses dosyası kopyalanır, aslı değişmez |
+| **Yanlış yazılan bir adı düzeltmek** | Kelimeye tıklayıp **Hep böyle yaz** | Düzeltme sonraki toplantılara da uygulanır |
+| **Sık geçen terimleri tanıtmak** | **Ayarlar → Özel kelimeler** | Model bu listeyi konuşmayı dinlemeden önce okur |
+| **Hızlı erişim** | Bildirim alanındaki simge | Kaydı başlatma, bitirme, mikrofonu kapatma, son kaydı açma |
+| **Dosyalara ulaşmak** | Kayıt klasörü | `kayıt.mp4`, `transcript.md`, `özet.md`, yazışma varsa `chat.md` |
 
-Toplantının adını Teams'in yerel kaydından, Outlook takviminden ya da pencere başlığından alır, beğenmezsen tıklayıp değiştirirsin.
+Toplantının adı Teams'in yerel kaydından, Outlook takviminden ya da pencere başlığından alınır ve sonradan değiştirilebilir.
 
 ---
 
-## Neden cihazda?
+## Yerel çalışan modeller
 
-Toplantı, şirketin en az yazılı ve en çok sır taşıyan yeridir. Notal bu yüzden sesi hiçbir sunucuya yollamaz. Dört model de bilgisayarda çalışır:
+Toplantılarda çoğu zaman gizli bilgi konuşulur, bu yüzden Notal sesi hiçbir sunucuya göndermez. Dört model de uygulamanın kurulu olduğu bilgisayarda çalışır:
 
-| Model | İşi | Çalıştığı yer | Lisans |
+| Model | Görevi | Çalıştığı birim | Lisans |
 |---|---|---|---|
-| pyannote segmentation 3.0 | Kim ne zaman konuşuyor | İşlemci | MIT |
-| WeSpeaker ResNet34-LM | Hangi ses kime ait | İşlemci | CC-BY-4.0 |
-| Whisper large-v3-turbo, [Türkçe ince ayarlı](https://huggingface.co/darkem0/whisperturbo-fp) (int8) | Konuşmayı yazıya çevirir | Kayıt sürerken işlemci, bitince Intel ekran kartı | Apache-2.0 |
-| Gemma 4 E2B (int4) | Özet, konular, kararlar, aksiyonlar | Intel ekran kartı, yoksa işlemci | Apache-2.0 |
+| pyannote segmentation 3.0 | Kimin ne zaman konuştuğunu bulur | CPU | MIT |
+| WeSpeaker ResNet34-LM | Hangi sesin kime ait olduğunu bulur | CPU | CC-BY-4.0 |
+| Whisper large-v3-turbo, [Türkçe ince ayarlı](https://huggingface.co/darkem0/whisperturbo-fp) (int8) | Konuşmayı yazıya çevirir | Kayıt sürerken CPU, kayıt bitince GPU | Apache-2.0 |
+| Gemma 4 E2B (int4) | Özeti, kararları ve aksiyonları çıkarır | GPU | Apache-2.0 |
 
-- **Toplantıyı yavaşlatmaz.** Kayıt sürerken modeller işlemcinin iki çekirdeğiyle çalışır, ekran kartı görüşmeye kalır.
-- **Yarım kalmaz.** Her adım diske yazılır. Uygulama kapanırsa iş bir sonraki açılışta kaldığı yerden sürer.
-- **Kaydı riske atmaz.** Modeller ayrı bir süreçte çalışır. Biri takılırsa kapatılıp yeniden açılır, kayıt etkilenmez.
-- **Disk dolarken uyarır.** Yer biterse görüntüyü bırakıp sesi yazmayı sürdürür.
+GPU hızlandırması OpenVINO ile yapılır ve [Intel GPU](https://docs.openvino.ai/2026/openvino-workflow/running-inference/inference-devices-and-modes/gpu-device.html) gerektirir (örnek: Iris Xe, Arc). Intel GPU bulunmayan bilgisayarda bütün modeller CPU'da çalışır, transcript ve özet daha uzun sürer.
 
-### Ne kadar doğru yazar?
+- **Görüşmeye yer bırakır.** Kayıt sürerken modeller CPU'da iki iş parçacığıyla çalışır, GPU görüşmeye kalır.
+- **Kaldığı yerden sürer.** Her adım diske yazılır. Uygulama kapanırsa yarım kalan iş bir sonraki açılışta devam eder.
+- **Kaydı korur.** Modeller ayrı bir süreçte çalışır. Biri takılırsa yeniden başlatılır, kayıt etkilenmez.
+- **Disk dolarken uyarır.** Yer biterse görüntü kaydı durur, ses kaydı sürer.
 
-Herkese açık kayıtlarda ölçüldü, 24 Aralık 2026:
+### Hız
+
+Süreler donanıma göre değişir. Aşağıdaki değerler şu örnek bilgisayarda ölçüldü: Intel Core i7-1185G7 CPU (4 çekirdek), Intel Iris Xe tümleşik GPU, 32 GB RAM, Windows 11.
+
+| Ölçüm | Sonuç |
+|---|---|
+| Hazır bir video ya da ses dosyasını yazıya dökme | Ses süresinin yaklaşık beşte biri, 1 saatlik dosyada 11-13 dakika |
+| Toplantı sürerken transcript'in gecikmesi | Ortalama 22 saniye, aynı bilgisayarda Zoom görüşmesi açıkken 72 saniye |
+| Yazıya dökerken bellek kullanımı | Yaklaşık 2,3 GB |
+
+Intel GPU bulunmayan ya da 16 GB RAM'li bir bilgisayarda henüz ölçüm yapılmadı.
+
+### Doğruluk
+
+Herkese açık ses kayıtlarıyla 24 Aralık 2026'da ölçüldü:
 
 | Ses | Yanlış, eksik ya da fazla kelime |
 |---|---|
@@ -123,49 +137,51 @@ Herkese açık kayıtlarda ölçüldü, 24 Aralık 2026:
 | Metinden okunan İngilizce, 3 dakika | %4 |
 | Karşılıklı doğal Türkçe konuşma, 31 dakika | %20 |
 
-Bir saatlik konuşmada sözlerin %92'si doğru kişiye yazıldı. Gürültü, uzak mikrofon ve üst üste konuşma hatayı artırır. Doğal konuşma testindeki kişilerin bir kısmı modelin eğitiminde kullanılmış olabilir. Modeli eğiten kişinin teste ayırdığı iki konuşanda hata %19.
+Bir saatlik bir konuşma kaydında sözlerin %92'si doğru kişiye yazıldı. Gürültü, uzak mikrofon ve üst üste konuşma hatayı artırır.
+
+Doğal konuşma testindeki kişilerin bir kısmı modelin eğitiminde kullanılmış olabilir. Modelin geliştiricisinin teste ayırdığı iki konuşanda hata %19.
 
 ---
 
-## Özeti kim yazsın?
+## Özet seçenekleri
 
-Bilgisayardaki model taslak çıkarır, Claude daha iyisini yazar. Ayar yapılırken kullanılmamış 8 uydurma toplantıda iki yolun sonucu şöyle (Claude tarafında Sonnet, tek deneme):
+Yerel model taslak düzeyinde bir özet çıkarır, Claude daha eksiksiz sonuç verir. İki seçenek, ayarlar yapılırken kullanılmamış 8 kurgu toplantıda karşılaştırıldı (Claude için Sonnet, tek deneme):
 
-| | Bu bilgisayardaki model | Claude |
+| | Yerel model (Gemma 4 E2B) | Claude (Sonnet) |
 |---|---|---|
 | Bulunan aksiyon | %76 | %100 |
-| Yazdığı aksiyonların doğrusu | %70 | %69 |
+| Yazılan aksiyonların doğruluğu | %70 | %69 |
 | Bulunan karar | %61 | %97 |
-| Yazdığı kararların doğrusu | %51 | %71 |
+| Yazılan kararların doğruluğu | %51 | %71 |
 | Bulunan açık konu | %58 | %100 |
-| Yazdığı açık konuların doğrusu | %50 | %55 |
+| Yazılan açık konuların doğruluğu | %50 | %55 |
 | Doğru tarih | %70 | %98 |
 
-İki yolda da özeti yapay zekâ yazar ve hata yapabilir. Göndermeden önce kontrol et.
+"Bulunan" satırları toplantıda geçenlerin ne kadarının yakalandığını, "doğruluk" satırları yazılanların ne kadarının gerçekten toplantıda geçtiğini gösterir. Özet her iki seçenekte de hata içerebilir, paylaşmadan önce kontrol edilmelidir.
 
-### Claude'u bağlamak
+### Claude bağlantısı
 
-Herkes kendi Claude hesabını kullanır. Notal hesap, şifre ya da API anahtarı istemez, Claude masaüstü uygulamasına küçük bir uzantı verir.
+Her kullanıcı kendi Claude hesabını bağlar. Notal hesap bilgisi, şifre ya da API anahtarı istemez, Claude masaüstü uygulamasına küçük bir uzantı ekler.
 
-1. Ayarlar'da **Claude hesabın** kartını seç, **Bağla**'ya bas.
-2. Claude açılıp Notal uzantısını sorunca yüklemeyi onayla. Notal bağlantıyı kendisi fark eder.
+1. Notal'ın ayarlarında **Claude hesabın** kartı seçilir ve **Bağla** düğmesine basılır.
+2. Claude açılır ve Notal uzantısı için onay ister. Yükleme onaylanınca Notal bağlantıyı kendisi algılar.
 
-Bundan sonra transcript hazır olunca bildirim gelir. **Claude ile özetle** dediğinde Claude hazır bir mesajla açılır, mesajı sen gönderirsin, özet Notal'daki sayfaya kendiliğinden düşer.
+Bundan sonra her transcript hazır olduğunda bildirim gelir. **Claude ile özetle** düğmesi Claude'u hazır bir mesajla açar. Kullanıcı mesajı gönderince özet Notal'daki sayfaya kendiliğinden eklenir.
 
-Yükleme penceresi çıkmazsa Claude'da Ayarlar → Uzantılar → gelişmiş ayarlar → **Uzantı yükle…** ile İndirilenler klasöründeki `Notal.mcpb` dosyasını seç. Dosya o bilgisayarın yollarını taşır, herkes kendi Notal'ından hazırlar.
+Yükleme penceresi açılmazsa Claude'da Ayarlar → Uzantılar → gelişmiş ayarlar → **Uzantı yükle…** yolundan İndirilenler klasöründeki `Notal.mcpb` dosyası seçilir. Dosya hazırlandığı bilgisayarın klasör yollarını içerir, bu yüzden her kullanıcı onu kendi Notal'ından hazırlar.
 
 ---
 
 ## Gizlilik ve güvenlik
 
 - **Ses ve görüntü bilgisayardan çıkmaz.** Transcript, konuşan ayrımı ve yerel özet internet olmadan da çalışır.
-- **Claude'u seçersen** okuttuğun toplantının transcript'i ve sohbeti Claude'a gider. Eklenti kayıt klasöründeki bütün toplantıları listeleyebilir ve sorduğun toplantıyı açabilir; listede ad, tarih ve süre görünür. Kişisel planlarda metnin model eğitiminde kullanılması hesabının gizlilik ayarına bağlıdır.
-- **Tanınan sesler** yalnız bu bilgisayarda durur. Ayarlar'daki **Hepsini unut** düğmesi hepsini siler.
+- **Claude seçilirse** özetlenen toplantının transcript'i ve sohbeti Claude'a gider. Uzantı kayıt klasöründeki bütün toplantıları listeleyebilir ve sorulan toplantıyı açabilir. Listede ad, tarih ve süre görünür. Kişisel planlarda metnin model eğitiminde kullanılması, hesabın gizlilik ayarına bağlıdır.
+- **Tanınan sesler** yalnız uygulamanın kurulu olduğu bilgisayarda saklanır. Ayarlar'daki **Hepsini unut** düğmesi tümünü siler.
 - **Modeller sabitlenmiştir.** `npm run models` her dosyayı belli bir sürümden indirir ve SHA-256 özetini karşılaştırır. Konuşma modeli bu deponun [0.1.1 sürümünden](https://github.com/topraksv/notal/releases/tag/v0.1.1), ötekiler Hugging Face'ten gelir.
 - **Arayüz kapalı bir kutudur.** Pencereler sandbox içinde, sıkı bir Content Security Policy ile çalışır ve dışarıdan hiçbir şey yüklemez.
-- **Uygulama hiçbir şeyi senin adına göndermez.** E-posta, Teams mesajı ve Claude isteği hazırlanır, göndermek hep sende.
+- **Kendiliğinden ileti göndermez.** E-posta, Teams mesajı ve Claude isteği hazırlanır, gönderimi kullanıcı yapar.
 
-Toplantıyı kaydetmenin ve metnini başka bir servise vermenin kuralları şirkete göre değişir. Kaydetmeden önce kendi şirketininkine bak.
+Toplantı kaydetme ve metni başka bir servisle paylaşma kuralları şirkete göre değişir. Kullanmadan önce ilgili şirketin kurallarına bakılmalıdır.
 
 ---
 
@@ -180,7 +196,15 @@ Toplantıyı kaydetmenin ve metnini başka bir servise vermenin kuralları şirk
 
 ## Kurulum
 
-> **Windows 11** ve **Node 24 ya da üstü** gerekir. Intel işlemcili, 16 GB ve üstü bellekli bir dizüstü önerilir. Modeller diskte 5 GB, ekran kartı için derlenmiş kopyaları 2 GB tutar.
+| Gereksinim | |
+|---|---|
+| İşletim sistemi | Windows 11 |
+| Node.js | 24 ya da üstü |
+| RAM | 16 GB ve üstü önerilir. Yazıya dökme 3 GB, yerel özet 6 GB boş bellek ister |
+| GPU | İsteğe bağlı. Intel GPU varsa modeller onunla hızlanır (örnek: Iris Xe) |
+| Disk | Modeller için 5 GB, GPU için derlenen kopyalar için 2 GB |
+
+Notal'ı çalıştırmak için geliştiricinin yazılı izni gerekir, koşullar [Lisans](#lisans--license) bölümündedir.
 
 ```powershell
 git clone https://github.com/topraksv/notal.git
@@ -190,13 +214,13 @@ npm run models
 npm start
 ```
 
-Electron ilk `npm start` ile iner, bu yüzden ilk açılış daha uzun sürer. Yarıda kesilen model indirmesi aynı komutla kaldığı yerden sürer. Modeller ekran kartı için bilgisayar başına bir kez derlenir, uygulama bunu ilk açılıştan sonra boştayken kendisi yapar.
+Electron ilk `npm start` ile iner, bu yüzden ilk açılış daha uzun sürer. Yarıda kesilen model indirmesi aynı komutla kaldığı yerden sürer. Modeller her bilgisayarda GPU için bir kez derlenir, uygulama bunu ilk açılıştan sonra boştayken kendisi yapar.
 
-Toplantı algılama ve Zoom sohbeti PowerShell betikleriyle çalışır. Betiklerin kapalı olduğu bir bilgisayarda ikisi devre dışı kalır, kaydı elle başlatırsın. Notal bu ayarı aşmaya çalışmaz.
+Toplantı algılama ve Zoom sohbeti PowerShell betikleriyle çalışır. Betik çalıştırmanın kapalı olduğu bilgisayarlarda bu iki özellik devre dışı kalır ve kayıt elle başlatılır. Notal bu ayarı aşmaya çalışmaz.
 
 ### Güncelleme
 
-Önce Notal'ı bildirim alanından kapat, sonra klasöründe şunları çalıştır:
+Notal bildirim alanından kapatılır, ardından proje klasöründe şu komutlar çalıştırılır:
 
 ```powershell
 git pull
@@ -204,7 +228,7 @@ npm ci
 npm run models
 ```
 
-`npm run models` yalnızca değişen dosyaları indirir. Kayıtların ve ayarların başka klasörlerde durduğu için güncelleme onlara dokunmaz.
+`npm run models` yalnızca değişen dosyaları indirir. Kayıtlar ve ayarlar başka klasörlerde durur, güncelleme onları değiştirmez.
 
 ### Geliştirme
 
@@ -229,7 +253,7 @@ npm run models -- --check
 
 Bir toplantı kaçırılırsa sebebi `%APPDATA%\Notal\algilama.log` dosyasında yazar. Her kaydın sonunda yazılan ve kaybolan kare sayısı da oradadır.
 
-Saniyede 60 kare iki ayara bağlıdır. Windows 11 arkada kalan pencerelerin zamanlayıcısını kabalaştırır, bu yüzden `detector.ps1` kayıt boyunca uygulama için tam zamanlayıcı ister. `main.mjs` içindeki `WebRtcAllowWgcUsingTexture` ise görüntüyü ekran kartında tutar. İkincisi Chromium'da deneyseldir, Electron yükseltilirse kare hızını yeniden ölç.
+Saniyede 60 kare iki ayara bağlıdır. Windows 11 arkada kalan pencerelerin zamanlayıcısını kabalaştırır, bu yüzden `detector.ps1` kayıt boyunca uygulama için tam zamanlayıcı ister. `main.mjs` içindeki `WebRtcAllowWgcUsingTexture` ise görüntüyü GPU'da tutar. İkincisi Chromium'da deneyseldir, Electron yükseltildiğinde kare hızı yeniden ölçülmelidir.
 
 ---
 
