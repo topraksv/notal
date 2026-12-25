@@ -8,13 +8,12 @@ import { silence } from './patience.mjs';
 const port = process.parentPort, send = m => port.postMessage(m);
 const work = () => { const { user, system } = process.cpuUsage(); return (user + system) / 1000; }; // ms of processor time
 const quiet = silence();
-let done = work(), opening = true, paused = false, written = 0, ended = false, stay = false, wake = () => {}, rush = () => {};
+let done = work(), opening = true, paused = false, written = 0, wake = () => {};
 const alive = () => { quiet.reset(); done = work(); }; // called after every step of a model; the app ends this process when a step never returns
 os.setPriority(process.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); // the meeting itself and everything the user does come first
 setInterval(() => send({ beat: quiet.ms, worked: work() - done, opening }), 2000);
 
 const news = () => new Promise(r => { wake = r; });
-async function whilePaused() { while (paused) { await news(); alive(); } }
 
 // Sound on disk, 16-bit samples of both sides. The file may still be growing.
 function openSound(file) {
@@ -36,7 +35,8 @@ async function captions({ pcm, models, cache }) {
   const next = follow({ hear: await openEar(path.join(models, CAPTIONS, 'offline-full-context'), { cache }), read: sound.read });
   opening = false;
   for (let upTo = 0; ;) {
-    if (paused) { send({ state: { words: [], open: [] } }); await whilePaused(); }
+    if (paused) send({ state: { words: [], open: [] } });
+    while (paused) { await news(); alive(); }
     if (written === upTo) { await news(); alive(); continue; }
     upTo = written;
     const state = await next(upTo, { behind: 20 });
@@ -45,9 +45,24 @@ async function captions({ pcm, models, cache }) {
   }
 }
 
-// pcm: the sound. journal: finished steps, so that a crash or a closed app costs nothing. live: the file is still growing. stay: another
-// meeting needs the graphics chip, or it failed: the processor does it all.
-async function transcribe({ pcm, journal, live, room, me, stay: here = false, ...options }) {
+// The whole recording once more with the light model: a second opinion for whoever corrects the transcript.
+async function second({ pcm, models, cache }) {
+  const [{ captions: follow }, { openEar }] = await Promise.all([import('./captions.mjs'), import('./zipformer.mjs')]), { size, read, close } = openSound(pcm);
+  const next = follow({ hear: await openEar(path.join(models, CAPTIONS, 'offline-full-context'), { cache }), read }), total = size(), part = 30 * 16000, all = [];
+  opening = false;
+  for (let upTo = 0; upTo < total;) {
+    upTo = Math.min(total, upTo + part);
+    const { words, open } = await next(upTo, { all: upTo === total });
+    alive();
+    all.push(...words, ...open);
+    send({ progress: upTo / total });
+  }
+  close();
+  return all.map(({ c, start, end, text }) => ({ c, start: +start.toFixed(2), end: +end.toFixed(2), text }));
+}
+
+// pcm: the sound. journal: finished steps, so that a crash or a closed app costs nothing.
+async function transcribe({ pcm, journal, room, me, ...options }) {
   const { openTranscriber } = await import('./transcribe.mjs'), { size, read, close } = openSound(pcm);
   let notes = [];
   try {
@@ -56,17 +71,9 @@ async function transcribe({ pcm, journal, live, room, me, stay: here = false, ..
   fs.mkdirSync(path.dirname(journal), { recursive: true }); // an added file has no such folder yet
   const file = fs.openSync(journal, 'a');
   const note = line => { fs.writeSync(file, '\n' + JSON.stringify(line)); alive(); };
-  const job = await openTranscriber({ ...options, read, notes, note, step: alive, pause: whilePaused, log: text => send({ log: text }) });
+  const job = await openTranscriber({ ...options, read, notes, note, step: alive, log: text => send({ log: text }) });
   opening = false;
-  if (live) rush = () => job.hurry(size());
-  while (live && !ended) {
-    if (paused || !written) { await news(); alive(); continue; }
-    const upTo = written, state = await job.advance(upTo, { stop: () => paused || ended, onStep: s => send({ state: s }) });
-    alive();
-    send({ state });
-    if (written === upTo && !ended) await news();
-  }
-  const result = await job.finish(size(), { room, me, stay: here || stay, onProgress: p => send({ progress: p }) });
+  const result = await job.finish(size(), { room, me, onProgress: p => send({ progress: p }) });
   close();
   fs.closeSync(file);
   return result;
@@ -75,7 +82,7 @@ async function transcribe({ pcm, journal, live, room, me, stay: here = false, ..
 async function summarize(options) {
   const { openSummary } = await import('./summarize.mjs');
   return openSummary({
-    ...options, step: alive, pause: whilePaused, opened: () => { opening = false; },
+    ...options, step: alive, opened: () => { opening = false; },
     onProgress: p => send({ progress: p }), log: text => send({ log: text }),
   });
 }
@@ -91,13 +98,11 @@ async function prepare({ models, caches }) {
 
 port.on('message', ({ data }) => {
   if (data.written) written = data.written;
-  if ('stay' in data) stay = Boolean(data.stay);
-  if (data.ended) { ended = true; if (!stay) rush(); }
   if ('pause' in data) paused = data.pause;
   wake();
   if (data.task) {
     const failed = e => send({ fail: String(e?.message ?? e).split('\n').slice(0, 3).join(' ') });
-    ({ captions, transcribe, summarize, prepare })[data.task](data.job).then(result => send({ done: result }), failed);
+    ({ captions, transcribe, second, summarize, prepare })[data.task](data.job).then(result => send({ done: result }), failed);
   }
 });
 send({ ready: true });

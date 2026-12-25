@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { isGhost, paragraphs, transcriptMarkdown } from '../src/transcribe/speech.mjs';
 import { hintOf, tellApart } from '../src/transcribe/jargon.mjs';
 import { STEP, findPeople, speakers, timeline } from '../src/transcribe/people.mjs';
-import { echoLevel, level } from '../src/transcribe/loudness.mjs';
+import { echoHeard, echoLevel, level } from '../src/transcribe/loudness.mjs';
 import { settle } from '../src/transcribe/phrases.mjs';
 import { halves, missed, nextHoles, nextWindow, placeWord, shape, speech } from '../src/transcribe/windows.mjs';
 import { captions } from '../src/transcribe/captions.mjs';
@@ -49,19 +49,18 @@ test('speech of overlapping windows is one list, short pauses are bridged, click
   const w = [heard(0, [1, 9]), heard(5, [0, 4], [6, 6.1]), heard(10, [5, 8])]; const list = speech(w);
   assert.deepEqual(list.map(p => p.map(x => +x.toFixed(1))), [[0.9, 9.1], [14.9, 18.1]]); assert.deepEqual(speech([]), []);
 });
-test('a window for the speech model: full, cut at a pause, and patient while the meeting runs', () => {
-  const full = nextWindow([[0, 10], [10.8, 20], [20.25, 27], [27.2, 40]], Infinity);
+test('a window for the speech model: full, and cut at a pause', () => {
+  const full = nextWindow([[0, 10], [10.8, 20], [20.25, 27], [27.2, 40]]);
   assert.ok(full.length <= 28);
   assert.deepEqual(full.pieces.map(p => p.to), [10, 20, 27]);
-  assert.equal(nextWindow([[0, 10]], 12, { live: true }), null);
-  assert.equal(nextWindow([[0, 10]], 60, { live: true }).pieces.length, 1);
-  assert.equal(nextWindow([[0, 10]], Infinity).pieces.length, 1);
+  assert.equal(nextWindow([[0, 10]]).pieces.length, 1);
+  assert.equal(nextWindow([]), null);
   // a silence of minutes is not carried along
-  assert.ok(nextWindow([[0, 100]], Infinity).length <= 28); assert.equal(nextWindow([[0, 2], [200, 202]], Infinity).pieces.length, 1);
+  assert.ok(nextWindow([[0, 100]]).length <= 28); assert.equal(nextWindow([[0, 2], [200, 202]]).pieces.length, 1);
 });
 test('both sides share a window, each word goes back to its side, and a missing answer is noticed', () => {
   // overlapping talk stands one after the other
-  const talk = [[0, 5, 1], [4.5, 7, 0], [7.5, 9, 1]], w = nextWindow(talk, Infinity);
+  const talk = [[0, 5, 1], [4.5, 7, 0], [7.5, 9, 1]], w = nextWindow(talk);
   assert.deepEqual(w.pieces.map(p => p.c), [1, 0, 1]);
   assert.equal(+w.pieces[1].at.toFixed(2), 5.35);
   assert.equal(placeWord(w, { start: 5.5, end: 6 }).c, 0); assert.deepEqual(placeWord(w, { start: 5.45, end: 5.95 }), { start: 4.6, end: 5.1, c: 0 });
@@ -170,9 +169,8 @@ test('speech that was left out is heard again: together first, then the long res
     at = n => n && { ...n, pack: n.pack.map(h => [h.from, h.to]) },
     holes = [hole(50, 60), hole(10, 20), hole(30, 32), hole(100, 112)];
   assert.deepEqual(at(nextHoles(holes)), { pack: [[10, 20], [50, 60]], tried: 1 });
-  assert.equal(nextHoles([hole(10, 20)], true), null);
   assert.deepEqual(at(nextHoles([hole(10, 20)])), { pack: [[10, 20]], tried: 1 });
-  assert.deepEqual(at(nextHoles([hole(10, 20, 1), hole(30, 33, 1)], true)), { pack: [[10, 20]], tried: 2 });
+  assert.deepEqual(at(nextHoles([hole(10, 20, 1), hole(30, 33, 1)])), { pack: [[10, 20]], tried: 2 });
   assert.equal(nextHoles([hole(10, 20, 2), hole(30, 33, 1), hole(40, 42)]), null);
 });
 
@@ -197,4 +195,13 @@ test('captions: a pause ends a piece, the rest is heard again, silence is not, a
   r = await next(30 * R);
   assert.deepEqual([r.words, r.open, asked.length], [[], [], before]);
   assert.ok(asked.every(x => x <= 9.2), String(asked));
+});
+
+test('the loudspeaker in the microphone is noticed, a headset and a noisy room are not taken for it', () => {
+  // the others speak for three seconds, then two seconds of silence
+  const far = Array.from({ length: 3000 }, (_, i) => (i % 250 < 150 ? 0.08 : 0)), mic = (echo, room) => far.map((x, i) => Math.hypot(room, echo * (far[i - 4] ?? 0)));
+  assert.equal(echoHeard(mic(0.3, 0.001), far), true);
+  assert.equal(echoHeard(mic(0, 0.001), far), false);
+  assert.equal(echoHeard(mic(0, 0.02), far), false);
+  assert.equal(echoHeard(mic(0.3, 0.001).slice(0, 300), far.slice(0, 300)), false); // too little to tell
 });

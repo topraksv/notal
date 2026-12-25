@@ -222,8 +222,9 @@ function render(s) {
   action.disabled = phase === 'saving';
   action.ariaLabel = text;
   put($('action-text'), text);
-  liveView(s);
   if (!rec) spokenView([]);
+  laterView();
+  $('headset').hidden = !(rec && s.echo);
   put($('auto-note'), s.startBlocked ? t.startBlocked : t.autoStartNote);
   $('auto-note').classList.toggle('bad', Boolean(s.startBlocked));
   $('notice').hidden = !s.notice;
@@ -244,16 +245,13 @@ function render(s) {
   if (!rec) for (const r of sides) r.style.transform = '';
 }
 
-// How far the transcript has come while the meeting is still on.
-function liveView({ phase, live }) {
-  const text = phase !== 'recording' || !live ? '' : live.later ? t.liveLater : live.at ? t.liveAt.replace('{t}', short(live.at)) : '';
-  $('live-text').hidden = !text;
-  $('live-text').classList.toggle('later', Boolean(live?.later));
-  put($('live-text'), text);
+// The transcript is made after the meeting; what stands on the screen until then is a draft.
+function laterView() {
+  $('later').hidden = !(state?.phase === 'recording' && state.later);
+  put($('later'), $('spoken').hidden ? t.later : t.laterDraft);
 }
-api.on('live', live => { if (state) liveView(Object.assign(state, { live })); });
 
-// What was just said. Whisper's sentences are in the usual colour, the draft that they will replace is paler.
+// What was just said. The words that may still change are paler.
 let reading = false; // scrolled back: new words do not pull the text away
 $('spoken').onscroll = ({ target: b }) => { reading = b.scrollHeight - b.scrollTop - b.clientHeight > 30; };
 function spokenView(lines) {
@@ -264,6 +262,7 @@ function spokenView(lines) {
   while (box.children.length < lines.length) box.append(make('p', {}, make('b'), make('span'), make('i')));
   for (const [i, { c, text, draft }] of lines.entries()) for (const [k, s] of [c ? t.others : t.me, text, draft].entries()) put(box.children[i].children[k], s);
   if (!reading) box.scrollTop = box.scrollHeight;
+  laterView();
 }
 api.on('spoken', spokenView);
 
@@ -308,12 +307,12 @@ function choiceView(settings, display) {
 }
 
 // Who writes the summary: this computer, the user's own Claude, or both.
-function waysView({ settings, linked }) {
+function waysView({ settings, linked, outdated }) {
   $('speech').parentElement.inert = document.querySelector('.ways').inert = !settings.transcript;
-  $('claude-fact').textContent = linked ? t.claudeLinked : t.claudeUnlinked;
+  $('claude-fact').textContent = linked ? t.claudeLinked : outdated ? t.claudeOld : t.claudeUnlinked;
   $('claude-fact').classList.toggle('good', linked);
   $('claude-open').hidden = linked;
-  texts.linked(linked);
+  texts.linked(linked, outdated);
   const { transcript, summary, claude } = settings;
   put($('ways-note'), !transcript ? t.waysOff : summary && claude ? t.waysBoth : summary ? t.waysHere : claude ? t.waysClaude : t.waysNone);
 }

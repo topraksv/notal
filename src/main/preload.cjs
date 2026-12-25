@@ -1,7 +1,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const HEARD = [
-  'state', 'visible', 'progress', 'live', 'spoken', 'listen', 'level', 'go', 'release', 'sound', 'menu', 'ask', 'ask:name',
+  'state', 'visible', 'progress', 'spoken', 'listen', 'level', 'go', 'release', 'sound', 'menu', 'ask', 'ask:name',
   'rec:start', 'rec:stop', 'rec:switch', 'rec:blind',
 ];
 const send = channel => data => ipcRenderer.send(channel, data);

@@ -1,6 +1,6 @@
-// Live captions: a small Turkish model writes what is being said within a second or two. It knows no punctuation and few English words, so its text only fills
-// the time until Whisper has written the same sentence. Both sides are heard at once; who speaks is told by which side is louder.
-import { echoLevel } from './loudness.mjs';
+// A small Turkish model writes what is being said within a second or two. It knows no punctuation and few English words, so during the meeting it is a
+// draft for the screen, and after it a second opinion on Whisper's text. Both sides are heard at once; who speaks is told by which side is louder.
+import { echoHeard, echoLevel } from './loudness.mjs';
 
 const RATE = 16000, FRAME = RATE / 50, SHORTEST = 3 * 50, LONGEST = 9 * 50; // loudness every 20 ms; a piece is 3 to 9 seconds long
 const HUSH = 0.0025, PAUSE = 0.15; // nobody speaks below this loudness; a pause is this quiet compared with the speech around it
@@ -43,15 +43,16 @@ export function captions({ hear, read }) {
     }));
   }
 
-  // The sound so far -> { words: pieces that are finished, open: the one still being said }. behind: more than that many seconds are left out.
-  return async function advance(total, { behind = 60 } = {}) {
+  // The sound so far -> { words: pieces that are finished, open: the one still being said, echo: the microphone hears the loudspeaker }. behind: more than
+  // that many seconds are left out. all: what is still being said is wanted too.
+  return async function advance(total, { behind = 60, all = true } = {}) {
     if (total - at > behind * RATE) at = noted = total - behind * RATE;
     const heard = listen(total), begin = at / RATE, done = [];
     let a = 0;
     for (let cut; (cut = cutOf(heard.loud.subarray(a))) > 0; a += cut)
       if (heard.loud.subarray(a, a + cut).some(x => x > HUSH)) done.push(...await words(heard, a, a + cut, begin));
     at += a * FRAME;
-    const rest = heard.loud.subarray(a), open = rest.some(x => x > HUSH) ? await words(heard, a, heard.loud.length, begin) : [];
-    return { words: done, open };
+    const rest = heard.loud.subarray(a), open = all && rest.some(x => x > HUSH) ? await words(heard, a, heard.loud.length, begin) : [];
+    return { words: done, open, echo: echoHeard(mic, far) };
   };
 }

@@ -53,13 +53,14 @@
       <p id="hint"></p>
       <div class="live"><canvas id="wave" aria-hidden="true"></canvas><div id="clock"></div></div>
       <div class="spoken" id="spoken" role="log" aria-live="off" data-label="spoken" hidden></div>
-      <p class="tip" id="live-text" hidden></p>
+      <p class="tip" id="later" hidden></p>
       <div class="orb"><button class="record glass" id="action" data-rim="56" data-bend="190"><i></i></button></div>
       <p id="action-text" aria-hidden="true"></p>
       <div class="tabs choice glass" id="choice" role="radiogroup" data-rim="18" data-bend="70"><i class="thumb"></i></div>
       <p id="choice-note"></p>
       <label class="mic glass" data-rim="18" data-bend="70"><svg><use href="#i-mic"/></svg><span data-t="mic"></span><input type="checkbox" class="switch" role="switch" id="mic-live"></label>
       <p class="tip" id="small" data-t="small" hidden></p>
+      <p class="tip" id="headset" data-t="headset" hidden></p>
       <p class="tip" id="silent" data-t="silent" hidden></p>
       <p class="tip bad" id="notice" role="alert" hidden></p>
     </section>
@@ -95,6 +96,7 @@
             </div>
           </div>
           <div id="people" hidden></div>
+          <div class="strip" id="fixes" hidden></div>
           <div id="sheet" role="tabpanel"></div>
         </div>
       </div>
@@ -103,7 +105,7 @@
 </div>
 <button class="icon" id="pencil" data-label="editLine" tabindex="-1" hidden><svg><use href="#i-pencil"/></svg></button>
 <div class="glass float" id="menu" hidden><p></p><input spellcheck="false" maxlength="60" role="combobox" aria-expanded="true" aria-controls="menu-list"><div id="menu-list" role="listbox"></div></div>
-<div class="glass float" id="drafts" role="dialog" hidden></div>
+<div class="glass float" id="pop" role="dialog" hidden></div>
 <div class="glass" id="toast" role="status" hidden><span></span></div>
 <div class="drop" aria-hidden="true"><span data-t="addDrop"></span></div>
 <dialog id="redo-ask" class="glass small" data-rim="22" data-bend="40" aria-labelledby="h-redo">

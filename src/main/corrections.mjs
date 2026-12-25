@@ -2,7 +2,8 @@
 // every correction.
 //   transcript.json   { language, phrases: [{ c: 0 microphone or 1 computer, who, start, end, text }], prints: { who: numbers }, names: { who: name } }
 //   düzeltmeler.json  [{ op: 'name', who, name }, { op: 'same', who, as }, { op: 'who', c, start, end, was, who, name }, { op: 'text', c, start, end, was,
-//                     old, text }]   was: whose words they were
+//                     old, text, by }]   was: whose words they were; by: 'claude' when the user's Claude corrected the sentence,
+//                     'back' when the user took that back
 import { paragraphs, transcriptMarkdown } from '../transcribe/speech.mjs';
 import { replaceWord } from '../shared/words.mjs';
 import { like } from './known.mjs';
@@ -18,8 +19,9 @@ const meant = (phrases, e) => {
 };
 
 export function corrected(machine, edits = []) {
-  let phrases = machine.phrases.map(({ c, who, start, end, text, sure }) => ({
-    c, who: String(who), start, end, text, ...(sure === undefined ? {} : { sure }),
+  // n stays with a sentence whatever happens to the others: Claude names sentences by it
+  let phrases = machine.phrases.map(({ c, who, start, end, text, sure }, i) => ({
+    n: i + 1, c, who: String(who), start, end, text, ...(sure === undefined ? {} : { sure }),
   }));
   const names = { ...machine.names };
   for (const e of edits) {
@@ -29,8 +31,11 @@ export function corrected(machine, edits = []) {
     else if (e.op === 'text') {
       const own = meant(phrases, e);
       if (!own.length) continue;
-      const at = phrases.indexOf(own[0]), one = { ...own[0], end: Math.max(...own.map(p => p.end)), text: e.text, edited: true };
+      // fixed: what stood there before Claude corrected it. hand: the user wrote or approved it, and nobody else changes it any more.
+      const at = phrases.indexOf(own[0]), { fixed, ...first } = own[0], one = { ...first, end: Math.max(...own.map(p => p.end)), text: e.text };
       delete one.sure;
+      if (e.by === 'claude') one.fixed = fixed ?? own.map(p => p.text).join(' ');
+      else Object.assign(one, { hand: true, edited: Boolean(first.edited) || e.text !== (fixed ?? first.text) });
       phrases = phrases.filter(p => !own.includes(p));
       if (e.text) phrases.splice(at, 0, one);
     }
@@ -44,7 +49,8 @@ export function reading(machine, edits) {
   for (const p of paragraphs(phrases.map(p => ({ ...p, parts: [p] }))))
     out.push({
       who: p.who, name: names[p.who] ?? p.who, c: p.c, start: p.start, end: p.end, text: p.text,
-      parts: p.parts.map(({ start, end, text }) => ({ start, end, text })), ...(p.parts.some(x => x.edited) ? { edited: true } : {}),
+      parts: p.parts.map(({ start, end, text, fixed }) => ({ start, end, text, ...(fixed === undefined ? {} : { fixed }) })),
+      ...(p.parts.some(x => x.edited) ? { edited: true } : {}),
     });
   const heard = [...new Set(phrases.map(p => p.who))];
   return { lines: out, people: heard.map(who => ({ who, name: names[who] ?? who })) };
@@ -75,12 +81,12 @@ export function sameVoices(before, after) {
   return map;
 }
 
-// Corrections made on an older transcript, for a new one.
+// The user's corrections of an older transcript, for a new one. Claude's go with the text they were made for.
 export function carry(before, edits, after) {
   const map = sameVoices(before, after), { names } = corrected(before, edits), extra = {}, out = [], one = !after.phrases.some(p => p.c === 0);
   const now = who => map[who] ?? (extra[who] ??= /^new/.test(who) ? who : `new${who}`); // someone the new transcript does not know: stays a person of their own
   let phrases = after.phrases; // with the corrections so far: two of them may be in one sentence now
-  for (const e of edits) {
+  for (const e of edits.filter(x => !x.by)) {
     const c = one ? 1 : e.c;
     if (e.op === 'text') {
       const n = again({ ...e, c, was: undefined }, phrases);

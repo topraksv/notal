@@ -157,13 +157,12 @@ main { min-width: 0; height: 100%; overflow: hidden; }
 [data-phase=recording] .live, [data-phase=saving] .live { grid-template-rows: 132px 62px; opacity: 1; }
 #wave { width: 100%; height: 100%; display: block; color: var(--text); outline-color: var(--brand); }
 #clock { font: 300 46px/62px 'Segoe UI Variable Display', 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
-/* what is being said: the draft is paler than the sentences that replace it */
+/* what is being said: the words that may still change are paler */
 .spoken {
   width: min(660px, 100%); height: 124px; margin-top: 10px; padding: 12px 18px; border-radius: var(--r-m); background: var(--card); text-align: left;
   font-size: 14px; line-height: 20px; overflow: hidden auto; mask: linear-gradient(transparent, #000 34px);
 }
 #home:has(.spoken:not([hidden])) .live { grid-template-rows: 88px 62px; }
-#home:has(.spoken:not([hidden])) #live-text:not(.later) { display: none; }
 @media (max-height: 600px) {
   .spoken { height: 84px; }
   #home:has(.spoken:not([hidden])) .live { grid-template-rows: 0px 62px; }
@@ -346,6 +345,8 @@ li:hover .del, li:focus-within .del { opacity: 1; }
   display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 12px 10px 16px; border-radius: var(--r-m);
   background: var(--card); box-shadow: inset 0 0 0 .5px var(--line); margin-bottom: 14px;
 }
+#fixes { margin-top: 10px; }
+.check + .strip { margin-top: 10px; }
 .strip small { display: block; font-size: 12px; color: var(--soft); }
 .strip b { font-weight: 550; }
 .strip .button { flex: none; }
@@ -378,6 +379,10 @@ li:hover .del, li:focus-within .del { opacity: 1; }
 .who.me { color: var(--link); }
 button.who:hover { background: var(--fill-2); color: var(--text); }
 .s { border-radius: 5px; }
+.s.fixed { text-decoration: underline dotted color-mix(in srgb, var(--accent) 75%, transparent) 1.5px; text-underline-offset: 4px; }
+.was { width: 20px; height: 20px; margin: -2px 0 -2px 3px; border-radius: 10px; vertical-align: middle; color: var(--accent); }
+.was svg { width: 13px; height: 13px; display: block; margin: auto; }
+.was:hover { background: var(--fill-2); }
 .line:not(.chat) .s:hover { background: var(--fill); }
 .writing {
   cursor: text !important; outline: 2px solid color-mix(in srgb, var(--accent) 65%, transparent) !important; outline-offset: 3px; border-radius: 4px;
@@ -408,9 +413,9 @@ button.who:hover { background: var(--fill-2); color: var(--text); }
   display: flex; align-items: center; gap: 9px; min-height: 34px; padding: 4px 8px; border-radius: var(--r-s); cursor: pointer; overflow-wrap: anywhere;
 }
 .option[aria-selected=true], .choices .option:hover { background: var(--fill-2); }
-#drafts { width: 330px; border-radius: var(--r-l); padding: 16px; }
-#drafts h2 { font-size: 16px; padding-bottom: 8px; }
-#drafts footer, .small footer { display: flex; justify-content: end; gap: 8px; padding-top: 14px; }
+#pop { width: 330px; border-radius: var(--r-l); padding: 16px; }
+#pop h2 { font-size: 16px; padding-bottom: 8px; }
+#pop footer, .small footer { display: flex; justify-content: end; gap: 8px; padding-top: 14px; }
 .option input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; flex: none; }
 .choices { max-height: 240px; overflow: hidden auto; margin: 0 -8px; }
 #toast {
@@ -422,7 +427,6 @@ button.who:hover { background: var(--fill-2); color: var(--text); }
 #auto-note.bad { color: var(--amber); }
 dialog.small { width: min(460px, 92vw); padding: 20px; }
 dialog.small h2 { padding: 0 4px 14px; }
-#live-text { font-variant-numeric: tabular-nums; }
 
 /* settings: a thick pane of glass over a dimmed window */
 dialog {

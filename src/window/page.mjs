@@ -34,7 +34,7 @@ export function page(app) {
   };
   const { settings } = app, tabs = ['transcript', 'summary', 'chat'];
   const button = (textContent, onclick, className = 'button') => make('button', { className, textContent, onclick });
-  const editable = () => { const { job } = app.row(); return !job || ['summary', 'keep'].includes(job.step); };
+  const editable = () => { const { job } = app.row(); return !job || ['second', 'summary', 'keep'].includes(job.step); };
   const people = () => data.people.map(p => ({ ...p, me: p.who === 'me' }));
 
   // ---- changes ----
@@ -105,8 +105,12 @@ export function page(app) {
 
   // ---- transcript ----
 
+  const isFixed = part => part.fixed !== undefined;
   const lineNode = l => {
-    const said = l.parts.flatMap((p, i) => [i ? ' ' : null, make('span', { className: 's', textContent: p.text, data: { i } })]);
+    const said = l.parts.flatMap((p, i) => [
+      i ? ' ' : null, make('span', { className: isFixed(p) ? 's fixed' : 's', textContent: p.text, data: { i } }),
+      isFixed(p) ? make('button', { className: 'was', tabIndex: -1, title: t().fixedMark, ariaLabel: t().fixedMark, data: { i } }, icon('spark')) : null,
+    ]);
     const who = make('button', { className: l.who === 'me' ? 'who me' : 'who', tabIndex: -1, textContent: l.name, title: t().whoSaid });
     const box = make(
       'div', { className: 'line', tabIndex: -1, data: { at: l.start } },
@@ -118,13 +122,37 @@ export function page(app) {
   // A new name for a speaker touches half of a long meeting: the lines keep their place and only the words change.
   const lineAgain = (box, l) => {
     const who = box.querySelector('.who'), all = box.querySelectorAll('.s');
-    if (all.length !== l.parts.length) return false;
+    if (all.length !== l.parts.length || l.parts.some((p, i) => isFixed(p) !== all[i].classList.contains('fixed'))) return false;
     put(who, l.name);
     who.className = l.who === 'me' ? 'who me' : 'who';
     l.parts.forEach((p, i) => { if (!all[i].isContentEditable) put(all[i], p.text); });
     box.line = l;
     return true;
   };
+  // What stood there before Claude corrected it, and the way back.
+  function showWas(mark) {
+    const { line } = mark.closest('.line'), part = line.parts[+mark.dataset.i];
+    if (closePop() === mark) return;
+    openPop(
+      mark, t().fixedMark, make('small', { textContent: t().fixedLine }), make('p', { textContent: part.fixed }),
+      make('footer', {}, button(t().close, closePop), button(t().putBack, () => {
+        closePop();
+        change({ edit: { op: 'text', by: 'back', c: line.c, start: part.start, end: part.end, was: line.who, old: part.text, text: part.fixed } }, t().changed);
+      }, 'button main')),
+    );
+  }
+  // Above the lines: what Claude changed, or the offer to have it done.
+  function drawFixes(row, lines) {
+    const box = $('fixes'), n = data.fixed, offer = !n && !row.fixed;
+    box.hidden = tab !== 'transcript' || !lines?.length || Boolean(row.job) || !(n || offer);
+    if (box.hidden) return;
+    const [title, note] = n ? [fill(t().fixed, { n }), t().fixedNote] : data.once ? [t().once, t().onceNote] : [t().fixOffer, t().fixOfferNote];
+    box.replaceChildren(
+      make('div', {}, make('b', { textContent: title }), make('small', { textContent: note })),
+      n ? button(t().unfix, () => change({ unfix: true }, t().unfixed))
+      : data.once ? button(t().listen, () => api.again({ id, steps: 'second' })) : button(t().withClaude, askClaude),
+    );
+  }
   const chatNode = m => make(
     'div', { className: 'line chat' }, make('time', { textContent: m.time }),
     make('div', {}, make('b', { className: 'who', textContent: m.who }), make('p', { textContent: m.text })),
@@ -180,6 +208,14 @@ export function page(app) {
   function summaryItems(n) {
     const claude = n.by === 'claude', out = [], add = (key, data, build) => out.push({ key, data, build });
     const again = () => (claude ? askClaude() : api.again({ id, steps: 'summary' }));
+    const addTopics = () => {
+      if (!n.topics?.length) return;
+      const topic = x => make(
+        'li', {}, make('button', { className: 'at', title: t().play, textContent: short(x.at), onclick: () => jump(x.at) }), make('p', { textContent: x.text }),
+      );
+      add('h-topics', t().topics, textContent => make('h3', { textContent }));
+      add('l-topics', n.topics, list => make('ul', { className: 'cards topics' }, ...list.map(topic)));
+    };
     if (n.stale) add('stale', t().stale, () => make(
       'div', { className: 'strip' },
       make('div', {}, make('b', { textContent: t().stale }), make('small', { textContent: t().refreshNote })), button(t().refresh, again),
@@ -187,24 +223,24 @@ export function page(app) {
     add('overview', n.overview, () => make('p', {
       className: 'say over', tabIndex: 0, textContent: n.overview, title: t().overviewHint, data: { empty: t().overviewEmpty },
     }));
-    add('check', [n.by, t().check], () => make(
+    add('check', [n.by, t().check, !n.items.length], () => make(
       'div', { className: 'foot check' }, make('span', { textContent: `${claude ? t().byClaude : t().byHere} ${t().check}` }),
-      button(claude ? t().againClaude : t().withClaude, askClaude),
+      claude || n.items.length ? button(claude ? t().againClaude : t().withClaude, askClaude) : null,
     ));
+    // the model on this computer looks for no decisions and no tasks, so an empty list would say something that nobody knows
+    if (!claude && !n.items.length) add('claude', t().noItems, () => make(
+      'div', { className: 'strip' }, make('div', {}, make('b', { textContent: t().noItems }), make('small', { textContent: t().noItemsNote })),
+      button(t().withClaude, askClaude),
+    ));
+    if (!claude) addTopics();
     for (const kind of KINDS) {
-      add(`h-${kind}`, t()[words[kind][0]], textContent => make('h3', { textContent }));
+      if (claude || n.items.some(i => i.kind === kind)) add(`h-${kind}`, t()[words[kind][0]], textContent => make('h3', { textContent }));
       add(`l-${kind}`, kind, () => make('ul', { className: 'cards', data: { kind } }));
       add(`a-${kind}`, t()[words[kind][1]], text => make(
         'button', { className: 'add', onclick: () => addItem(kind, sheet.querySelector(`[data-kind=${kind}]`)) }, icon('plus'), text,
       ));
     }
-    if (n.topics?.length) {
-      const topic = x => make(
-        'li', {}, make('button', { className: 'at', title: t().play, textContent: short(x.at), onclick: () => jump(x.at) }), make('p', { textContent: x.text }),
-      );
-      add('h-topics', t().topics, textContent => make('h3', { textContent }));
-      add('l-topics', n.topics, list => make('ul', { className: 'cards topics' }, ...list.map(topic)));
-    }
+    if (claude) addTopics();
     return out;
   }
 
@@ -232,6 +268,7 @@ export function page(app) {
     $('redo').title = $('redo').ariaLabel = texts.again ? t().redo : t().redoNoSound;
     $('pencil').hidden = true;
     drawPeople(lines);
+    drawFixes(row, lines);
     if (!ready) return void sheet.replaceChildren(waiting(row, lines));
     if (tab === 'summary') {
       patch(sheet, summaryItems(texts.notes));
@@ -279,6 +316,8 @@ export function page(app) {
   let click = 0;
   sheet.onclick = e => {
     if (e.target.isContentEditable) return;
+    const mark = e.target.closest('.was');
+    if (mark) return showWas(mark);
     const say = e.target.closest('.say');
     if (say) return editSay(say, [e.clientX, e.clientY]);
     const box = e.target.closest('.line');
@@ -358,7 +397,7 @@ export function page(app) {
 
   // ---- tabs, copying, the draft, making it again ----
 
-  const show = name => { if (tab === name) return; tab = name; closeMenu(); closeDraft(); if (data) draw(); };
+  const show = name => { if (tab === name) return; tab = name; closeMenu(); closePop(); if (data) draw(); };
   for (const n of tabs) $(`tab-${n}`).onclick = () => show(n);
   $('tab-summary').parentElement.onkeydown = e => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
@@ -377,17 +416,31 @@ export function page(app) {
     setTimeout(() => b.classList.remove('done'), 1500);
   };
 
-  const box = $('drafts');
-  const leave = e => { if (!box.contains(e.target) && !$('draft').contains(e.target)) closeDraft(); };
-  const escape = e => { if (e.key === 'Escape') { e.stopPropagation(); closeDraft(); $('draft').focus(); } };
-  const closeDraft = () => {
-    if (box.hidden) return;
+  // What opens next to a button. Pressing the same button again closes it.
+  const box = $('pop');
+  let holder = null;
+  const leave = e => { if (!box.contains(e.target) && !holder.contains(e.target)) closePop(); };
+  const escape = e => { if (e.key === 'Escape') { e.stopPropagation(); const back = holder; closePop(); back.focus(); } };
+  function closePop() {
+    if (box.hidden) return null;
+    const was = holder;
     box.hidden = true;
+    holder = null;
     document.removeEventListener('pointerdown', leave, true);
     document.removeEventListener('keydown', escape, true);
-  };
+    return was;
+  }
+  function openPop(anchor, label, ...content) {
+    holder = anchor;
+    box.ariaLabel = label;
+    box.replaceChildren(...content);
+    place(box, anchor);
+    (box.querySelector('input') ?? box.querySelector('.button'))?.focus();
+    document.addEventListener('pointerdown', leave, true);
+    document.addEventListener('keydown', escape, true);
+  }
   $('draft').onclick = () => {
-    if (!box.hidden) return closeDraft();
+    if (closePop() === $('draft')) return;
     let owner = null;
     const choice = (textContent, value) => make(
       'label', { className: 'option' },
@@ -397,12 +450,12 @@ export function page(app) {
       if (!await api.draft({ id, to, owner })) return;
       box.replaceChildren(
         make('p', { textContent: to === 'mail' ? t().draftMail : t().draftTeams, role: 'status' }),
-        make('footer', {}, button(t().copyAgain, () => api.draft({ id, to: 'again', owner })), button(t().close, closeDraft, 'button main')),
+        make('footer', {}, button(t().copyAgain, () => api.draft({ id, to: 'again', owner })), button(t().close, closePop, 'button main')),
       );
       place(box, $('draft'));
     };
-    box.ariaLabel = t().draft;
-    box.replaceChildren(
+    openPop(
+      $('draft'), t().draft,
       make('h2', { textContent: t().draft }),
       make(
         'div', { role: 'radiogroup', className: 'choices' }, choice(t().draftAll, null),
@@ -411,10 +464,6 @@ export function page(app) {
       make('p', { className: 'foot', textContent: t().draftNote }),
       make('footer', {}, button('Teams', () => send('teams')), button(t().mail, () => send('mail'))),
     );
-    place(box, $('draft'));
-    box.querySelector('input').focus();
-    document.addEventListener('pointerdown', leave, true);
-    document.addEventListener('keydown', escape, true);
   };
 
   // ---- the user's own Claude ----
@@ -422,7 +471,7 @@ export function page(app) {
   // then: the recording that waits for the connection
   const setUp = $('claude-ask');
   const say = (text, how = '') => { $('claude-state').textContent = text; $('claude-state').className = how; };
-  let then = null, linked = false;
+  let then = null, linked = false, outdated = false;
   const openClaude = async which => {
     const r = await api.claude(which);
     if (r === 'connect') return connect(which);
@@ -431,7 +480,7 @@ export function page(app) {
   const askClaude = () => openClaude(id);
   function connect(which) {
     then = which;
-    say('');
+    say(outdated ? t().claudeOld : '');
     $('claude-hand').hidden = true;
     $('claude-yes').disabled = false;
     if (!setUp.open) setUp.showModal();
@@ -454,7 +503,7 @@ export function page(app) {
     speech.name(t().speech, TONGUE_NAMES);
     speech.show(row.speech ?? settings().speech);
     terms.show(settings().terms, { label: t().terms, hint: t().termsHint, del: t().removeWord });
-    $('redo-note').textContent = fill(t().redoNote, { n: Math.max(1, Math.ceil((row.seconds ?? 60) / 60 * 0.23 + 0.5)) });
+    $('redo-note').textContent = fill(t().redoNote, { n: Math.max(1, Math.ceil((row.seconds ?? 60) / 60 * 0.3 + 0.5)) });
     ask.showModal();
   };
   $('redo-no').onclick = () => app.close(ask);
@@ -463,9 +512,10 @@ export function page(app) {
   return {
     connect() { connect(null); },
     // The extension was installed in Claude, or taken out of it.
-    linked(on) {
+    linked(on, old) {
       const now = on && !linked;
       linked = on;
+      outdated = old;
       if (now && setUp.open) {
         say(t().claudeDone, 'good');
         $('claude-hand').hidden = true;
@@ -481,11 +531,11 @@ export function page(app) {
         key = drawn = '';
         hideToast();
         closeMenu();
-        closeDraft();
+        closePop();
         sheet.replaceChildren();
         sheet.kept = null;
       }
-      const now = [row.transcript, row.summary, row.claude, row.chat, row.todo, row.error, row.job?.step, row.name, app.busy(), settings().lang].join('|');
+      const now = [row.transcript, row.summary, row.claude, row.fixed, row.chat, row.todo, row.error, row.job?.step, row.name, app.busy(), settings().lang].join('|');
       if (now === key) return;
       key = now;
       const texts = await api.texts(row.id);
@@ -493,6 +543,6 @@ export function page(app) {
       if (texts && !writing) { data = texts; draw(); } else if (writing) key = '';
     },
     progress(job) { if ($('wait')) { put($('wait'), app.jobText(job)); if ($('bar')) $('bar').value = along(job); } },
-    reset() { if (id === null) return; id = null; key = ''; closeMenu(); closeDraft(); hideToast(); $('pencil').hidden = true; },
+    reset() { if (id === null) return; id = null; key = ''; closeMenu(); closePop(); hideToast(); $('pencil').hidden = true; },
   };
 }

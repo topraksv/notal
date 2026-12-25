@@ -8,13 +8,13 @@
 ### Toplantı bitsin, notu hazır olsun.
 
 **Teams ve Zoom toplantılarını kaydeder, kimin ne dediğini yazar,**
-**özeti, kararları ve aksiyonları yerel yapay zekâ modelleriyle çıkarır.**
+**konuları özetler, istenirse Claude ile düzeltir ve aksiyonları çıkarır.**
 
 *A desktop meeting recorder for Windows. It records Teams and Zoom calls,
-writes down who said what while the meeting is still running, and turns it into
-a summary with decisions and action items. Speech recognition, speaker
-separation and the local summary all run on the user's own computer, in Turkish
-and English.*
+writes down who said what and sums up the topics. Speech recognition, speaker
+separation and this summary all run on the user's own computer, in Turkish and
+English. The user's own Claude account can correct the transcript and write the
+decisions and action items.*
 
 <a href="#kurulum"><img alt="Notal'ı kur" src="https://img.shields.io/badge/Notal'ı_kur-56644F?style=for-the-badge&logo=electron&logoColor=white"></a>
 
@@ -43,8 +43,8 @@ and English.*
 Notal, Windows için bir toplantı kayıt uygulamasıdır. Not alma işini üstlenir, toplantıdakiler konuşmaya odaklanır.
 
 - **Kaydeder.** Teams ya da Zoom toplantısı başlayınca ekranın köşesinde kaydı başlatmayı sorar, toplantı bitince kendiliğinden durur. Görüntü, bilgisayar sesi ve mikrofon tek bir MP4 dosyasında toplanır.
-- **Yazıya döker.** Transcript toplantı sürerken oluşur. Konuşanlar seslerinden ayrılır, bir kez adlandırılan kişi sonraki toplantılarda tanınır.
-- **Özetler.** Genel bakış, konular, kararlar, sahibi ve tarihiyle aksiyonlar, açık kalan sorular. Özeti yerel model ya da kullanıcının kendi Claude hesabı yazar.
+- **Yazıya döker.** Toplantı sürerken konuşulanlar taslak olarak ekrana gelir, asıl transcript toplantı bitince çıkar. Konuşanlar seslerinden ayrılır, bir kez adlandırılan kişi sonraki toplantılarda tanınır.
+- **Özetler.** Genel bakış, konular, kararlar, sahibi ve tarihiyle aksiyonlar, açık kalan sorular. Genel bakışı ve konuları yerel model, kalanını kullanıcının kendi Claude hesabı yazar.
 
 Adı "not al"dan gelir. Hesap, abonelik ya da toplantıya katılan bir bot gerektirmez.
 
@@ -85,7 +85,9 @@ Adı "not al"dan gelir. Hesap, abonelik ya da toplantıya katılan bir bot gerek
 |---|---|---|
 | **Kaydı başlatmak** | Kırmızı düğme ya da köşedeki soru | Notal toplantı başlayınca sorar. Kayıt toplantının ortasında da başlatılabilir |
 | **Kimin ne dediğini görmek** | **Kayıt → Transcript** | Konuşanın adı, saati ve sözü görünür. Tıklanan satır videoyu o ana götürür |
-| **Kararları ve aksiyonları görmek** | **Kayıt → Özet** | Genel bakış, konular, kararlar, aksiyonlar ve açık konular listelenir |
+| **Kararları ve aksiyonları görmek** | **Kayıt → Özet** | Genel bakış ve konular listelenir. Kararlar, aksiyonlar ve açık konular Claude bağlıysa gelir |
+| **Transcript'i düzelttirmek** | **Kayıt → Transcript → Claude ile düzelt ve özetle** | Değişen cümleler işaretlenir, tek tek ya da topluca geri alınır |
+| **Bir kaydı silmek** | Kayıt listesindeki çöp kutusu | Klasör Geri Dönüşüm Kutusu'na gider |
 | **Ekiple paylaşmak** | **Özet → gönder simgesi** | E-posta ya da Teams mesajı metni hazırlanır, gönderimi kullanıcı yapar |
 | **Eski bir kaydı yazıya dökmek** | **Dosyadan ekle** ya da pencereye bırakma | Video ya da ses dosyası kopyalanır, aslı değişmez |
 | **Yanlış yazılan bir adı düzeltmek** | Kelimeye tıklayıp **Hep böyle yaz** | Düzeltme sonraki toplantılara da uygulanır |
@@ -99,18 +101,19 @@ Toplantının adı Teams'in yerel kaydından, Outlook takviminden ya da pencere 
 
 ## Yerel çalışan modeller
 
-Toplantılarda çoğu zaman gizli bilgi konuşulur, bu yüzden Notal sesi hiçbir sunucuya göndermez. Dört model de uygulamanın kurulu olduğu bilgisayarda çalışır:
+Toplantılarda çoğu zaman gizli bilgi konuşulur, bu yüzden Notal sesi hiçbir sunucuya göndermez. Beş model de uygulamanın kurulu olduğu bilgisayarda çalışır:
 
 | Model | Görevi | Çalıştığı birim | Lisans |
 |---|---|---|---|
 | pyannote segmentation 3.0 | Kimin ne zaman konuştuğunu bulur | CPU | MIT |
 | WeSpeaker ResNet34-LM | Hangi sesin kime ait olduğunu bulur | CPU | CC-BY-4.0 |
-| Whisper large-v3-turbo, [Türkçe ince ayarlı](https://huggingface.co/darkem0/whisperturbo-fp) (int8) | Konuşmayı yazıya çevirir | Kayıt sürerken CPU, kayıt bitince GPU | Apache-2.0 |
-| Gemma 4 E2B (int4) | Özeti, kararları ve aksiyonları çıkarır | GPU | Apache-2.0 |
+| Whisper large-v3-turbo, [Türkçe ince ayarlı](https://huggingface.co/darkem0/whisperturbo-fp) (int8) | Transcript'i yazar | Kayıt bitince GPU | Apache-2.0 |
+| [Zipformer v2, Türkçe](https://huggingface.co/oayk/zipformer-asr-turkish-v2) | Kayıt sürerken taslağı yazar, kayıt bitince sesi ikinci kez dinler | CPU | Apache-2.0 |
+| Gemma 4 E2B (int4) | Genel bakışı ve konuları yazar | GPU | Apache-2.0 |
 
 GPU hızlandırması OpenVINO ile yapılır ve [Intel GPU](https://docs.openvino.ai/2026/openvino-workflow/running-inference/inference-devices-and-modes/gpu-device.html) gerektirir (örnek: Iris Xe, Arc). Intel GPU bulunmayan bilgisayarda bütün modeller CPU'da çalışır, transcript ve özet daha uzun sürer.
 
-- **Görüşmeye yer bırakır.** Kayıt sürerken modeller CPU'da iki iş parçacığıyla çalışır, GPU görüşmeye kalır.
+- **Görüşmeye yer bırakır.** Kayıt sürerken yalnız en küçük model çalışır, o da CPU'da. Ağır işler toplantı bitince başlar.
 - **Kaldığı yerden sürer.** Her adım diske yazılır. Uygulama kapanırsa yarım kalan iş bir sonraki açılışta devam eder.
 - **Kaydı korur.** Modeller ayrı bir süreçte çalışır. Biri takılırsa yeniden başlatılır, kayıt etkilenmez.
 - **Disk dolarken uyarır.** Yer biterse görüntü kaydı durur, ses kaydı sürer.
@@ -122,7 +125,7 @@ Süreler donanıma göre değişir. Aşağıdaki değerler şu örnek bilgisayar
 | Ölçüm | Sonuç |
 |---|---|
 | Hazır bir video ya da ses dosyasını yazıya dökme | Ses süresinin yaklaşık beşte biri, 1 saatlik dosyada 11-13 dakika |
-| Toplantı sürerken transcript'in gecikmesi | Ortalama 22 saniye, aynı bilgisayarda Zoom görüşmesi açıkken 72 saniye |
+| Sesi ikinci kez dinleme | 12 dakikalık seste 43 saniye |
 | Yazıya dökerken bellek kullanımı | Yaklaşık 2,3 GB |
 
 Intel GPU bulunmayan ya da 16 GB RAM'li bir bilgisayarda henüz ölçüm yapılmadı.
@@ -139,25 +142,27 @@ Herkese açık ses kayıtlarıyla 24 Aralık 2026'da ölçüldü:
 
 Bir saatlik bir konuşma kaydında sözlerin %92'si doğru kişiye yazıldı. Gürültü, uzak mikrofon ve üst üste konuşma hatayı artırır.
 
+Claude iki metni karşılaştırıp düzeltince, bu konuşmaların dördünün ilk 4 dakikasında hata %16,8'den %13,8'e indi. Hoparlörden gelen ses mikrofona da girerse hata artar, kulaklık bunu önler. Notal yankıyı fark edince kulaklık önerir.
+
 Doğal konuşma testindeki kişilerin bir kısmı modelin eğitiminde kullanılmış olabilir. Modelin geliştiricisinin teste ayırdığı iki konuşanda hata %19.
 
 ---
 
 ## Özet seçenekleri
 
-Yerel model taslak düzeyinde bir özet çıkarır, Claude daha eksiksiz sonuç verir. İki seçenek, ayarlar yapılırken kullanılmamış 8 kurgu toplantıda karşılaştırıldı (Claude için Sonnet, tek deneme):
+Yerel model toplantının genel bakışını ve konularını yazar. Kararları, aksiyonları ve açık konuları kullanıcının kendi Claude hesabı çıkarır, çünkü yerel model bunlarda fazla hata yapıyordu. Claude ayarlar yapılırken kullanılmamış 8 kurgu toplantıda denendi (Sonnet, tek deneme):
 
-| | Yerel model (Gemma 4 E2B) | Claude (Sonnet) |
+| | Bulunan | Yazılanların doğruluğu |
 |---|---|---|
-| Bulunan aksiyon | %76 | %100 |
-| Yazılan aksiyonların doğruluğu | %70 | %69 |
-| Bulunan karar | %61 | %97 |
-| Yazılan kararların doğruluğu | %51 | %71 |
-| Bulunan açık konu | %58 | %100 |
-| Yazılan açık konuların doğruluğu | %50 | %55 |
-| Doğru tarih | %70 | %98 |
+| Aksiyon | %100 | %69 |
+| Karar | %97 | %71 |
+| Açık konu | %100 | %55 |
 
-"Bulunan" satırları toplantıda geçenlerin ne kadarının yakalandığını, "doğruluk" satırları yazılanların ne kadarının gerçekten toplantıda geçtiğini gösterir. Özet her iki seçenekte de hata içerebilir, paylaşmadan önce kontrol edilmelidir.
+"Bulunan" sütunu toplantıda geçenlerin ne kadarının yakalandığını, "doğruluk" sütunu yazılanların ne kadarının gerçekten toplantıda geçtiğini gösterir. Tarihlerin %98'i doğruydu. Özet hata içerebilir, paylaşmadan önce kontrol edilmelidir.
+
+### Transcript'in düzeltilmesi
+
+Notal her Türkçe kaydı iki ayrı modele dinletir. Claude iki metni yan yana okur, anlama uyanı seçer ve düzeltmeyi Notal'a yollar. Notal her düzeltmeyi denetler: duyulana benzemeyen cümleyi, iki metinde de geçmeyen sayıyı ve olumluyu olumsuza çeviren değişikliği geri çevirir. Denetim her hatayı yakalayamaz. Düzeltilen cümle işaretlenir, önceki hâli görünür ve tek tıkla geri gelir. Kullanıcının elle düzelttiği cümlelere dokunulmaz.
 
 ### Claude bağlantısı
 
@@ -166,7 +171,7 @@ Her kullanıcı kendi Claude hesabını bağlar. Notal hesap bilgisi, şifre ya 
 1. Notal'ın ayarlarında **Claude hesabın** kartı seçilir ve **Bağla** düğmesine basılır.
 2. Claude açılır ve Notal uzantısı için onay ister. Yükleme onaylanınca Notal bağlantıyı kendisi algılar.
 
-Bundan sonra her transcript hazır olduğunda bildirim gelir. **Claude ile özetle** düğmesi Claude'u hazır bir mesajla açar. Kullanıcı mesajı gönderince özet Notal'daki sayfaya kendiliğinden eklenir.
+Bundan sonra her transcript hazır olduğunda bildirim gelir. **Claude ile düzelt ve özetle** düğmesi Claude'u hazır bir mesajla açar. Kullanıcı mesajı gönderince düzeltmeler ve özet Notal'daki sayfaya kendiliğinden eklenir. Notal'ın yeni bir sürümü uzantıyı da değiştirdiyse **Bağla** düğmesine bir kez daha basılır.
 
 Yükleme penceresi açılmazsa Claude'da Ayarlar → Uzantılar → gelişmiş ayarlar → **Uzantı yükle…** yolundan İndirilenler klasöründeki `Notal.mcpb` dosyası seçilir. Dosya hazırlandığı bilgisayarın klasör yollarını içerir, bu yüzden her kullanıcı onu kendi Notal'ından hazırlar.
 
@@ -242,13 +247,13 @@ npm run models -- --check
 
 | Yer | Sorumluluk |
 |---|---|
-| `src/main/` | Ana süreç. `main.mjs` toplantıyı görünce sorar, kaydı başlatıp bitirir. `jobs.mjs` ve `live.mjs` transcript ile özeti sıraya koyar, `library.mjs` ve `record.mjs` kayıt klasörlerini ve düzeltmeleri tutar |
+| `src/main/` | Ana süreç. `main.mjs` toplantıyı görünce sorar, kaydı başlatıp bitirir. `jobs.mjs` ve `live.mjs` taslağı ve toplantı sonrası işleri yürütür, `library.mjs` ve `record.mjs` kayıt klasörlerini ve düzeltmeleri tutar |
 | `src/window/` | Pencereler. `recorder.mjs` ve `encoder-worker.mjs` görüntü ile sesi MP4'e yazar, `page.mjs` kaydın sayfasını, `backdrop.mjs` ve `glass.mjs` arka plan ile camı çizer |
 | `src/shared/` | İki tarafın birlikte kullandıkları: metinler, kalite seçenekleri, ilerleme hesabı, logo |
 | `src/transcribe/` | Modeller ve ayrı süreçleri. `transcribe.mjs` sesi pencerelere bölüp yazdırır, `people.mjs` konuşanları ayırır, `notes.mjs` ile `gemma.mjs` özeti çıkarır |
 | `src/detect/` | Mikrofonu kullanan toplantı uygulamasını, penceresini ve takvimdeki adını bulur |
 | `src/chat/` | Teams sohbetini yerel cache'ten, Zoom sohbetini açık panelden okur |
-| `src/claude/` | Claude masaüstü uygulamasına verilen uzantı |
+| `src/claude/` | Claude masaüstü uygulamasına verilen uzantı. `heard.mjs` bir düzeltmenin sese uyup uymadığını denetler |
 | `tools/` | Model indirme, logo ve ikon üretimi |
 
 Bir toplantı kaçırılırsa sebebi `%APPDATA%\Notal\algilama.log` dosyasında yazar. Her kaydın sonunda yazılan ve kaybolan kare sayısı da oradadır.

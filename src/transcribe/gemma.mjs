@@ -105,10 +105,9 @@ export async function openGemma(dir, { device, cache } = {}) {
   }
 
   // Any number of questions: those of like length together, answers in the order asked.
-  async function ask(rules, questions, { max = 60, step = () => {}, pause = async () => {}, onProgress = () => {} } = {}) {
+  async function ask(rules, questions, { max = 60, step = () => {}, onProgress = () => {} } = {}) {
     const order = questions.map((q, i) => i).sort((a, b) => questions[a].length - questions[b].length), out = [];
     for (let at = 0; at < order.length; at += ROWS) {
-      await pause();
       const part = order.slice(at, at + ROWS),
         answers = await together(rules, part.map(i => questions[i]), max, step, x => onProgress((at + part.length * x) / order.length));
       part.forEach((i, k) => { out[i] = answers[k]; });

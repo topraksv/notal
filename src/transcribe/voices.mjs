@@ -8,8 +8,8 @@ export const RATE = 16000, WINDOW = 10 * RATE, HOP = 5 * RATE;
 const CUTS = 589, BATCH = 8, PRINT = 398; // a print is taken from four seconds
 const HEARD = [[], [0], [1], [2], [0, 1], [0, 2], [1, 2]]; // its seven answers: silence, one voice, two voices at once
 
-export async function openVoices(models, { threads } = {}) {
-  const open = (name, shape) => load(path.join(models, 'onnx-community', name, 'onnx/model.onnx'), { shape, threads });
+export async function openVoices(models) {
+  const open = (name, shape) => load(path.join(models, 'onnx-community', name, 'onnx/model.onnx'), { shape });
   const cutter = (await open('pyannote-segmentation-3.0', `[${BATCH},1,${WINDOW}]`)).createInferRequest(),
     voice = (await open('wespeaker-voxceleb-resnet34-LM', `[1,${PRINT},80]`)).createInferRequest();
 

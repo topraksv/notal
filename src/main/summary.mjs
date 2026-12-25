@@ -8,11 +8,11 @@ import { KINDS, clock, dayText, replaceWord } from '../shared/words.mjs';
 const HEADS = {
   tr: {
     overview: 'Özet', decision: 'Kararlar', task: 'Aksiyonlar', open: 'Açık konular', topics: 'Konuşulanlar', none: 'Yok', nobody: 'Sahibi belli değil',
-    check: 'Yapay zekâ hazırladı, hata yapabilir. Kontrol et.',
+    check: 'Yapay zekâ hazırladı, hata yapabilir. Kontrol et.', here: 'Bu özet yalnızca konuşulan konuları anlatır. Kararları ve aksiyonları Claude çıkarır.',
   },
   en: {
     overview: 'Summary', decision: 'Decisions', task: 'Action items', open: 'Open questions', topics: 'What was discussed', none: 'None', nobody: 'No owner',
-    check: 'Written by AI, which can make mistakes. Please check.',
+    check: 'Written by AI, which can make mistakes. Please check.', here: 'This summary only tells what was discussed. Decisions and action items come from Claude.',
   },
 };
 export const heads = lang => HEADS[lang] ?? HEADS.tr;
@@ -93,13 +93,14 @@ export function shown(notes, names) {
 
 export const bare = s => s.replace(/[\s.;,]+$/, ''); // without the full stop
 
-export function notesMarkdown(title, view, lang) {
-  const t = heads(lang),
+// by: 'claude', or the model on this computer: that one looks for no decisions and no tasks, so nothing is said about those that are missing.
+export function notesMarkdown(title, view, lang, by) {
+  const t = heads(lang), here = by !== 'claude' && !view.items.length, kinds = here ? [] : KINDS,
     when = i => (i.due ? ` (${dayText(i.due, lang)})` : i.said ? ` (${i.said})` : ''),
     at = i => (i.at === null ? '' : ` [${clock(i.at)}]`);
   const list = kind => view.items.filter(i => i.kind === kind)
     .map(i => `- ${kind === 'task' ? `**${i.name ?? t.nobody}:** ${bare(i.text)}${when(i)}` : bare(i.text)}${at(i)}`)
     .join('\n')
     || t.none;
-  return `# ${title}: ${low(t.overview)}\n\n> ${t.check}\n\n## ${t.overview}\n${view.overview || t.none}\n${KINDS.map(k => `\n## ${t[k]}\n${list(k)}\n`).join('')}${view.topics?.length ? `\n## ${t.topics}\n${view.topics.map(x => `- ${bare(x.text)} [${clock(x.at)}]`).join('\n')}\n` : ''}`;
+  return `# ${title}: ${low(t.overview)}\n\n> ${t.check}${here ? ` ${t.here}` : ''}\n\n## ${t.overview}\n${view.overview || t.none}\n${kinds.map(k => `\n## ${t[k]}\n${list(k)}\n`).join('')}${view.topics?.length ? `\n## ${t.topics}\n${view.topics.map(x => `- ${bare(x.text)} [${clock(x.at)}]`).join('\n')}\n` : ''}`;
 }

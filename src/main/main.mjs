@@ -18,7 +18,7 @@ import { strings } from '../shared/strings.mjs';
 import { prepare, prepared, startEngine } from '../transcribe/engine.mjs';
 import { CAPTIONS, missing } from '../transcribe/models.mjs';
 import { silence } from '../transcribe/patience.mjs';
-import { findClaude, isLinked, launch, makeExtension, requestLink, takeAll, watchFolder } from './claude.mjs';
+import { findClaude, isLinked, isOutdated, launch, makeExtension, requestLink, takeAll, watchFolder } from './claude.mjs';
 import { watchDisk } from './disk.mjs';
 import { createMeetingFolder, folderName, renameMeetingFolder } from './files.mjs';
 import { clearBroken, importFile } from './import.mjs';
@@ -28,7 +28,7 @@ import { isUser, like, loadVoices, remember, saveVoices } from './known.mjs';
 import {
   ALL, FILES, bytesOf, expired, fileOf, has, listRecordings, readInfo, recordingDir, unfinished, writeFile, writeInfo, writeJson,
 } from './library.mjs';
-import { goLive, spoken } from './live.mjs';
+import { goLive, headset, spoken } from './live.mjs';
 import { change, draftOf, flush, forget, load as readRecord, undo, view, writeTexts } from './record.mjs';
 import { cleanSettings, loadSettings, saveSettings } from './settings.mjs';
 import { keptSound } from './sound.mjs';
@@ -74,8 +74,8 @@ function pushState() {
   if (!main || main.isDestroyed()) return;
   const now = jobs.now;
   main.webContents.send('state', {
-    ...look(), small: rec?.small ?? false, live: rec?.live?.state() ?? null,
-    notice, settings, opening, shown: main.isVisible(), display: display(), last, known: names(), startBlocked, linked,
+    ...look(), small: rec?.small ?? false, later: Boolean(rec?.sound), echo: Boolean(rec?.echo),
+    notice, settings, opening, shown: main.isVisible(), display: display(), last, known: names(), startBlocked, linked, outdated,
     recordings: recordings().map(({ dir, ...r }) => ({
       ...r, video: r.video ? pathToFileURL(path.join(dir, FILES.video)).href : null,
       job: now?.dir === dir ? jobOf(now) : jobs.waiting(dir) ? { step: 'queued' } : null,
@@ -93,9 +93,9 @@ function display() {
   })).sort((a, b) => b.width * b.height - a.width * a.height)[0];
 }
 
-// Summaries the user's Claude has left. Returns whether there were any.
+// Corrections and summaries the user's Claude has left. Returns whether there were any.
 function fromClaude() {
-  const done = takeAll(settings.folder, settings.lang, dir => dir === rec?.dir || jobs.touches(dir));
+  const done = takeAll(settings.folder, settings, dir => dir === rec?.dir || jobs.touches(dir));
   if (done.length) {
     if (!settings.claude) set({ claude: true });
     last = path.basename(done[0]);
@@ -106,25 +106,28 @@ function fromClaude() {
 
 // Whether the extension is in the user's Claude. Installing it is a click there, so it is looked at again when the window comes to the front and while the
 // user is being asked for it.
-let linked = false, looking = 0;
-const lookLinked = () => { const now = isLinked(settings.claudeAt); if (now === linked) return false; linked = now; return true; };
+// outdated: it comes from an earlier Notal and has to be installed once more.
+let linked = false, outdated = false, looking = 0;
+const lookLinked = () => { linked = isLinked(settings.claudeAt); outdated = isOutdated(settings.claudeAt); };
 async function lookClaude() {
-  const { at, linked: now } = await findClaude(settings.claudeAt);
-  if (now && at !== settings.claudeAt) set({ claudeAt: at });
-  if (now !== linked) { linked = now; pushState(); }
+  const { at, ...now } = await findClaude(settings.claudeAt);
+  if ((now.linked || now.outdated) && at !== settings.claudeAt) set({ claudeAt: at });
+  if (now.linked !== linked || now.outdated !== outdated) { ({ linked, outdated } = now); pushState(); }
   return at;
 }
 function awaitLink(at) {
   clearInterval(looking);
   const until = Date.now() + 600000;
   looking = setInterval(() => {
-    if (isLinked(at)) { set({ claudeAt: at, claude: true }); linked = true; pushState(); }
+    if (isLinked(at)) { set({ claudeAt: at, claude: true }); lookLinked(); pushState(); }
     if (linked || Date.now() > until) clearInterval(looking);
   }, 1000);
 }
 async function askClaude(dir) {
   const at = await lookClaude();
   if (!linked) return 'connect';
+  flush();
+  writeTexts(dir, settings.lang); // a recording of an earlier Notal has no text for Claude yet
   if (TEST) return 'open';
   const link = requestLink(path.basename(dir), settings.lang);
   if (await launch(at, link)) return 'open';
@@ -137,7 +140,7 @@ async function askClaude(dir) {
 // leaves the computer with it.
 let offered = null;
 function offerClaude(dir) {
-  if (!settings.claude || !linked || quitting || !readRecord(dir).machine?.phrases.length) return;
+  if (!settings.claude || !(linked || outdated) || quitting || !readRecord(dir).machine?.phrases.length) return;
   offered = dir;
   tray.tell(t().claudeOfferNote, { title: t().claudeOffer.replace('{name}', readInfo(dir).name ?? path.basename(dir)) });
 }
@@ -298,21 +301,20 @@ function startRecording({ app: appId, name, edited, source }) {
   // read while it is on the screen: Zoom keeps no chat of its own
   if (appId === 'zoom') rec.chat = watchZoomChat({ me: t().me, note, documents: app.getPath('documents') });
   if (rec.sound) {
-    const mine = rec, { sound, dir } = rec, { pcm, language } = jobs.hearing(dir), screen = spoken(),
-      show = () => { if (rec === mine) main.webContents.send('spoken', screen.lines()); },
-      both = { samples: () => Math.floor(sound.bytesWritten / 4), log: note }, power = () => battery.charging || battery.level > 0.25;
-    rec.live = goLive({
-      ...both, power,
-      start: options => startEngine('transcribe', { ...jobs.hearing(dir), live: true, device: 'CPU', threads: 2 }, { ...options, onLog: note }),
-      onChange: state => { if (rec === mine) main.webContents.send('live', state); },
-      onState: s => { screen.whisper(s); show(); },
-    });
-    // The captions know Turkish only, and nobody needs them while the window is away. They are the first to go when the computer has too much to do.
+    const mine = rec, { sound, dir } = rec, hint = headset(), { pcm, language } = jobs.hearing(dir), screen = spoken(),
+      show = () => { if (rec === mine) main.webContents.send('spoken', screen.lines()); };
+    // The captions know Turkish only, and nobody needs them while the window is away.
     if (language === 'tr' && !missing().length) rec.captions = goLive({
-      ...both, power: () => power() && main.isVisible() && !main.isMinimized(), every: 1500, patience: 1, begin: 3.5 * 2 ** 30, keep: 3 * 2 ** 30,
+      samples: () => Math.floor(sound.bytesWritten / 4), log: note,
+      wanted: () => (battery.charging || battery.level > 0.25) && main.isVisible() && !main.isMinimized(),
       start: options => startEngine('captions', { pcm }, { ...options, onLog: note }),
-      onState: s => { screen.draft(s); show(); },
-      onChange: ({ later }) => { if (later) { screen.clear(); show(); } },
+      onState: s => {
+        screen.hear(s);
+        show();
+        const echo = hint(s.echo);
+        if (rec === mine && echo !== Boolean(mine.echo)) { mine.echo = echo; note(`echo ${echo}`); pushState(); }
+      },
+      onEnd: () => { screen.clear(); show(); },
     });
   }
   rec.disk = watchDisk({
@@ -386,7 +388,7 @@ let learned = null; // the last voice, for when the name is taken back
 
 async function finish(error) {
   if (!rec) return;
-  const r = rec, live = r.live?.finish(Boolean(liveApp())) ?? null;
+  const r = rec;
   r.captions?.cancel();
   rec = null;
   powerSaveBlocker.stop(r.blocker);
@@ -395,10 +397,8 @@ async function finish(error) {
   if (error) main.webContents.send('rec:stop');
   const close = s => new Promise(done => (!s || s.destroyed ? done() : s.end(done)));
   await Promise.all([close(r.file), close(r.sound)]);
-  if (live) live.post({ written: Math.floor((r.sound?.bytesWritten ?? 0) / 4), ended: true });
   try {
     if (!r.bytes) { // nothing was recorded: leave no empty folder
-      live?.stop();
       r.chat?.stop();
       await fs.promises.rm(r.dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     } else {
@@ -410,7 +410,7 @@ async function finish(error) {
         if (teams) keepChat(r.dir, teams);
         keepMessages(r.dir, zoom);
       })();
-      if (!quitting) jobs.add(r.dir, ALL, live, facts.catch(() => {}));
+      if (!quitting) jobs.add(r.dir, ALL, facts.catch(() => {}));
       await facts;
     }
   } catch (e) { error ??= e.message; } // a full disk must still end in a message, not in a window that says "recording"
@@ -656,10 +656,10 @@ function wire() {
   onMain('retry', withRecording(dir => { writeInfo(dir, { error: null, tries: 0 }); jobs.add(dir); pushState(); }));
   ipcMain.handle('texts', from(() => main, withRecording(seen)));
   // The user's hand: corrections of the transcript and of the summary, each of which can be taken back.
-  onRecording('change', (dir, { edit, notes, spell }) => {
+  onRecording('change', (dir, { edit, notes, spell, unfix }) => {
     if (!jobs.settled(dir)) return null;
     const places = change(dir, {
-      edit: edit && cleanEdit(edit), notes: notes && cleanNote(notes),
+      edit: edit && cleanEdit(edit), notes: notes && cleanNote(notes), unfix: unfix === true,
       spell: spell && { from: String(spell.from).slice(0, 60), to: String(spell.to).slice(0, 60) },
     }, settings.lang);
     if (edit?.op === 'name') nameSpeaker(dir, String(edit.who), clean(edit.name));
@@ -688,7 +688,7 @@ function wire() {
     if (typeof terms === 'string') set({ terms });
     if (['tr', 'en'].includes(speech)) writeInfo(dir, { speech });
     writeInfo(dir, { error: null, tries: 0 });
-    jobs.add(dir, steps === 'summary' ? ['summary'] : ['restore', ...ALL]);
+    jobs.add(dir, { summary: ['summary'], second: ['restore', 'second', 'keep'] }[steps] ?? ['restore', ...ALL]);
     pushState();
     return true;
   });
@@ -731,7 +731,7 @@ function wire() {
   ipcMain.handle('sound:write', from(() => main, ({ id, piece }) => { inTime(id); return sound.write(piece); }));
   onMain('sound:done', ({ id, error }) => { if (converting?.id === id) converted(error); });
   onMain('sound:progress', ({ id, at }) => { if (converting?.id === id) { converting.quiet.reset(); jobs.progress(Number(at) || 0); } });
-  onMain('rec:strain', () => rec?.captions?.strain() || rec?.live?.strain());
+  onMain('rec:strain', () => rec?.captions?.strain());
   onMain('rec:ended', seconds => { if (rec) writeInfo(rec.dir, { videoEnd: Math.round(Number(seconds) || 0) }); });
   onMain('battery', b => { battery = { level: Number(b.level), charging: Boolean(b.charging) }; });
   onMain('ask:open', recordNow);
@@ -799,7 +799,7 @@ else {
   app.on('second-instance', () => { if (main) showMain(); });
   app.on('window-all-closed', () => {});
   app.on('before-quit', e => { if (rec) { e.preventDefault(); quitting = true; stopRecording(); } else { quitting = true; jobs?.quit(); } });
-  app.on('will-quit', () => { flush(); watcher?.stop(); rec?.live?.cancel(); rec?.captions?.cancel(); });
+  app.on('will-quit', () => { flush(); watcher?.stop(); rec?.captions?.cancel(); });
   for (const event of ['uncaughtException', 'unhandledRejection']) process.on(event, e => note(`${event}: ${e?.stack ?? e}`)); // a recording goes on
   app.whenReady().then(() => { // top-level await would deadlock Electron's ES module loader
     settingsFile = path.join(app.getPath('userData'), 'settings.json');

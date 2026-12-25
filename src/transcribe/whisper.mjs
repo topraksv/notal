@@ -36,20 +36,18 @@ function offers(xml, wanted) {
     .replace(/<edge from-layer="(\d+)" from-port="\d+" to-layer="(\d+)" to-port="\d+" ?\/>/g, (m, a, b) => (keep.has(a) && keep.has(b) ? m : ''));
 }
 
-export async function openWhisper(dir, { cache, device = hasGraphics() ? 'GPU' : 'CPU', threads } = {}) {
+export async function openWhisper(dir, { cache, device = hasGraphics() ? 'GPU' : 'CPU' } = {}) {
   const json = f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')),
     settings = json('generation_config.json'),
     tokenizer = new Tokenizer(json('tokenizer.json'), json('tokenizer_config.json'));
-  const ear = async on => (await load(path.join(dir, 'openvino_encoder_model.xml'), { device: on, cache, threads })).createInferRequest();
-  let listener = await ear(device);
+  const listener = (await load(path.join(dir, 'openvino_encoder_model.xml'), { device, cache })).createInferRequest();
   const HEADS = settings.alignment_heads; // the attention that follows the sound: [layer, head]
   const LAYERS = new Set(HEADS.map(h => h[0])),
     description = fs.readFileSync(path.join(dir, 'openvino_decoder_model.xml'), 'utf8'),
     weights = fs.readFileSync(path.join(dir, 'openvino_decoder_model.bin'));
-  const part = change => load({ description: Buffer.from(change(description, LAYERS)), weights }, { threads }),
+  const part = change => load({ description: Buffer.from(change(description, LAYERS)), weights }),
     decoder = await part(asks),
     offered = (await part(offers)).createInferRequest();
-  let hurried = null;
   const never = new Uint8Array(VOCAB);
   for (const t of settings.suppress_tokens) never[t] = 1;
   never[settings.no_timestamps_token_id] = 1;
@@ -117,10 +115,7 @@ export async function openWhisper(dir, { cache, device = hasGraphics() ? 'GPU' :
     const written = tokens.filter(t => t < TIMES).length;
     return { language, stuck: loops(tokens), certainty: written ? Math.exp(sum / written) : 0, words: words(tokens, sure, traces, T, pieces, HEADS.length) };
   };
-  // A recording has the graphics chip to itself: a window there takes a second or two, and meanwhile the whole screen would stutter. Once the meeting is
-  // over the rest goes there.
-  const hurry = () => (hurried ??= (async () => { if (device === 'GPU' || !hasGraphics()) return; listener = await ear('GPU'); device = 'GPU'; })());
-  return { listen, judge, write, encode, hurry, graphics: hasGraphics(), get device() { return device; } };
+  return { listen, judge, write, encode, device };
 }
 
 // First bytes of letters outside the Latin alphabet, in UTF-8. What is left: Latin with all its accents, and signs such as … ’ €.

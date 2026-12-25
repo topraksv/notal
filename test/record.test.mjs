@@ -4,8 +4,8 @@ import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'
 import { along } from '../src/shared/along.mjs';
 import { draft } from '../src/main/draft.mjs';
 import { watchDisk } from '../src/main/disk.mjs';
-import { fileOf, has, left, readInfo, writeFile, writeInfo, writeJson } from '../src/main/library.mjs';
-import { goLive, spoken } from '../src/main/live.mjs';
+import { ALL, fileOf, has, left, readInfo, writeFile, writeInfo, writeJson } from '../src/main/library.mjs';
+import { goLive, headset, spoken } from '../src/main/live.mjs';
 import { amend, follow, merge, notesMarkdown, shown } from '../src/main/summary.mjs';
 import { carry, corrected, reading, respell, sameVoices } from '../src/main/corrections.mjs';
 import { spelling } from '../src/shared/words.mjs';
@@ -119,9 +119,12 @@ test('what the user did to the summary stays when it is made again', () => {
   assert.equal(merge(amend(n, { overview: 'Benim özetim.' }), found(), names).overview, 'Benim özetim.');
   const told = merge(null, { ...found(), topics: [{ at: 65, text: 'Konuşmacı 2 raporu anlattı.' }] }, names);
   assert.match(notesMarkdown('X', shown(told, { ...names, 1: 'Ayşe' }), 'tr'), /## Konuşulanlar\n- Ayşe raporu anlattı \[00:01:05\]/);
-  const md = notesMarkdown('X', view, 'tr');
+  const md = notesMarkdown('X', view, 'tr', 'claude');
   assert.match(md, /- \*\*Ayşe:\*\* Raporu ve sunumu hazırlamak \(25 Aralık\) \[00:00:30\]/);
   assert.equal(md.match(/^## /gm).length, 4);
+  // nobody looked for decisions here, so the text does not say that there were none
+  const here = notesMarkdown('X', { ...view, items: [] }, 'tr');
+  assert.ok(!/## (Kararlar|Aksiyonlar|Açık)|Yok/.test(here) && /Claude çıkarır/.test(here));
 });
 test('a draft for one person holds only their tasks, and is safe HTML', () => {
   const view = {
@@ -141,52 +144,63 @@ test('a draft for one person holds only their tasks, and is safe HTML', () => {
   assert.ok(!draft({ title: 'X', view, lang: 'tr', bare: true }).text.includes('Merhaba'));
 });
 
-test('live work: starts late, follows the recording, rests on strain, gives up when it must', async () => {
-  let t = 0, memory = 16 * 2 ** 30, power = true;
-  const posts = [], engines = [], start = o => {
-      let bad;
-      const e = { done: new Promise((_, r) => { bad = r; }), post: m => posts.push(m), stop: () => { e.stopped = true; }, fail: m => bad(new Error(m)), o };
-      engines.push(e);
-      return e;
-    }, states = [];
-  const live = goLive({ start, samples: () => t * 16, power: () => power, now: () => t, free: () => memory, onChange: s => states.push(s) });
+test('the model that writes along: starts late, follows the recording, rests when pictures are lost, and gives up the second time', async () => {
+  let t = 0, memory = 16 * 2 ** 30, wanted = true, ended = 0;
+  const posts = [], engines = [], heard = [];
+  const start = o => {
+    let bad;
+    const e = { done: new Promise((_, r) => { bad = r; }), post: m => posts.push(m), stop: () => { e.stopped = true; }, fail: m => bad(new Error(m)), o };
+    engines.push(e);
+    return e;
+  };
+  const begin = () => goLive({
+    start, samples: () => t * 16, wanted: () => wanted, now: () => t, free: () => memory, onState: s => heard.push(s), onEnd: () => ended++,
+  });
+  const live = begin();
   live.tick();
   assert.equal(engines.length, 0);
   t = 9000;
   live.tick();
   assert.equal(engines.length, 1);
   assert.deepEqual(posts.at(-1), { written: 144000 });
-  engines[0].o.onState({ written: 7 });
-  assert.deepEqual(live.state(), { at: 7, later: false });
-  assert.equal(live.strain(), true);
-  assert.equal(live.strain(), false); // it rests already, so something else has to give way
+  engines[0].o.onState({ words: [] });
+  assert.equal(heard.length, 1);
+  live.strain();
+  live.strain(); // still the same trouble
   assert.ok(posts.some(p => p.pause === true));
   t = 75000;
   live.tick();
   assert.ok(posts.slice(-2).some(p => p.pause === false));
-  power = false;
+  wanted = false;
   live.tick();
   assert.ok(posts.slice(-2).some(p => p.pause === true));
-  power = true;
-  live.tick();
+  wanted = true;
   engines[0].fail('x');
   await sleep(1);
   t = 90000;
   live.tick();
   assert.equal(engines.length, 2);
-  memory = 2 ** 30;
-  live.tick();
+  live.strain();
   assert.equal(engines[1].stopped, true);
-  assert.equal(live.state().later, true);
-  assert.equal(live.finish(), null);
-  t = 0;
-  memory = 16 * 2 ** 30;
-  const second = goLive({ start, samples: () => 1, now: () => t, free: () => memory });
-  t = 9000;
+  assert.equal(ended, 1);
+  live.tick();
+  assert.equal(engines.length, 2);
+  const second = begin();
+  t += 9000;
   second.tick();
-  const engine = second.finish();
-  assert.equal(engine, engines.at(-1));
-  assert.deepEqual(posts.at(-1), { pause: false, stay: false });
+  memory = 2 ** 30;
+  second.tick();
+  assert.ok(engines[2].stopped && ended === 2);
+  const third = begin();
+  third.cancel();
+  assert.equal(ended, 2); // the recording is over: nothing to tell
+});
+test('a headset is suggested after three looks a while apart, and no more once the echo is gone', () => {
+  let t = 0;
+  const look = headset({ now: () => t }), after = (s, echo) => { t += s * 1000; return look(echo); };
+  assert.deepEqual([after(1, true), after(2, true), after(2, true)], [false, false, false]); // one noisy moment
+  assert.deepEqual([after(20, true), after(20, true)], [false, true]);
+  assert.deepEqual([after(20, false), after(20, false), after(20, false)], [true, true, false]);
 });
 test('the disk: a word first, then no picture, at the very end no recording', async () => {
   let free = 50 * 2 ** 30;
@@ -207,7 +221,7 @@ test('what is left to do is known after a crash', () => {
   const dir = tmp();
   assert.equal(left(dir), null);
   writeFile(dir, 'sound', 'x');
-  assert.deepEqual(left(dir), ['transcript', 'summary', 'keep']);
+  assert.deepEqual(left(dir), ALL);
   writeInfo(dir, { todo: ['summary', 'keep'] });
   assert.deepEqual(left(dir), ['summary', 'keep']);
   writeInfo(dir, { todo: [] });
@@ -230,6 +244,10 @@ const result = {
   phrases: [{ c: 0, who: 'me', start: 1, end: 2, text: 'Merhaba.' }, { c: 1, who: 0, start: 3, end: 4, text: 'Servis yeri açık.' }],
   prints: { me: [0, 1], 0: [1, 0] }, alone: 90,
 };
+const heardTwice = [
+  { c: 0, start: 1.1, end: 1.6, text: 'merhaba' }, { c: 1, start: 3.1, end: 3.4, text: 'sörvis' }, { c: 1, start: 3.4, end: 3.7, text: 'leyır' },
+  { c: 1, start: 3.8, end: 4.4, text: 'açık' }, { c: 0, start: 40, end: 41, text: 'kimse' },
+];
 function office(answers, more = {}) {
   const calls = [],
     settings = { summary: true, lang: 'tr', speech: 'tr', terms: 'KVKK', spellings: [{ from: 'servis yeri', to: 'ServiceLayer' }] },
@@ -257,7 +275,7 @@ function office(answers, more = {}) {
 const quiet = async fn => { const { error } = console; console.error = () => {}; try { await fn(); } finally { console.error = error; } };
 
 test('sound becomes transcript, summary and a small file; known voices and spellings are used, chat is included', async () => {
-  const dir = recording(), o = office([result, found(['task', 'Bakmak', 'Ayşe', 3])]);
+  const dir = recording(), o = office([result, heardTwice, found(['task', 'Bakmak', 'Ayşe', 3])]);
   writeJson(dir, 'talk', [{ at: new Date('2026-12-23T10:00:02').toISOString(), who: 'Can', text: 'Link burada' }]);
   o.jobs.add(dir);
   await o.rest();
@@ -266,35 +284,63 @@ test('sound becomes transcript, summary and a small file; known voices and spell
   assert.match(fs.readFileSync(fileOf(dir, 'summary'), 'utf8'), /\*\*Ayşe:\*\* Bakmak/);
   assert.ok(has(dir, 'kept') && !has(dir, 'sound'));
   assert.equal(left(dir), null);
-  assert.deepEqual(o.calls.map(c => c.task), ['transcribe', 'summarize']);
-  assert.deepEqual(o.calls[1].job.lines.map(l => [l.who, Boolean(l.chat)]), [['Ben', false], ['Can', true], ['Ayşe', false]]);
+  assert.deepEqual(o.calls.map(c => c.task), ['transcribe', 'second', 'summarize']);
+  assert.deepEqual(o.calls[2].job.lines.map(l => [l.who, Boolean(l.chat)]), [['Ben', false], ['Can', true], ['Ayşe', false]]);
   assert.match(o.calls[0].job.terms, /KVKK, ServiceLayer, Ayşe, X/);
   assert.deepEqual(o.learned, [[0, 1]]);
 });
 test('made again: the sound comes back, corrections and changed tasks stay', async () => {
-  const dir = recording(), o = office([result, found(['task', 'Bakmak', 'Ayşe', 3])]), { change, view } = await import('../src/main/record.mjs');
+  const dir = recording(), o = office([result, heardTwice, found(['task', 'Bakmak', 'Ayşe', 3])]), { change, view } = await import('../src/main/record.mjs');
   o.jobs.add(dir);
   await o.rest();
   change(dir, { edit: { op: 'text', c: 0, start: 1, end: 2, was: 'me', old: 'Merhaba.', text: 'Selam.' } }, 'tr');
   change(dir, { notes: { id: 1, text: 'Sunucuya bakmak' } }, 'tr');
   assert.equal(view(dir).notes.stale, true);
-  const second = office([result, found(['task', 'Bakmak', 'Ayşe', 3])]);
-  second.jobs.add(dir, ['restore', 'transcript', 'summary', 'keep']);
+  const second = office([result, heardTwice, found(['task', 'Bakmak', 'Ayşe', 3])]);
+  second.jobs.add(dir, ['restore', ...ALL]);
   await second.rest();
   const v = view(dir);
   assert.equal(v.lines[0].text, 'Selam.');
   assert.deepEqual(v.notes.items.map(i => i.text), ['Sunucuya bakmak']);
   assert.equal(v.notes.stale, false);
 });
-test('the engine that listened live gives the transcript; name and folder follow', async () => {
-  const dir = recording(), o = office([found()]), live = { done: Promise.resolve(result), stop() {}, post() {} }, to = path.join(path.dirname(dir), 'Y');
+test('name and folder follow once the facts of the meeting are known', async () => {
+  const dir = recording(), o = office([result, heardTwice, found()]), to = path.join(path.dirname(dir), 'Y');
   o.named = async d => { for (let i = 0; d !== to; i++) try { fs.renameSync(d, to); break; } catch (e) { if (i > 20) throw e; await sleep(100); } return to; };
-  o.jobs.add(dir, undefined, live, sleep(30).then(() => writeInfo(dir, { people: ['Can Er'] })));
+  o.jobs.add(dir, undefined, sleep(30).then(() => writeInfo(dir, { people: ['Can Er'] })));
   await o.rest();
-  assert.deepEqual(o.calls.map(c => c.task), ['summarize']);
+  assert.deepEqual(o.calls.map(c => c.task), ['transcribe', 'second', 'summarize']);
   assert.ok(has(to, 'summary') && has(to, 'kept') && !fs.existsSync(dir));
-  assert.ok(o.calls[0].job.people.includes('Can Er'));
+  assert.ok(o.calls[2].job.people.includes('Can Er'));
 });
+test('the second hearing stands next to the first, and nothing stops when it fails', () => quiet(async () => {
+  const dir = recording(), o = office([result, heardTwice, found()]);
+  o.jobs.add(dir);
+  await o.rest();
+  const lines = JSON.parse(fs.readFileSync(fileOf(dir, 'lines'), 'utf8'));
+  assert.deepEqual(lines.map(l => [l.n, l.name, l.text, l.other]), [[1, 'Ben', 'Merhaba.', 'merhaba'], [2, 'Ayşe', 'ServiceLayer açık.', 'sörvis leyır açık']]);
+  const bad = recording(), p = office([result, new Error('a'), found()]);
+  p.jobs.add(bad);
+  await p.rest();
+  assert.ok(has(bad, 'summary') && has(bad, 'kept') && !has(bad, 'second'));
+  assert.equal(readInfo(bad).error, null);
+  assert.equal(p.calls.filter(c => c.task === 'second').length, 1);
+  const older = recording(), r = office([result, heardTwice, found()]);
+  r.jobs.add(older, ['transcript', 'summary', 'keep']); // begun by an earlier Notal
+  await r.rest();
+  assert.ok(has(older, 'second'));
+  fs.rmSync(fileOf(older, 'second'));
+  const { view } = await import('../src/main/record.mjs');
+  assert.equal(view(older).once, true);
+  const again = office([heardTwice]);
+  again.jobs.add(older, ['restore', 'second', 'keep']); // only that, without a new transcript
+  await again.rest();
+  assert.deepEqual([again.calls.map(c => c.task), view(older).once, has(older, 'kept')], [['second'], false, true]);
+  const english = recording({ speech: 'en' }), q = office([result, found()]);
+  q.jobs.add(english);
+  await q.rest();
+  assert.deepEqual(q.calls.map(c => c.task), ['transcribe', 'summarize']);
+}));
 test('a recording is deleted in the middle of its job: the model stops, nothing is written, the next one goes on', async () => {
   const dir = recording(), next = recording(), waiting = recording(), o = office([]);
   for (const d of [dir, next, waiting]) o.jobs.add(d);
@@ -311,20 +357,20 @@ test('a recording is deleted in the middle of its job: the model stops, nothing 
   assert.equal(o.jobs.now, null);
 });
 test('graphics fail: the processor does it. Everything fails: the error is kept and the sound too', () => quiet(async () => {
-  const dir = recording(), o = office([new Error('gpu'), result, found()]);
+  const dir = recording(), o = office([new Error('gpu'), result, heardTwice, found()]);
   o.jobs.add(dir);
   await o.rest();
-  assert.deepEqual(o.calls.map(c => c.job.device), [undefined, 'CPU', undefined]);
+  assert.deepEqual(o.calls.map(c => c.job.device), [undefined, 'CPU', 'CPU', undefined]);
   assert.equal(readInfo(dir).error, null);
   const bad = recording(), p = office([new Error('a'), new Error('b')]);
   p.jobs.add(bad);
   await p.rest();
   assert.equal(readInfo(bad).error, 'b');
   assert.ok(has(bad, 'sound'));
-  assert.deepEqual(left(bad), ['transcript', 'summary', 'keep']);
+  assert.deepEqual(left(bad), ALL);
 }));
 test('a meeting that begins stops the model; it goes on afterwards, and closing the app is no failed try', async () => {
-  const dir = recording(), o = office([null, result, found()]);
+  const dir = recording(), o = office([null, result, heardTwice, found()]);
   o.jobs.add(dir);
   await sleep(30);
   o.busy = true;
@@ -333,7 +379,7 @@ test('a meeting that begins stops the model; it goes on afterwards, and closing 
   o.busy = false;
   await sleep(1200);
   await o.rest();
-  assert.deepEqual(o.calls.map(c => c.job.device), [undefined, undefined, undefined]);
+  assert.deepEqual(o.calls.map(c => c.job.device), [undefined, undefined, 'CPU', undefined]);
   assert.ok(has(dir, 'summary'));
   const other = recording(), p = office([null]);
   p.jobs.add(other);
@@ -342,30 +388,13 @@ test('a meeting that begins stops the model; it goes on afterwards, and closing 
   await sleep(10);
   assert.equal(readInfo(other).tries, 0);
   assert.equal(readInfo(other).error, undefined);
-  assert.deepEqual(left(other), ['transcript', 'summary', 'keep']);
-});
-test('an engine from the meeting moves the bar too, and gives way to the next recording', async () => {
-  const dir = recording(), o = office([result, found()]), heard = [];
-  let stop;
-  const running = { done: new Promise((_, no) => { stop = () => no(new Error('stopped')); }), post() {}, stop: () => stop(), listen: x => heard.push(x) };
-  o.jobs.add(dir, undefined, running);
-  await sleep(30);
-  heard[0].onProgress({ at: 0.5, next: 0.6, ms: 1000 });
-  assert.ok(o.jobs.now.progress >= 0.5);
-  o.busy = true;
-  await sleep(1100);
-  assert.equal(o.calls.length, 0);
-  o.busy = false;
-  await sleep(1200);
-  await o.rest();
-  assert.deepEqual(o.calls.map(c => c.task), ['transcribe', 'summarize']);
-  assert.ok(has(dir, 'summary'));
+  assert.deepEqual(left(other), ALL);
 });
 test('a meeting nobody records holds nothing up: the transcript goes on, away from the graphics chip', async () => {
-  const dir = recording(), o = office([result, found()], { calm: () => true });
+  const dir = recording(), o = office([result, heardTwice, found()], { calm: () => true });
   o.jobs.add(dir);
   await o.rest();
-  assert.deepEqual(o.calls.map(c => [c.task, c.job.device, c.job.stay]), [['transcribe', 'CPU', true], ['summarize', undefined, undefined]]);
+  assert.deepEqual(o.calls.map(c => [c.task, c.job.device]), [['transcribe', 'CPU'], ['second', 'CPU'], ['summarize', undefined]]);
   assert.ok(has(dir, 'summary'));
 });
 test('the bar moves between two messages, never jumps past the next one and never goes back', async () => {
@@ -388,7 +417,7 @@ test('the bar moves between two messages, never jumps past the next one and neve
 });
 test('short memory: a model waits for room, and is ended before the computer runs out', async () => {
   let free = 8e9;
-  const dir = recording(), o = office([null, result, found()], { free: () => free });
+  const dir = recording(), o = office([null, result, heardTwice, found()], { free: () => free });
   o.jobs.add(dir);
   await sleep(30);
   assert.equal(o.calls.length, 1);
@@ -399,7 +428,7 @@ test('short memory: a model waits for room, and is ended before the computer run
   free = 9e9;
   await sleep(1100);
   await o.rest();
-  assert.deepEqual(o.calls.map(c => c.task), ['transcribe', 'transcribe', 'summarize']);
+  assert.deepEqual(o.calls.map(c => c.task), ['transcribe', 'transcribe', 'second', 'summarize']);
   assert.equal(readInfo(dir).error, null);
   assert.ok(has(dir, 'summary'));
 });
@@ -414,9 +443,9 @@ test('how sure a sentence is goes along to the summary, until the user corrects 
   assert.ok(!('sure' in corrected(machine, [{ op: 'text', c: 1, start: 0, end: 2, text: 'Sunumu hazırlar' }]).phrases[0]));
 });
 test('a correction made while the summary is written is not lost', async () => {
-  const dir = recording(), o = office([result, null]), { change, undo, view } = await import('../src/main/record.mjs');
+  const dir = recording(), o = office([result, heardTwice, null]), { change, undo, view } = await import('../src/main/record.mjs');
   o.jobs.add(dir);
-  await sleep(60);
+  for (let i = 0; i < 100 && o.jobs.now.step !== 'summary'; i++) await sleep(10);
   assert.equal(o.jobs.now.step, 'summary');
   assert.ok(o.jobs.settled(dir));
   change(dir, { edit: { op: 'name', who: '0', name: 'Zeynep' } }, 'tr');
@@ -440,16 +469,14 @@ test('a transcript made again: corrections survive another speaker and a joined 
   assert.deepEqual(sameVoices({ prints: { 0: [0.6, 0.8], 1: [0, 1] } }, { prints: { 0: [0, 1], 1: [1, 0.1] } }), { me: 'me', 1: '0', 0: '1' });
 });
 
-test('what is on the screen during a meeting: the draft gives way to the sentences that were written', () => {
+test('what is on the screen during a meeting: finished words, the ones that may change, a new line for each side and after a breath', () => {
   const s = spoken({ most: 3 }), w = (c, start, text) => ({ c, start, end: start + 0.4, text });
-  s.draft({ words: [w(1, 0, 'açtı'), w(1, 0.5, 'ama')], open: [w(0, 3, 'tamam')] });
-  assert.deepEqual(s.lines(), [{ c: 1, text: '', draft: 'açtı ama' }, { c: 0, text: '', draft: 'tamam' }]);
-  s.whisper({ reached: 2, said: [w(1, 0, 'Açtı'), w(1, 0.5, 'ama.'), w(0, 0.4, 'Hı.')] });
-  assert.deepEqual(s.lines(), [{ c: 1, text: 'Açtı ama.', draft: '' }, { c: 0, text: 'Hı.', draft: 'tamam' }]);
-  s.draft({ words: [w(0, 3, 'tamam')], open: [w(1, 5, 'süper')] });
-  assert.deepEqual(s.lines().at(-1), { c: 1, text: '', draft: 'süper' });
-  for (let i = 6; i < 12; i++) s.draft({ words: [w(i % 2, i, 'a')], open: [] });
+  s.hear({ words: [w(1, 0, 'açtı'), w(1, 0.5, 'ama')], open: [w(0, 3, 'tamam')] });
+  assert.deepEqual(s.lines(), [{ c: 1, text: 'açtı ama', draft: '' }, { c: 0, text: '', draft: 'tamam' }]);
+  s.hear({ words: [w(0, 3, 'tamam'), w(0, 3.5, 'uzun '.repeat(20).trim())], open: [w(0, 5, 'sonra')] });
+  assert.deepEqual(s.lines().map(l => [l.c, l.draft]), [[1, ''], [0, ''], [0, 'sonra']]);
+  for (let i = 6; i < 12; i++) s.hear({ words: [w(i % 2, i, 'a')], open: [] });
   assert.equal(s.lines().length, 3);
   s.clear();
-  assert.ok(s.lines().every(l => !l.draft));
+  assert.deepEqual(s.lines(), []);
 });

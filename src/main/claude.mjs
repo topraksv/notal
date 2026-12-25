@@ -1,25 +1,28 @@
-// The summary written by the person's own Claude. Notal offers the Claude app a small extension (src/claude); the person asks there, and what Claude hands
-// over arrives as "veri/claude.json".
+// The transcript corrected and the summary written by the person's own Claude. Notal offers the Claude app a small extension (src/claude); the person asks
+// there, and what Claude hands over arrives as "veri/claude-düzeltme.json" and "veri/claude.json".
 // Notal knows no account, no key and no password, and sends nothing itself.
 import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { cleanFound } from '../claude/found.mjs';
+import { VERSION, cleanFound } from '../claude/found.mjs';
+import { refused } from '../claude/heard.mjs';
 import { POWERSHELL } from '../detect/watcher.mjs';
-import { fileOf, has, listRecordings, readJson, writeInfo, writeJson } from './library.mjs';
+import { FILES, fileOf, has, inside, listRecordings, readJson, writeInfo, writeJson } from './library.mjs';
 import { markOf, merge } from './summary.mjs';
-import { load, newNotes, writeTexts } from './record.mjs';
+import { change, load, newNotes, writeTexts } from './record.mjs';
 import { corrected } from './corrections.mjs';
+import { sideBySide } from './second.mjs';
 
 const PARTS = path.join(import.meta.dirname, '../claude'), ICON = path.join(import.meta.dirname, '../shared/brand/notal.png');
 const manifest = env => ({
-  manifest_version: '0.3', name: 'notal', display_name: 'Notal', version: '1.0.0',
-  description: 'Notal ile kaydettiğin toplantıları Claude özetler, özet Notal’a yazılır.', author: { name: 'Notal' }, icon: 'notal.png',
+  manifest_version: '0.3', name: 'notal', display_name: 'Notal', version: VERSION,
+  description: 'Notal ile kaydettiğin toplantıların transcript’ini Claude düzeltir ve özetler, sonuç Notal’a yazılır.', author: { name: 'Notal' }, icon: 'notal.png',
   server: { type: 'node', entry_point: 'server.mjs', mcp_config: { command: 'node', args: ['${__dirname}/server.mjs'], env } },
   tools: [
     { name: 'list_meetings', description: 'Toplantıları listeler' }, { name: 'read_meeting', description: 'Bir toplantının transcript’ini okur' },
+    { name: 'save_corrections', description: 'Yanlış duyulan cümlelerin doğrusunu Notal’a kaydeder' },
     { name: 'save_notes', description: 'Özeti Notal’a kaydeder' },
   ],
   compatibility: { platforms: ['win32'] },
@@ -30,11 +33,11 @@ export async function makeExtension(folder, env) {
   const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'notal-')),
     zip = path.join(stage, 'notal.zip'),
     to = path.join(folder, 'Notal.mcpb'),
-    files = ['manifest.json', 'server.mjs', 'found.mjs', 'notal.png'];
+    parts = ['server.mjs', 'found.mjs', 'heard.mjs'], files = ['manifest.json', ...parts, 'notal.png'];
   try {
     fs.writeFileSync(path.join(stage, files[0]), JSON.stringify(manifest(env), null, 2));
-    for (const f of [files[1], files[2]]) fs.copyFileSync(path.join(PARTS, f), path.join(stage, f));
-    fs.copyFileSync(ICON, path.join(stage, files[3]));
+    for (const f of parts) fs.copyFileSync(path.join(PARTS, f), path.join(stage, f));
+    fs.copyFileSync(ICON, path.join(stage, files.at(-1)));
     await promisify(execFile)(
       path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), ['-a', '-c', '-f', zip, '-C', stage, ...files], { windowsHide: true },
     );
@@ -50,17 +53,18 @@ export async function makeExtension(folder, env) {
 const local = (...p) => path.join(process.env.LOCALAPPDATA ?? '', ...p), alias = () => local('Microsoft', 'WindowsApps', 'claude-desktop.exe');
 const usual = () => [local('Packages', 'Claude_pzs8sxrjxfjjc', 'LocalCache', 'Roaming', 'Claude'), path.join(process.env.APPDATA ?? '', 'Claude')];
 
-// at: the folder of a profile, null for the usual one.
-export function isLinked(at) {
-  return (at ? [at] : usual()).some(dir => {
-    const all = path.join(dir, 'Claude Extensions');
+// Which version of the extension is there, or null. at: the folder of a profile, null for the usual one.
+function installed(at) {
+  for (const dir of at ? [at] : usual()) for (const id of inside(path.join(dir, 'Claude Extensions'))) {
     try {
-      return fs.readdirSync(all).some(id => {
-        try { return JSON.parse(fs.readFileSync(path.join(all, id, 'manifest.json'), 'utf8')).name === 'notal'; } catch { return false; }
-      });
-    } catch { return false; }
-  });
+      const m = JSON.parse(fs.readFileSync(path.join(dir, 'Claude Extensions', id, 'manifest.json'), 'utf8'));
+      if (m.name === 'notal') return m.version ?? '0';
+    } catch { /* another kind of extension */ }
+  }
+  return null;
 }
+export const isLinked = at => installed(at) === VERSION;
+export const isOutdated = at => ![null, VERSION].includes(installed(at));
 
 // The profiles in the command lines of what is running. Claude Code's own processes have the same name and live elsewhere.
 export const profilesIn = lines => [...new Set(lines.filter(l => /\\(WindowsApps|AnthropicClaude)\\/i.test(l) && !/--type=/.test(l)).map(l => {
@@ -78,8 +82,8 @@ async function open() {
 
 // known: the profile used last time.
 export async function findClaude(known = null, running = open) {
-  const now = await running(), all = [...new Set([...now, known, null])], at = all.find(isLinked);
-  return { at: at === undefined ? all[0] : at, linked: at !== undefined };
+  const now = await running(), all = [...new Set([...now, known, null])], at = [isLinked, installed, () => true].map(is => all.find(is)).find(x => x !== undefined);
+  return { at, linked: isLinked(at), outdated: isOutdated(at) };
 }
 
 // Hands the app a file or a link, as a double click would. False when it is not on this computer.
@@ -91,13 +95,31 @@ export const launch = (at, what) => new Promise(done => {
 
 // A new conversation in the Claude app with the request already written. The person reads it and sends it.
 const REQUEST = {
-  tr: id => `Notal uzantısıyla “${id}” toplantısını oku; özetini, kararlarını ve aksiyonlarını çıkarıp Notal’a kaydet.`,
-  en: id => `Read the meeting “${id}” with the Notal extension, write its summary, decisions and action items, and save them to Notal.`,
+  tr: id => `Notal uzantısıyla “${id}” toplantısını oku. Yanlış duyulan yerleri düzelt, sonra özetini, kararlarını ve aksiyonlarını çıkar. Hepsini Notal’a kaydet.`,
+  en: id => `Read the meeting “${id}” with the Notal extension. Correct what was misheard, then write its summary, decisions and action items. Save all of it to Notal.`,
 };
 export const requestLink = (id, lang) => `claude://claude.ai/new?q=${encodeURIComponent(REQUEST[lang](id))}`;
 
+// What Claude corrected. Every sentence is checked here again, against the text as it stands now: the file could come from anywhere.
+function takeFixes(dir, lang, terms) {
+  const given = readJson(dir, 'fixes')?.fixes, { machine, edits } = load(dir);
+  fs.rmSync(fileOf(dir, 'fixes'), { force: true });
+  if (!Array.isArray(given) || !machine) return false;
+  const lines = new Map(sideBySide(corrected(machine, edits), readJson(dir, 'second', [])).map(l => [l.n, l]));
+  const fixes = given.flatMap(f => {
+    const l = lines.get(f?.n), text = typeof f?.text === 'string' ? f.text.replace(/\s+/g, ' ').trim() : '';
+    if (!l || f.old !== l.text || text === l.text || refused(text, l, terms)) return [];
+    lines.delete(f.n);
+    return [{ op: 'text', by: 'claude', c: l.c, start: l.start, end: l.end, was: l.who, old: l.text, text }];
+  });
+  if (!fixes.length) return false;
+  change(dir, { fixes }, lang);
+  writeTexts(dir, lang); // Claude may read on at once
+  writeInfo(dir, { fixed: Date.now() });
+  return true;
+}
 // What Claude left for a recording becomes its summary; the user's own changes stay.
-export function take(dir, lang) {
+function takeNotes(dir, lang) {
   const found = cleanFound(readJson(dir, 'claude')), { machine, edits, notes } = load(dir);
   fs.rmSync(fileOf(dir, 'claude'), { force: true });
   if (!found || !machine) return false;
@@ -108,21 +130,26 @@ export function take(dir, lang) {
   writeInfo(dir, { claude: Date.now(), wanted: false, error: null });
   return true;
 }
+export function take(dir, lang, terms = '') {
+  const fixed = has(dir, 'fixes') && takeFixes(dir, lang, terms); // first: the notes were written from the corrected text
+  return has(dir, 'claude') && takeNotes(dir, lang) || fixed;
+}
 
-// busy(dir): something else is writing there; it is looked at again after that. Returns the folders with a new summary.
-export const takeAll = (root, lang, busy) => listRecordings(root).map(r => path.join(root, r.id))
-  .filter(dir => has(dir, 'claude') && !busy(dir))
+// busy(dir): something else is writing there; it is looked at again after that. Returns the folders with something new.
+export const takeAll = (root, { lang, terms }, busy) => listRecordings(root).map(r => path.join(root, r.id))
+  .filter(dir => (has(dir, 'claude') || has(dir, 'fixes')) && !busy(dir))
   .filter(dir => {
-    try { return take(dir, lang); } catch { return false; }
+    try { return take(dir, lang, terms); } catch { return false; }
   });
 
 // Calls back shortly after Claude has written into the recordings folder.
 export function watchFolder(root, onNew) {
+  const ours = [FILES.claude, FILES.fixes].map(f => path.basename(f));
   let timer = null;
   try {
     fs.mkdirSync(root, { recursive: true });
     const w = fs.watch(root, { recursive: true }, (_, f) => {
-      if (f && path.basename(f) === 'claude.json') { clearTimeout(timer); timer = setTimeout(onNew, 200); }
+      if (f && ours.includes(path.basename(f))) { clearTimeout(timer); timer = setTimeout(onNew, 200); }
     });
     w.on('error', () => w.close());
     return () => { clearTimeout(timer); w.close(); };

@@ -20,8 +20,7 @@ export function prepare(options) {
   return e;
 }
 
-// Returns { done, post, listen, stop }. done: the result, or an error when the process ends, hangs or reports one. listen: somebody else wants to hear
-// about it from now on.
+// Returns { done, post, stop }. done: the result, or an error when the process ends, hangs or reports one.
 export function startEngine(task, job, options = {}) {
   const on = { onProgress() {}, onOpening() {}, onState() {}, onLog() {}, ...options };
   const child = utilityProcess.fork(path.join(import.meta.dirname, 'worker.mjs'), [], { serviceName: 'Notal modelleri', stdio: 'pipe' });
@@ -46,7 +45,6 @@ export function startEngine(task, job, options = {}) {
   done.catch(() => {}); // the caller may only look at it later
   return {
     done,
-    listen: more => Object.assign(on, more),
     post: m => { try { child.postMessage(m); } catch { /* already gone */ } },
     stop: () => end(new Error('stopped')),
   };

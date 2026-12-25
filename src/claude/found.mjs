@@ -1,4 +1,5 @@
 // A summary as Claude hands it over, made safe to keep. Used by the extension, which tells Claude what is wrong, and by the app, which trusts no file.
+export const VERSION = '1.1.0'; // of the extension: another one is offered again
 export const KINDS = ['task', 'decision', 'open'];
 const text = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : ''), seconds = v => (Number.isFinite(v) && v >= 0 ? v : null);
 const isDay = d => /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d);
@@ -16,7 +17,7 @@ export function cleanFound(raw) {
 
 // What Claude sent, with line numbers, as { found } or { problems } it can correct.
 export function fromLines(raw, lines) {
-  const problems = [], at = (n, where) => { const l = lines[n - 1]; if (!l) problems.push(`${where}: there is no line ${n}`); return l?.at; };
+  const problems = [], at = (n, where) => { const l = lines.find(x => x.n === n); if (!l) problems.push(`${where}: there is no line ${n}`); return l?.at; };
   if (!text(raw?.overview, 1)) problems.push('overview is empty');
   const items = (raw?.items ?? []).map((i, n) => {
     const where = `items[${n}]`;

@@ -10,14 +10,14 @@ import { carry, cased, corrected, respell, sameVoices } from './corrections.mjs'
 import { labels } from './known.mjs';
 
 // free memory a model is started with, and below which it is ended before the computer begins to crawl
-const GB = 2 ** 30, NEED = { transcribe: 3 * GB, summarize: 6 * GB }, FLOOR = GB, PATIENCE = 600;
+const GB = 2 ** 30, NEED = { transcribe: 3 * GB, second: 2 * GB, summarize: 6 * GB }, FLOOR = GB, PATIENCE = 600;
 
 // Where the bar of a step begins and what it does until the model speaks up for the first time.
 const begin = step => ({
   progress: 0, ...(step === 'keep' ? { next: 0.9, ms: 6000 } : { next: 0.06, ms: 9000 }), told: Date.now(), base: null, since: Date.now(),
 });
 
-// How sure the speech model was of a sentence, 0 to 1. The summary takes no decision and no task from a sentence it hardly understood.
+// How sure the speech model was of a sentence, 0 to 1. The summary leaves out what it hardly understood.
 const sureOf = words => (words?.length ? { sure: +(words.reduce((s, w) => s + w[3], 0) / words.length).toFixed(2) } : {});
 
 export class Jobs {
@@ -43,25 +43,25 @@ export class Jobs {
     }
   }
 
-  // running: the engine that has been listening since the meeting began. facts: settles once name, people and chat are known.
-  add(dir, wanted = left(dir) ?? ALL, running = null, facts = null) {
-    if (this.touches(dir)) return running?.stop();
-    const steps = wanted.filter(s => s === 'restore' || ALL.includes(s)), job = { dir, steps, running, facts }; // what is left comes from a file
+  // facts: settles once name, people and chat are known.
+  add(dir, wanted = left(dir) ?? ALL, facts = null) {
+    if (this.touches(dir)) return;
+    const steps = wanted.filter(s => s === 'restore' || ALL.includes(s)), at = steps.indexOf('transcript') + 1; // what is left comes from a file
+    if (at && !steps.includes('second')) steps.splice(at, 0, 'second'); // begun by an earlier Notal
     writeInfo(dir, { todo: steps });
-    if (running) this.queue.unshift(job); else this.queue.push(job);
+    this.queue.push({ dir, steps, facts });
     this.next();
   }
 
   waiting(dir) { return this.queue.some(j => j.dir === dir); }
   touches(dir) { return this.now?.dir === dir || this.waiting(dir); }
-  // While the transcript is in the making there is nothing to correct; while the summary is, there is.
-  settled(dir) { return !this.waiting(dir) && (this.now?.dir !== dir || ['summary', 'keep'].includes(this.now.step)); }
+  // While the transcript is in the making there is nothing to correct; after that there is.
+  settled(dir) { return !this.waiting(dir) && (this.now?.dir !== dir || ['second', 'summary', 'keep'].includes(this.now.step)); }
   idle = async () => { while (this.busy() && !this.now?.dropped) await wait(1000); this.go(); };
   go() { if (this.now?.dropped) throw new Error('dropped'); }
 
   // The recording is being deleted: its job ends, and the files are free when this returns.
   async drop(dir) {
-    for (const j of this.queue.filter(x => x.dir === dir)) j.running?.stop();
     this.queue = this.queue.filter(j => j.dir !== dir);
     const mine = this.now;
     if (mine?.dir !== dir) return;
@@ -72,24 +72,23 @@ export class Jobs {
 
   async next() {
     if (this.now || !this.queue.length) return;
-    let { dir, steps, running, facts } = this.queue.shift();
+    let { dir, steps, facts } = this.queue.shift();
     this.now = { dir, step: steps[0], ...begin(steps[0]), engine: null, facts };
     this.onChange();
     try {
       writeInfo(dir, { tries: (readInfo(dir).tries ?? 0) + 1 });
       for (const [i, step] of steps.entries()) {
-        if (!running) await this.idle();
+        await this.idle();
         Object.assign(this.now, { step, ...begin(step) });
         this.onChange();
-        await this[step](dir, running);
-        running = null;
+        await this[step](dir);
         if (step === 'transcript') this.now.dir = dir = await this.onNamed(dir);
         this.go();
         writeInfo(dir, { todo: steps.slice(i + 1) });
         this.onChange();
       }
       writeInfo(dir, { error: null, todo: [] });
-      if (steps.includes('transcript')) this.onDone(dir);
+      if (steps.includes('transcript') || steps.includes('second')) this.onDone(dir);
     } catch (e) {
       if (this.quitting) return;
       if (!this.now.dropped) this.log(`job ${e.stack}`);
@@ -139,15 +138,13 @@ export class Jobs {
 
   // Runs a model. When a recording begins or memory runs short it gives way and starts again afterwards; the steps already done are kept. A graphics driver
   // that fails gets no second chance: then the processor does the work.
-  async run(task, job, running = null) {
-    const devices = [undefined, 'CPU'], options = { onProgress: this.progress, onOpening: this.opening, onLog: text => this.log(text) };
-    let on = running, need = NEED[task], last;
-    running?.listen?.(options);
-    while (on || devices.length) {
-      if (!on) { await this.space(need); if (this.now) this.now.base = null; } // it goes on where an earlier one was: the time left is measured from there
-      const place = task === 'transcribe' && (devices[0] || this.calm()) ? { device: 'CPU', stay: true } : { device: devices[0] },
-        mine = on ?? this.engine(task, { ...job, ...place }, options),
-        own = mine !== running;
+  async run(task, job) {
+    const devices = task === 'second' ? ['CPU'] : [undefined, 'CPU'], options = { onProgress: this.progress, onOpening: this.opening, onLog: text => this.log(text) };
+    let need = NEED[task], last;
+    while (devices.length) {
+      await this.space(need);
+      if (this.now) this.now.base = null; // it goes on where an earlier one was: the time left is measured from there
+      const mine = this.engine(task, { ...job, device: task === 'transcribe' && this.calm() ? 'CPU' : devices[0] }, options);
       let gaveWay = false;
       if (this.now) this.now.engine = mine;
       const watch = setInterval(() => {
@@ -157,15 +154,14 @@ export class Jobs {
         if (short || this.busy()) { gaveWay = true; mine.stop(); }
       }, 1000);
       try { return await mine.done; }
-      catch (e) { if (this.quitting || this.now?.dropped) throw e; if (!gaveWay) { last = e; this.log(`${task} ${own ? devices.shift() ?? 'default' : 'live'}: ${e.message}`); } }
+      catch (e) { if (this.quitting || this.now?.dropped) throw e; if (!gaveWay) { last = e; this.log(`${task} ${devices.shift() ?? 'default'}: ${e.message}`); } }
       finally { clearInterval(watch); this.opening(false); if (this.now) this.now.engine = null; }
-      on = null;
       await this.idle();
     }
     throw last;
   }
 
-  // What the speech model should know: names and words of this meeting. The same when it runs during the meeting, so that it can go on where it was.
+  // What the speech model should know: names and words of this meeting.
   hearing(dir) {
     const info = readInfo(dir),
       s = this.settings(),
@@ -179,9 +175,9 @@ export class Jobs {
 
   async restore(dir) { await this.sound.restore(dir); fs.rmSync(fileOf(dir, 'steps'), { force: true }); }
 
-  async transcript(dir, running) {
+  async transcript(dir) {
     if (!has(dir, 'sound')) return;
-    const { phrases, prints, alone } = await this.run('transcribe', this.hearing(dir), running);
+    const { phrases, prints, alone } = await this.run('transcribe', this.hearing(dir));
     await this.now?.facts;
     const info = readInfo(dir),
       { me, room, ...words } = this.names(),
@@ -203,10 +199,20 @@ export class Jobs {
     writeJson(dir, 'edits', before ? carry(before, edits, machine) : []);
     if (before && notes) writeJson(dir, 'notes', follow(notes, sameVoices(before, machine), corrected(before, edits).names));
     writeJson(dir, 'machine', machine);
+    writeInfo(dir, { fixed: null });
     forget(dir);
     writeTexts(dir, this.settings().lang);
     if (alone >= 60 && !info.added) this.learn(prints.me);
     fs.rmSync(fileOf(dir, 'steps'), { force: true });
+  }
+
+  // What the light model hears in the whole recording. It is for Claude, who corrects the transcript with it; without it everything else goes on.
+  async second(dir) {
+    if (load(dir).machine?.language !== 'tr' || !has(dir, 'sound')) return; // it knows no other language
+    try {
+      writeJson(dir, 'second', await this.run('second', { pcm: fileOf(dir, 'sound') }));
+      writeTexts(dir, this.settings().lang);
+    } catch (e) { if (this.quitting || this.now?.dropped) throw e; this.log(`second ${e.message}`); }
   }
 
   async summary(dir) {

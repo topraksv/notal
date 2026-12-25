@@ -5,7 +5,10 @@ import path from 'node:path';
 export const FILES = {
   video: 'kayıt.mp4', transcript: 'transcript.md', summary: 'özet.md', chat: 'chat.md', info: 'bilgi.json',
   sound: 'ses.pcm', // samples as they were recorded; only until the texts exist
-  kept: 'veri/ses.webm', steps: 'veri/adımlar.jsonl', machine: 'veri/transcript.json', edits: 'veri/düzeltmeler.json', notes: 'veri/özet.json', talk: 'veri/chat.json', claude: 'veri/claude.json',
+  kept: 'veri/ses.webm', steps: 'veri/adımlar.jsonl', machine: 'veri/transcript.json', edits: 'veri/düzeltmeler.json', notes: 'veri/özet.json', talk: 'veri/chat.json',
+  second: 'veri/ikinci.json',   // what the light model heard
+  lines: 'veri/satırlar.json',  // both next to each other, for Claude to read; what it hands back:
+  fixes: 'veri/claude-düzeltme.json', claude: 'veri/claude.json',
 };
 export const fileOf = (dir, f) => path.join(dir, FILES[f]);
 export const has = (dir, f) => fs.existsSync(fileOf(dir, f));
@@ -36,9 +39,9 @@ export function listRecordings(root) {
   return inside(root, { withFileTypes: true }).filter(d => d.isDirectory()).flatMap(({ name: id }) => {
     const dir = path.join(root, id), there = new Set(inside(dir)), is = f => there.has(FILES[f]);
     if (!is('video') && !is('transcript')) return [];
-    const info = readInfo(dir), { name = id, seconds = null, app = null, speech = null, claude = null, videoEnd = null, error = null } = info;
+    const info = readInfo(dir), { name = id, seconds = null, app = null, speech = null, claude = null, fixed = null, videoEnd = null, error = null } = info;
     return {
-      id, name, start: info.start ?? fs.statSync(fileOf(dir, is('video') ? 'video' : 'transcript')).birthtime.toISOString(), seconds, app, speech, claude,
+      id, name, start: info.start ?? fs.statSync(fileOf(dir, is('video') ? 'video' : 'transcript')).birthtime.toISOString(), seconds, app, speech, claude, fixed,
       videoEnd, error, transcript: is('transcript'), summary: is('summary'), chat: is('chat'), video: is('video'), todo: Boolean(left(dir, info)),
     };
   }).sort((a, b) => b.start.localeCompare(a.start));
@@ -50,7 +53,7 @@ export function recordingDir(root, id) {
   return path.basename(String(id)) === id && (has(dir, 'video') || has(dir, 'transcript')) ? dir : null;
 }
 
-export const ALL = ['transcript', 'summary', 'keep'];
+export const ALL = ['transcript', 'second', 'summary', 'keep'];
 // What is still to be done with a recording; null when nothing is.
 export function left(dir, { todo } = readInfo(dir)) {
   if (todo) return todo.length ? todo : null;

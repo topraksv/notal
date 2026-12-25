@@ -6,10 +6,10 @@ import { STEP } from './people.mjs';
 
 // Voices of overlapping ten-second windows -> stretches of speech [from, to] in seconds.
 const BRIDGE = 0.25, SHORT = 0.2, PAD = 0.12; // seconds: a pause that is none, a click, and what is added at both ends
-export function speech(windows, { from = 0, ended = true } = {}) {
+export function speech(windows, { from = 0 } = {}) {
   const spans = [], n = windows.length;
   windows.forEach((w, i) => {
-    const lo = i ? w.start + 2.5 : w.start, hi = i < n - 1 ? windows[i + 1].start + 2.5 : ended ? Infinity : w.start + 7.5;
+    const lo = i ? w.start + 2.5 : w.start, hi = i < n - 1 ? windows[i + 1].start + 2.5 : Infinity;
     for (const v of w.voices) for (const [a, b] of v.runs) {
       const s = Math.max(lo, w.start + a * STEP), e = Math.min(hi, w.start + b * STEP);
       if (e > s) spans.push([s, e]);
@@ -27,13 +27,10 @@ export function speech(windows, { from = 0, ended = true } = {}) {
   return list.filter(([, b]) => b > from + 0.05).map(([a, b]) => [Math.max(a, from), b]);
 }
 
-// The next window, or null when it is better to wait for more. live: do not wait for a full window, the meeting is still running.
-export function nextWindow(list, settled, { live = false, max = 28, gap = 0.6, good = 16, enough = 11, patience = 16 } = {}) {
-  const ready = []; let next = settled; // next: where the talk goes on that is not finished yet
-  for (const [a, b, c] of list) {
-    if (b + 0.4 > settled) { next = a; if (settled - a > max) ready.push([a, a + max, c]); break; }
-    for (let s = a; s < b - 0.05; s += max) ready.push([s, Math.min(b, s + max), c]);
-  }
+// The next window, or null when nothing is left.
+export function nextWindow(list, { max = 28, gap = 0.6, good = 16 } = {}) {
+  const ready = [];
+  for (const [a, b, c] of list) for (let s = a; s < b - 0.05; s += max) ready.push([s, Math.min(b, s + max), c]);
   if (!ready.length) return null;
   const quiet = i => Math.max(0, ready[i][0] - Math.max(...ready.slice(Math.max(0, i - 6), i).map(r => r[1]))); // nobody speaks before piece i for so long
   let length = 0, n = 0, full = false; const cuts = [];
@@ -42,10 +39,6 @@ export function nextWindow(list, settled, { live = false, max = 28, gap = 0.6, g
     if (n && (length + add > max || quiet(n) > 30)) { full = true; break; }
     if (n && length > good) cuts.push([quiet(n), n]);
     length += add;
-  }
-  if (!full && settled !== Infinity && length < max - 1) {
-    const since = next - Math.max(...ready.map(r => r[1]));
-    if (!(live && ((length >= enough && since >= 0.6) || settled - ready[0][0] > patience))) return null;
   }
   const after = pause => ready[n] ? quiet(n) : pause; // when cut in the middle of a talk, end at the longest pause so that sentences stay whole
   if (full && cuts.length && after(0) < 0.5) { const best = cuts.reduce((a, b) => b[0] > a[0] + 0.05 ? b : a); if (best[0] > after(0) + 0.1) n = best[1]; }
@@ -67,8 +60,7 @@ export function shape(pieces, gap = 0.6) {
 
 // Speech nothing was written for, { from, to, c, tried }: heard again packed anew, a different neighbourhood often helps. What stays empty and is long gets
 // one more try by itself.
-// idle: only with enough of it to fill a window.
-export function nextHoles(holes, idle = false) {
+export function nextHoles(holes) {
   const pack = [];
   let length = 0;
   for (const h of holes.filter(h => !h.tried && h.to - h.from >= 2.5).sort((a, b) => a.from - b.from)) {
@@ -77,7 +69,7 @@ export function nextHoles(holes, idle = false) {
     pack.push(h);
     length += more;
   }
-  if (pack.length && (!idle || length >= 16)) return { pack, tried: 1 };
+  if (pack.length) return { pack, tried: 1 };
   const alone = holes.find(h => h.tried === 1 && h.to - h.from >= 4);
   return alone ? { pack: [alone], tried: 2 } : null;
 }

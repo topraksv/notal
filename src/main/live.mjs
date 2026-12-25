@@ -1,88 +1,85 @@
-// The transcript grows while the meeting is recorded, so that only its last seconds are left to do when the meeting ends.
-// It must never be felt: it waits when pictures of the recording are lost, when memory is short or the battery is low, and what it leaves is done after the
-// meeting.
+// The light model that writes along on the screen while a meeting is recorded. The transcript itself is made after the meeting: a large model next to a
+// running meeting costs pictures, and then the whole screen stutters. This one must never be felt either: it rests when pictures of the recording are lost
+// or nobody can see it, and ends when that happens again or memory is short.
 import os from 'node:os';
 
 const WARMUP = 8000, REST = 60000, GB = 2 ** 30;
 
-// start(options) -> { done, post, stop }. samples(): how much sound is on disk. power(): false when the battery is nearly empty. every: ms between two
-// looks at the sound. patience: how often pictures may be lost before it gives up. begin, keep: free memory to begin with, and to go on with.
+// start(options) -> { done, post, stop }. samples(): how much sound is on disk. wanted(): false while nobody looks or the battery is nearly empty. onEnd():
+// it has given up for this recording. every: ms between two looks at the sound. begin, keep: free memory to begin with, and to go on with.
 export function goLive({
-  start, samples, power = () => true, onChange = () => {}, onState = () => {}, every = 2000, patience = 5, begin = 4 * GB, keep = 2 * GB, now = Date.now,
+  start, samples, wanted = () => true, onState = () => {}, onEnd = () => {}, every = 1500, begin = 3.5 * GB, keep = 3 * GB, now = Date.now,
   free = os.freemem, log = () => {},
 }) {
   const born = now();
-  let engine = null, failed = 0, resting = 0, strains = 0, over = false, paused = null, state = { at: null, later: false };
-  const tell = patch => { const next = { ...state, ...patch }; if (JSON.stringify(next) === JSON.stringify(state)) return; state = next; onChange(state); };
-  const drop = () => { engine?.stop(); engine = null; tell({ later: true }); };
+  let engine = null, failed = false, strained = false, resting = 0, over = false, paused = null;
+  const end = () => { if (over) return; over = true; clearInterval(timer); engine?.stop(); engine = null; onEnd(); };
 
   function tick() {
-    if (over || state.later) return;
+    if (over) return;
     const t = now();
     if (!engine) {
-      if (t - born < WARMUP || t < resting || !power()) return;
-      if (free() < begin) { if (t - born > 60000) tell({ later: true }); return; }
-      const mine = engine = start({ onState: s => { if (engine !== mine) return; if ('written' in s) tell({ at: s.written }); onState(s); } });
+      if (t - born < WARMUP || t < resting || !wanted()) return;
+      if (free() < begin) { if (t - born > 60000) end(); return; }
+      const mine = engine = start({ onState: s => { if (engine === mine) onState(s); } });
       paused = null;
       mine.done.catch(e => {
         if (engine !== mine || over) return;
         engine = null;
         log(`live ${e.message}`);
-        if (++failed > 1) tell({ later: true }); else resting = now() + 10000;
+        if (failed) end();
+        failed = true;
+        resting = now() + 10000;
       });
     }
-    if (free() < keep) return drop();
-    const wait = t < resting || !power();
+    if (free() < keep) return end();
+    const wait = t < resting || !wanted();
     if (wait !== paused) engine.post({ pause: paused = wait });
     engine.post({ written: samples() });
   }
   const timer = setInterval(tick, every);
 
   return {
-    tick, state: () => state,
-    // Pictures were lost. Once can be anything; again and again means this computer cannot do both. Returns whether there was something to stop.
+    tick,
+    // Pictures were lost. Once can be anything; twice means this computer cannot do both.
     strain() {
-      if (over || !engine || now() < resting) return false;
+      if (over || !engine || now() < resting) return;
+      if (strained) return end();
+      strained = true;
       resting = now() + REST;
-      if (++strains > patience) drop(); else tick();
-      return true;
-    },
-    // The meeting is over: gives the running engine to whoever wants the result, or null. It may take all the power now, unless a meeting goes on (stay).
-    // Whoever closes the sound file tells it where the sound ends.
-    finish(stay = false) {
-      const e = engine;
-      over = true;
-      clearInterval(timer);
-      engine = null;
-      e?.post({ pause: false, stay });
-      return e;
+      tick();
     },
     cancel() { over = true; clearInterval(timer); engine?.stop(); engine = null; },
   };
 }
 
-// What the recording screen shows: the sentences Whisper has written, and after them the draft of what it has not written yet.
-// lines(): [{ c, text, draft }], c being the side that speaks.
-export function spoken({ most = 40 } = {}) {
-  let said = [], at = 0, words = [], open = [];
-  // one side's words -> sentences, so that two people who talk at once do not cut each other's lines
-  const sentences = c => said.filter(w => w.c === c).sort((a, b) => a.start - b.start).reduce((out, w) => {
-    const l = out.at(-1);
-    if (l && w.start - l.end < 1 && !/[.?!…]$/.test(l.text)) { l.text += ` ${w.text}`; l.end = w.end; } else out.push({ c, start: w.start, end: w.end, text: w.text });
-    return out;
-  }, []);
+// Whether to suggest a headset. The microphone has to hear the loudspeaker in three looks, a while apart; three looks without it take the hint back.
+export function headset({ every = 20000, now = Date.now } = {}) {
+  let looked = -Infinity, n = 0, on = false;
+  return echo => {
+    if (now() - looked < every) return on;
+    looked = now();
+    n = Math.max(0, Math.min(3, n + (echo ? 1 : -1)));
+    if (n === 3 || !n) on = n > 0;
+    return on;
+  };
+}
+
+// What the recording screen shows of the last two minutes. lines(): [{ c, text, draft }], c being the side that speaks, draft the words that may still change.
+export function spoken({ most = 40, back = 120 } = {}) {
+  let words = [], open = [];
   return {
-    whisper(s) { said = s.said; at = s.reached; words = words.filter(w => w.end > at); },
-    // Whisper may be resting or have given up: then the draft of the last two minutes stands alone
-    draft(s) { words.push(...s.words); open = s.open; const end = words.at(-1)?.end ?? 0; words = words.filter(w => w.end > end - 120); },
-    clear() { words = []; open = []; }, // the draft has ended: old words must not look like new ones
+    hear(s) { words.push(...s.words); open = s.open; const end = words.at(-1)?.end ?? 0; words = words.filter(w => w.end > end - back); },
+    clear() { words = []; open = []; },
     lines() {
-      const out = [], add = (c, key, text) => {
-        if (out.at(-1)?.c !== c) out.push({ c, text: '', draft: '' });
-        out.at(-1)[key] += (out.at(-1)[key] && ' ') + text;
-      };
-      for (const s of [...sentences(0), ...sentences(1)].sort((a, b) => a.start - b.start)) add(s.c, 'text', s.text);
-      for (const w of [...words, ...open]) if ((w.start + w.end) / 2 > at) add(w.c, 'draft', w.text);
+      const out = [];
+      let last = null;
+      for (const [key, list] of [['text', words], ['draft', open]]) for (const w of list) {
+        // the model knows no full stops: a long speech gets a new line where somebody took a breath
+        if (last?.c !== w.c || w.start - last.end > 0.8 && out.at(-1).text.length > 90) out.push({ c: w.c, text: '', draft: '' });
+        out.at(-1)[key] += (out.at(-1)[key] && ' ') + w.text;
+        last = w;
+      }
       return out.slice(-most);
     },
   };

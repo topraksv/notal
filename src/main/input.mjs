@@ -10,7 +10,7 @@ export function cleanEdit(e) {
   if (e.op === 'same') return { op: 'same', who: String(e.who), as: String(e.as) };
   if (!Number.isFinite(at.start) || !Number.isFinite(at.end)) throw new Error('edit');
   if (e.op === 'who') return { op: 'who', ...at, who: String(e.who), ...(e.name ? { name: clean(e.name) } : {}) };
-  if (e.op === 'text' && e.old) return { op: 'text', ...at, old: line(e.old), text: line(e.text) };
+  if (e.op === 'text' && e.old) return { op: 'text', ...at, old: line(e.old), text: line(e.text), ...(e.by === 'back' ? { by: 'back' } : {}) };
   throw new Error('edit');
 }
 
