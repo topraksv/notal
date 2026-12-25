@@ -295,6 +295,21 @@ test('the engine that listened live gives the transcript; name and folder follow
   assert.ok(has(to, 'summary') && has(to, 'kept') && !fs.existsSync(dir));
   assert.ok(o.calls[0].job.people.includes('Can Er'));
 });
+test('a recording is deleted in the middle of its job: the model stops, nothing is written, the next one goes on', async () => {
+  const dir = recording(), next = recording(), waiting = recording(), o = office([]);
+  for (const d of [dir, next, waiting]) o.jobs.add(d);
+  await sleep(20);
+  await o.jobs.drop(waiting);
+  await o.jobs.drop(dir);
+  assert.ok(!o.jobs.touches(dir) && !o.jobs.touches(waiting) && o.jobs.touches(next));
+  await assert.rejects(o.calls[0].done, /stopped/);
+  const { error } = JSON.parse(fs.readFileSync(fileOf(dir, 'info'), 'utf8'));
+  assert.ok(!error && !has(dir, 'transcript'));
+  await sleep(20);
+  assert.deepEqual(o.calls.map(c => c.task), ['transcribe', 'transcribe']); // no second try on the processor
+  await o.jobs.drop(next);
+  assert.equal(o.jobs.now, null);
+});
 test('graphics fail: the processor does it. Everything fails: the error is kept and the sound too', () => quiet(async () => {
   const dir = recording(), o = office([new Error('gpu'), result, found()]);
   o.jobs.add(dir);

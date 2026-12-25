@@ -56,7 +56,19 @@ export class Jobs {
   touches(dir) { return this.now?.dir === dir || this.waiting(dir); }
   // While the transcript is in the making there is nothing to correct; while the summary is, there is.
   settled(dir) { return !this.waiting(dir) && (this.now?.dir !== dir || ['summary', 'keep'].includes(this.now.step)); }
-  idle = async () => { while (this.busy()) await wait(1000); };
+  idle = async () => { while (this.busy() && !this.now?.dropped) await wait(1000); this.go(); };
+  go() { if (this.now?.dropped) throw new Error('dropped'); }
+
+  // The recording is being deleted: its job ends, and the files are free when this returns.
+  async drop(dir) {
+    for (const j of this.queue.filter(x => x.dir === dir)) j.running?.stop();
+    this.queue = this.queue.filter(j => j.dir !== dir);
+    const mine = this.now;
+    if (mine?.dir !== dir) return;
+    mine.dropped = true;
+    mine.engine?.stop();
+    while (this.now === mine) await wait(50);
+  }
 
   async next() {
     if (this.now || !this.queue.length) return;
@@ -72,6 +84,7 @@ export class Jobs {
         await this[step](dir, running);
         running = null;
         if (step === 'transcript') this.now.dir = dir = await this.onNamed(dir);
+        this.go();
         writeInfo(dir, { todo: steps.slice(i + 1) });
         this.onChange();
       }
@@ -79,8 +92,8 @@ export class Jobs {
       if (steps.includes('transcript')) this.onDone(dir);
     } catch (e) {
       if (this.quitting) return;
-      this.log(`job ${e.stack}`);
-      if (!fs.existsSync(dir)) this.onLost();
+      if (!this.now.dropped) this.log(`job ${e.stack}`);
+      if (this.now.dropped) { /* nothing is left to be done */ } else if (!fs.existsSync(dir)) this.onLost();
       else try { writeInfo(dir, { error: String(e.message).split('\n')[0].slice(0, 300) }); } catch { /* folder removed meanwhile */ }
     }
     this.now = null;
@@ -95,6 +108,7 @@ export class Jobs {
     this.log(`memory: ${(this.free() / GB).toFixed(1)} GB free`);
     tell(true);
     for (let seconds = 0; this.free() < need; seconds++) {
+      this.go();
       if (this.quitting || seconds > PATIENCE) throw new Error('memory');
       await wait(1000);
     }
@@ -143,7 +157,7 @@ export class Jobs {
         if (short || this.busy()) { gaveWay = true; mine.stop(); }
       }, 1000);
       try { return await mine.done; }
-      catch (e) { if (this.quitting) throw e; if (!gaveWay) { last = e; this.log(`${task} ${own ? devices.shift() ?? 'default' : 'live'}: ${e.message}`); } }
+      catch (e) { if (this.quitting || this.now?.dropped) throw e; if (!gaveWay) { last = e; this.log(`${task} ${own ? devices.shift() ?? 'default' : 'live'}: ${e.message}`); } }
       finally { clearInterval(watch); this.opening(false); if (this.now) this.now.engine = null; }
       on = null;
       await this.idle();

@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('api', {
   change: ask('change'),
   undo: id => ipcRenderer.invoke('undo', { id }),
   again: ask('again'),
+  remove: id => ipcRenderer.invoke('delete', { id }),
   draft: ask('draft'),
   retry: send('retry'),
   rename: send('rename'),

@@ -5,7 +5,8 @@ import { jobText as textOf, strings } from '../shared/strings.mjs';
 import { localeOf, short } from '../shared/words.mjs';
 import { Backdrop } from './backdrop.mjs';
 import { TONGUES, TONGUE_NAMES, choices, look, words } from './choices.mjs';
-import { $, make, put } from './dom.mjs';
+import { $, icon, make, put } from './dom.mjs';
+import { toast } from './floating.mjs';
 import { glass } from './glass.mjs';
 import { intro } from './intro.mjs';
 import { page } from './page.mjs';
@@ -79,11 +80,32 @@ function item(r) {
   const running = r.job && r.job.step !== 'queued';
   const about = r.job ? jobText(r.job, true) : r.error || r.todo ? (r.error ? t.failed : t.stopped).replace(/\.$/, '')
     : [dayOf(r.start), timeOf(r.start), length(r.seconds)].filter(Boolean).join(' · ');
-  return make(
-    'button', { className: known && !known.has(r.id) ? 'item new' : 'item', data: { id: r.id }, onclick: () => select(r.id) },
+  return make('div', { className: known && !known.has(r.id) ? 'slot new' : 'slot', data: { id: r.id } }, make(
+    'button', { className: 'item', data: { id: r.id }, onclick: () => select(r.id) },
     make('b', { textContent: r.name, title: r.name }), make('span', { className: r.job ? 'job' : r.error ? 'failed' : '', textContent: about }),
     running ? make('progress', { max: 1, value: along(r.job) }) : null,
-  );
+  ), binOf(r));
+}
+
+// Deleting takes two clicks on the same spot: the first one asks.
+const going = new Set(); // on their way to the Recycle Bin
+function binOf(r) {
+  const face = () => icon('bin'), b = make('button', { className: 'icon bin', title: t.bin, ariaLabel: t.bin, tabIndex: -1 }, face());
+  let timer = 0;
+  const calm = () => { clearTimeout(timer); timer = 0; b.classList.remove('sure'); b.replaceChildren(face()); b.ariaLabel = t.bin; };
+  b.onclick = async () => {
+    if (!timer) { b.classList.add('sure'); b.replaceChildren(t.binSure); b.ariaLabel = `${t.bin}: ${t.binSure}`; timer = setTimeout(calm, 4000); return; }
+    calm();
+    if (open === r.id) { release(); open = null; }
+    going.add(r.id);
+    render(state);
+    const gone = await api.remove(r.id).catch(() => false);
+    going.delete(r.id);
+    toast(gone ? t.binned.replace('{name}', r.name) : t.binFailed);
+    if (!gone) render(state);
+  };
+  b.onblur = calm;
+  return b;
 }
 function renderList() {
   const key = JSON.stringify([
@@ -100,8 +122,10 @@ function renderList() {
   for (const b of all) { b.setAttribute('aria-current', b.dataset.id === open); b.tabIndex = b === stop ? 0 : -1; }
 }
 $('list').onkeydown = e => {
-  const to = { ArrowDown: e.target.nextElementSibling, ArrowUp: e.target.previousElementSibling }[e.key];
-  if (!to?.matches('.item')) return;
+  const line = e.target.closest('.slot');
+  if (e.key === 'Delete' && e.target.matches('.item')) { const b = line.querySelector('.bin'); b.focus(); return b.click(); }
+  const to = { ArrowDown: line?.nextElementSibling, ArrowUp: line?.previousElementSibling }[e.key]?.querySelector('.item');
+  if (!to) return;
   e.preventDefault();
   e.target.tabIndex = -1;
   to.tabIndex = 0;
@@ -168,7 +192,7 @@ $('d-name').onblur = e => {
 
 function render(s) {
   const before = state, has = id => s.recordings.some(r => r.id === id);
-  state = s;
+  state = going.size ? { ...s, recordings: s.recordings.filter(r => !going.has(r.id)) } : s;
   t = strings(s.settings.lang);
   const { phase, settings } = s;
   // show the running recording; what was being typed is saved first

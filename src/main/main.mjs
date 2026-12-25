@@ -692,6 +692,20 @@ function wire() {
     pushState();
     return true;
   });
+  // The whole folder goes to the Recycle Bin, from where it can be brought back.
+  onRecording('delete', async dir => {
+    if (rec?.dir === dir) return false;
+    await jobs.drop(dir);
+    forget(dir);
+    let gone = false;
+    for (let i = 0; i < 12 && !gone; i++) { // the video may still be open for a moment
+      await wait(i ? 250 : 0);
+      gone = await shell.trashItem(dir).then(() => true, () => !fs.existsSync(dir));
+    }
+    if (gone && last === path.basename(dir)) last = null;
+    pushState();
+    return gone;
+  });
   // A message to send by hand: the text is on the clipboard, the program it goes to opens. Nothing is sent from here.
   onRecording('draft', (dir, { owner, to }) => {
     const d = draftOf(dir, settings.lang, owner ? String(owner) : null, to === 'copy');

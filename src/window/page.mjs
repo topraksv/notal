@@ -493,6 +493,6 @@ export function page(app) {
       if (texts && !writing) { data = texts; draw(); } else if (writing) key = '';
     },
     progress(job) { if ($('wait')) { put($('wait'), app.jobText(job)); if ($('bar')) $('bar').value = along(job); } },
-    reset() { id = null; key = ''; closeMenu(); closeDraft(); hideToast(); $('pencil').hidden = true; },
+    reset() { if (id === null) return; id = null; key = ''; closeMenu(); closeDraft(); hideToast(); $('pencil').hidden = true; },
   };
 }
