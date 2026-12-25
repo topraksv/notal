@@ -6,8 +6,6 @@ import { FPS, KEEP, QUALITIES } from '../shared/quality.mjs';
 
 // Common words of the team's work to begin with; everyone changes the list as they like.
 export const TERMS = 'Dataverse, Power Automate, Power BI, Power Apps, Dynamics 365, ServiceLayer, SharePoint, Azure, SAP, Supabase, Notion, Figma, API, MCP, POC, plugin, webhook, backlog, sprint, prompt, use case, Copilot, GitHub, Claude';
-// the first list; who never touched it gets the present one
-const BEFORE = 'ServiceLayer, Dataverse, Power Automate, Power BI, Dynamics 365, plugin, webhook, API, backlog, sprint, SharePoint, Azure';
 
 export function cleanSettings(raw, defaults) {
   const s = raw && typeof raw === 'object' ? raw : {};
@@ -42,7 +40,6 @@ export function cleanSettings(raw, defaults) {
 export function loadSettings(file, defaults) {
   let raw = null;
   try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* first run or damaged file */ }
-  if (raw?.terms === BEFORE) delete raw.terms;
   return cleanSettings(raw, defaults);
 }
 

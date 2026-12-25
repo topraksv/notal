@@ -42,7 +42,7 @@ function lay(a, b) {
 const NEAR = 0.2, WORD = 0.35, NAME = 0.6; // how far the sentence, a word of it and a listed name may be from what was heard, as a share of their letters
 const long = list => list.reduce((n, w) => n + sound(w).length, 0);
 
-// line: { text, first, other, hand } as src/main/second.mjs makes it. What was heard is its first wording, so that corrections of corrections do not drift
+// line: { text, first, other, hand } as src/main/corrections.mjs makes it. What was heard is its first wording, so that corrections of corrections do not drift
 // away. terms: names the user has listed. Returns null, or why it is refused.
 export function refused(text, { text: old, first = old, other = '', hand = false }, terms = '') {
   if (hand) return 'the user wrote this line';

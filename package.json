@@ -28,9 +28,9 @@
     "openvino-node": "2026.5.1"
   },
   "devDependencies": {
-    "@eslint/js": "9.39.5",
+    "@eslint/js": "10.0.1",
     "electron": "45.8.2",
-    "eslint": "9.39.5",
+    "eslint": "10.17.0",
     "globals": "17.15.1"
   }
 }

@@ -39,7 +39,8 @@ function offers(xml, wanted) {
 export async function openWhisper(dir, { cache, device = hasGraphics() ? 'GPU' : 'CPU' } = {}) {
   const json = f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')),
     settings = json('generation_config.json'),
-    tokenizer = new Tokenizer(json('tokenizer.json'), json('tokenizer_config.json'));
+    spelled = json('tokenizer.json'),
+    tokenizer = new Tokenizer(spelled, json('tokenizer_config.json'));
   const listener = (await load(path.join(dir, 'openvino_encoder_model.xml'), { device, cache })).createInferRequest();
   const HEADS = settings.alignment_heads; // the attention that follows the sound: [layer, head]
   const LAYERS = new Set(HEADS.map(h => h[0])),
@@ -54,7 +55,7 @@ export async function openWhisper(dir, { cache, device = hasGraphics() ? 'GPU' :
   const languages = settings.lang_to_id, encode = text => tokenizer.encode(text, { add_special_tokens: false }).ids;
   // a letter such as ş may be spread over two tokens
   const bytes = byteTable(), pieces = [];
-  for (const [text, id] of Object.entries(json('tokenizer.json').model.vocab)) pieces[id] = Uint8Array.from([...text], c => bytes.get(c));
+  for (const [text, id] of Object.entries(spelled.model.vocab)) pieces[id] = Uint8Array.from([...text], c => bytes.get(c));
   pieces.forEach((b, id) => { if (b.some(foreign)) never[id] = 1; }); // no Cyrillic, Arabic or Chinese in the middle of a mumbled Turkish word
 
   // audio: up to 30 s at 16 kHz -> what the encoder heard

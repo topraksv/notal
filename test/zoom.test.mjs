@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { collector, readItem, readSaved } from '../src/chat/zoom.mjs';
+import { collector, readItem, readSaved } from '../src/meeting/zoom.mjs';
 
 const same = (item, who, text, clock) => assert.deepEqual(readItem(item), { who, text, clock });
 test('the forms in which Zoom may show a message', () => {
@@ -37,8 +37,8 @@ test('the two PowerShell helpers still start', { skip: process.platform !== 'win
   const run = (...args) => spawnSync('powershell.exe', ['-NoProfile', '-File', ...args], { encoding: 'utf8', timeout: 60000 }),
     policy = spawnSync('powershell.exe', ['-NoProfile', '-Command', 'Get-ExecutionPolicy'], { encoding: 'utf8' }).stdout.trim();
   if (/Restricted|AllSigned/.test(policy)) return;
-  const chat = run('src/chat/zoom-chat.ps1', '-Process', 'none', '-Rounds', '1', '-Every', '0');
+  const chat = run('src/meeting/zoom-chat.ps1', '-Process', 'none', '-Rounds', '1', '-Every', '0');
   assert.equal(chat.stderr, ''); assert.equal(chat.status, 0);
-  const windows = run('src/detect/detector.ps1', '-Once');
+  const windows = run('src/meeting/detector.ps1', '-Once');
   assert.equal(windows.stderr, ''); assert.ok(Array.isArray(JSON.parse(windows.stdout).windows));
 });

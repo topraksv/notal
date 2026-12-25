@@ -1,7 +1,7 @@
 // What comes from the window is only believed as far as it has the expected form.
 import { KINDS } from '../shared/words.mjs';
 
-export const clean = s => String(s ?? '').replace(/[*[\]:\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+const clean = s => String(s ?? '').replace(/[*[\]:\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
 const line = s => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 2000);
 
 export function cleanEdit(e) {

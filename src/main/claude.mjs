@@ -8,12 +8,11 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { VERSION, cleanFound } from '../claude/found.mjs';
 import { refused } from '../claude/heard.mjs';
-import { POWERSHELL } from '../detect/watcher.mjs';
+import { POWERSHELL } from '../meeting/watcher.mjs';
+import { corrected, sideBySide } from './corrections.mjs';
 import { FILES, fileOf, has, inside, listRecordings, readJson, writeInfo, writeJson } from './library.mjs';
-import { markOf, merge } from './summary.mjs';
 import { change, load, newNotes, writeTexts } from './record.mjs';
-import { corrected } from './corrections.mjs';
-import { sideBySide } from './second.mjs';
+import { markOf, merge } from './summary.mjs';
 
 const PARTS = path.join(import.meta.dirname, '../claude'), ICON = path.join(import.meta.dirname, '../shared/brand/notal.png');
 const manifest = env => ({
@@ -137,10 +136,7 @@ export function take(dir, lang, terms = '') {
 
 // busy(dir): something else is writing there; it is looked at again after that. Returns the folders with something new.
 export const takeAll = (root, { lang, terms }, busy) => listRecordings(root).map(r => path.join(root, r.id))
-  .filter(dir => (has(dir, 'claude') || has(dir, 'fixes')) && !busy(dir))
-  .filter(dir => {
-    try { return take(dir, lang, terms); } catch { return false; }
-  });
+  .filter(dir => { try { return !busy(dir) && take(dir, lang, terms); } catch { return false; } });
 
 // Calls back shortly after Claude has written into the recordings folder.
 export function watchFolder(root, onNew) {

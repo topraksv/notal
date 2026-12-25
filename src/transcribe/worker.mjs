@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { CAPTIONS, SPEECH } from './models.mjs';
+import { CAPTIONS, SPEECH, SUMMARY } from './models.mjs';
 import { silence } from './patience.mjs';
 
 const port = process.parentPort, send = m => port.postMessage(m);
@@ -13,6 +13,7 @@ const alive = () => { quiet.reset(); done = work(); }; // called after every ste
 os.setPriority(process.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); // the meeting itself and everything the user does come first
 setInterval(() => send({ beat: quiet.ms, worked: work() - done, opening }), 2000);
 
+const log = text => send({ log: text });
 const news = () => new Promise(r => { wake = r; });
 
 // Sound on disk, 16-bit samples of both sides. The file may still be growing.
@@ -29,11 +30,17 @@ function openSound(file) {
   };
 }
 
-// What is being said right now, until this process is ended. After a rest it goes on with the last seconds only.
-async function captions({ pcm, models, cache }) {
+// The light model with the sound it listens to.
+async function lightModel({ pcm, models, cache }) {
   const [{ captions: follow }, { openEar }] = await Promise.all([import('./captions.mjs'), import('./zipformer.mjs')]), sound = openSound(pcm);
   const next = follow({ hear: await openEar(path.join(models, CAPTIONS, 'offline-full-context'), { cache }), read: sound.read });
   opening = false;
+  return { next, ...sound };
+}
+
+// What is being said right now, until this process is ended. After a rest it goes on with the last seconds only.
+async function captions(job) {
+  const { next } = await lightModel(job);
   for (let upTo = 0; ;) {
     if (paused) send({ state: { words: [], open: [] } });
     while (paused) { await news(); alive(); }
@@ -46,10 +53,8 @@ async function captions({ pcm, models, cache }) {
 }
 
 // The whole recording once more with the light model: a second opinion for whoever corrects the transcript.
-async function second({ pcm, models, cache }) {
-  const [{ captions: follow }, { openEar }] = await Promise.all([import('./captions.mjs'), import('./zipformer.mjs')]), { size, read, close } = openSound(pcm);
-  const next = follow({ hear: await openEar(path.join(models, CAPTIONS, 'offline-full-context'), { cache }), read }), total = size(), part = 30 * 16000, all = [];
-  opening = false;
+async function second(job) {
+  const { next, size, close } = await lightModel(job), total = size(), part = 30 * 16000, all = [];
   for (let upTo = 0; upTo < total;) {
     upTo = Math.min(total, upTo + part);
     const { words, open } = await next(upTo, { all: upTo === total });
@@ -71,7 +76,7 @@ async function transcribe({ pcm, journal, room, me, ...options }) {
   fs.mkdirSync(path.dirname(journal), { recursive: true }); // an added file has no such folder yet
   const file = fs.openSync(journal, 'a');
   const note = line => { fs.writeSync(file, '\n' + JSON.stringify(line)); alive(); };
-  const job = await openTranscriber({ ...options, read, notes, note, step: alive, log: text => send({ log: text }) });
+  const job = await openTranscriber({ ...options, read, notes, note, step: alive, log });
   opening = false;
   const result = await job.finish(size(), { room, me, onProgress: p => send({ progress: p }) });
   close();
@@ -79,20 +84,27 @@ async function transcribe({ pcm, journal, room, me, ...options }) {
   return result;
 }
 
-async function summarize(options) {
-  const { openSummary } = await import('./summarize.mjs');
-  return openSummary({
-    ...options, step: alive, opened: () => { opening = false; },
-    onProgress: p => send({ progress: p }), log: text => send({ log: text }),
+// The notes. notes.mjs decides what to ask the language model.
+async function summarize({ models, cache, device, ...meeting }) {
+  const [{ hasGraphics }, { openGemma }, { takeNotes }] = await Promise.all([import('./runtime.mjs'), import('./gemma.mjs'), import('./notes.mjs')]);
+  const where = device ?? (hasGraphics() ? 'GPU' : 'CPU'), began = performance.now();
+  const { ask, count } = await openGemma(path.join(models, SUMMARY), { device: where, cache }), start = performance.now();
+  opening = false;
+  alive();
+  log(`notes: model on ${where} after ${Math.round(start - began)} ms`);
+  const notes = await takeNotes((rules, questions, options) => ask(rules, questions, { step: alive, ...options }), meeting, {
+    onProgress: p => send({ progress: p }), log,
   });
+  log(`notes: ${count.questions} questions, read ${count.read}, wrote ${count.wrote} in ${Math.round(performance.now() - start)} ms`);
+  return notes;
 }
 
 // One model after the other, so that memory never holds both.
 async function prepare({ models, caches }) {
-  const [{ hasGraphics }, { openWhisper }, { openModel }] = await Promise.all([import('./runtime.mjs'), import('./whisper.mjs'), import('./summarize.mjs')]);
+  const [{ hasGraphics }, { openWhisper }, { openGemma }] = await Promise.all([import('./runtime.mjs'), import('./whisper.mjs'), import('./gemma.mjs')]);
   if (!hasGraphics()) return true;
   await openWhisper(path.join(models, SPEECH), { cache: caches.transcribe });
-  await openModel(models, 'GPU', caches.summarize);
+  await openGemma(path.join(models, SUMMARY), { device: 'GPU', cache: caches.summarize });
   return true;
 }
 

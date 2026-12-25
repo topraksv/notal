@@ -1,8 +1,7 @@
 // The menu at the notification area. The window exists only while it is used; the main process decides where it stands and when it goes.
-import { along } from '../shared/along.mjs';
 import { THEMED, mark } from '../shared/brand/logo.mjs';
-import { jobText, strings } from '../shared/strings.mjs';
-import { short } from '../shared/words.mjs';
+import { jobText, phaseText, strings } from '../shared/strings.mjs';
+import { along, short } from '../shared/words.mjs';
 import { $, put as write } from './dom.mjs';
 
 const { api } = window, root = document.documentElement; let state = null, ticking = null;
@@ -10,8 +9,8 @@ $('mark').innerHTML = mark(THEMED);
 const sides = $('mark').querySelectorAll('.sides rect');
 const put = (id, text) => write($(id), text);
 const bar = () => {
-  const { job, phase, lang } = state, t = strings(lang);
-  put('job-text', phase === 'recording' && job.step !== 'queued' ? t.pausedNote : jobText(job, t));
+  const { job, lang } = state;
+  put('job-text', jobText(job, strings(lang), state));
   $('job-bar').value = along(job);
 };
 const time = () => put('clock', short(state.since ? (Date.now() - state.since) / 1000 : 0));
@@ -21,7 +20,7 @@ api.on('menu', s => {
   state = s;
   const t = strings(s.lang), { phase, job, last } = s, running = phase === 'recording' || phase === 'saving';
   root.lang = s.lang; root.toggleAttribute('data-still', !s.motion); document.body.dataset.phase = phase;
-  put('title', { waiting: t.waiting, live: `${s.app} ${t.live}`, recording: t.recording, saving: t.saving }[phase]);
+  put('title', phaseText(s, t));
   put('sub', running ? s.name : phase === 'live' ? t.notRecorded : '');
   $('running').hidden = !running;
   $('record').hidden = running;

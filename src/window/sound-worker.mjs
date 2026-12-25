@@ -1,7 +1,7 @@
 // Turns the raw samples of a recording into a small file and back. The two sides stay apart on tracks of their own, because they tell who was at this computer.
 // Reads and writes through the app, a piece at a time: an hour of samples never has to fit in memory.
 import {
-  ALL_FORMATS, AudioSample, AudioSampleSink, AudioSampleSource, CustomSource, Input, Output, StreamTarget, WebMOutputFormat,
+  ALL_FORMATS, AudioSample, AudioSampleSink, AudioSampleSource, CustomSource, Input, Output, Quality, StreamTarget, WebMOutputFormat,
 } from '../../node_modules/mediabunny/dist/bundles/mediabunny.min.mjs';
 import { toSpeech } from './resample.mjs';
 
@@ -19,7 +19,7 @@ async function pack(size) {
   const out = new Output({
     format: new WebMOutputFormat(), target: new StreamTarget(new WritableStream({ write }), { chunked: true, chunkSize: 2 ** 20 }),
   });
-  const sides = [0, 1].map(() => new AudioSampleSource({ codec: 'opus', bitrate: 24000 }));
+  const sides = [0, 1].map(() => new AudioSampleSource({ codec: 'opus', quality: new Quality({ bitrate: 24000 }) }));
   sides.forEach(s => out.addAudioTrack(s));
   await out.start();
   for (let at = 0; at < size; at += PIECE) {

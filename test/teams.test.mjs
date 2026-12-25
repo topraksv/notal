@@ -1,8 +1,8 @@
 // Builds a tiny fake Teams cache on disk, so no real chat data is needed.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import v8 from 'node:v8';
-import { unsnappy } from '../src/chat/indexeddb.mjs';
-import { findCall, htmlToText, participants, readMeetings } from '../src/chat/teams.mjs';
+import { unsnappy } from '../src/meeting/indexeddb.mjs';
+import { findCall, htmlToText, participants, readMeetings } from '../src/meeting/teams.mjs';
 
 const varint = n => { const b = []; while (n > 127) { b.push((n & 127) | 128); n = Math.floor(n / 128); } return Buffer.from([...b, n]); };
 const be = s => { const b = Buffer.from(s, 'utf16le'); b.swap16(); return b; };

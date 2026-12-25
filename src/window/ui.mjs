@@ -1,8 +1,7 @@
-import { along } from '../shared/along.mjs';
 import { lockup } from '../shared/brand/logo.mjs';
 import { FPS, KEEP, QUALITIES, box, perHour } from '../shared/quality.mjs';
-import { jobText as textOf, strings } from '../shared/strings.mjs';
-import { localeOf, short } from '../shared/words.mjs';
+import { jobText as textOf, phaseText, strings } from '../shared/strings.mjs';
+import { along, localeOf, short } from '../shared/words.mjs';
 import { Backdrop } from './backdrop.mjs';
 import { TONGUES, TONGUE_NAMES, choices, look, words } from './choices.mjs';
 import { $, icon, make, put } from './dom.mjs';
@@ -73,7 +72,7 @@ const length = s => {
   const m = Math.round(s / 60), h = Math.floor(m / 60);
   return s < 60 ? `${s} ${t.seconds}` : [h && `${h} ${t.hours}`, m % 60 && `${m % 60} ${t.minutes}`].filter(Boolean).join(' ');
 };
-const inRecording = () => state.phase === 'recording', jobText = (j, brief) => (j.step !== 'queued' && inRecording() ? t.pausedNote : textOf(j, t, brief));
+const inRecording = () => state.phase === 'recording', jobText = (j, brief) => textOf(j, t, { phase: state.phase, brief });
 
 let listed = '', known = null; // what the list shows now; ids seen before
 function item(r) {
@@ -208,7 +207,7 @@ function render(s) {
   for (const e of document.querySelectorAll('[data-t]')) put(e, t[e.dataset.t]);
   for (const e of document.querySelectorAll('[data-label]')) label(e);
   const rec = phase === 'recording',
-    title = { waiting: t.waiting, live: `${s.app} ${t.live}`, recording: t.recording, saving: t.saving }[phase],
+    title = phaseText(s, t),
     hint = { waiting: t.waitingHint, live: t.liveHint }[phase] ?? s.name;
   put($('now-title'), title);
   put($('now-sub'), open !== null && s.notice ? s.notice : rec ? s.name : '');

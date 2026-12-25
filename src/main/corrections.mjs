@@ -4,13 +4,12 @@
 //   düzeltmeler.json  [{ op: 'name', who, name }, { op: 'same', who, as }, { op: 'who', c, start, end, was, who, name }, { op: 'text', c, start, end, was,
 //                     old, text, by }]   was: whose words they were; by: 'claude' when the user's Claude corrected the sentence,
 //                     'back' when the user took that back
-import { paragraphs, transcriptMarkdown } from '../transcribe/speech.mjs';
-import { replaceWord } from '../shared/words.mjs';
+import { clock, replaceWord } from '../shared/words.mjs';
 import { like } from './known.mjs';
 
-const NEAR = 0.3; // seconds the edges of a sentence may move when the transcript is made again
+const EDGE = 0.3; // seconds the edges of a sentence may move when the transcript is made again
 const within = (p, e) => p.c === e.c && (e.was === undefined || p.who === e.was)
-  && (p.start + p.end) / 2 >= e.start - NEAR && (p.start + p.end) / 2 <= e.end + NEAR;
+  && (p.start + p.end) / 2 >= e.start - EDGE && (p.start + p.end) / 2 <= e.end + EDGE;
 // A correction made on this very transcript means exactly its sentence; only on a newer one the edges may have moved.
 const meant = (phrases, e) => {
   const same = phrases.filter(p => p.c === e.c && (e.was === undefined || p.who === e.was)
@@ -43,9 +42,24 @@ export function corrected(machine, edits = []) {
   return { phrases, names };
 }
 
-// Neighbouring sentences of one speaker as one paragraph; each knows the sentences it is made of.
-export function reading(machine, edits) {
-  const { phrases, names } = corrected(machine, edits), out = [];
+const PAUSE = 2, LONG = 420; // seconds and letters after which a speaker gets a new paragraph
+// Joins neighbouring phrases of one speaker into paragraphs.
+export function paragraphs(phrases) {
+  const out = [];
+  for (const p of [...phrases].sort((a, b) => a.start - b.start)) {
+    const last = out.at(-1);
+    if (last && last.who === p.who && p.start - last.end < PAUSE && last.text.length < LONG) {
+      last.text += ' ' + p.text;
+      last.end = Math.max(last.end, p.end);
+      if (p.parts) last.parts.push(...p.parts);
+    } else out.push({ ...p, ...(p.parts ? { parts: [...p.parts] } : {}) });
+  }
+  return out;
+}
+
+// What corrected() gave, in paragraphs; each knows the sentences it is made of.
+export function reading({ phrases, names }) {
+  const out = [];
   for (const p of paragraphs(phrases.map(p => ({ ...p, parts: [p] }))))
     out.push({
       who: p.who, name: names[p.who] ?? p.who, c: p.c, start: p.start, end: p.end, text: p.text,
@@ -56,7 +70,7 @@ export function reading(machine, edits) {
   return { lines: out, people: heard.map(who => ({ who, name: names[who] ?? who })) };
 }
 
-export const readable = (title, when, lines) => transcriptMarkdown(title, when, lines.map(l => ({ start: l.start, who: l.name, text: l.text })));
+export const transcriptMarkdown = (title, when, lines) => `# ${title}: transcript\n\n${when}\n\n${lines.map(l => `**[${clock(l.start)}] ${l.name}:** ${l.text}`).join('\n\n')}\n`;
 
 // Where a corrected sentence is in the new transcript. It may be part of a longer one now: then only its own words change, the others stay. Null when it
 // cannot be found.
@@ -112,3 +126,32 @@ export const respell = (text, list) => list.reduce((s, { from, to }) => replaceW
 
 // Names of the word list are written the way they stand there: "copilot" becomes "Copilot". Short ones may be other words as well (SAP, sap).
 export const cased = names => names.split(',').map(n => n.trim()).filter(n => n.length >= 5 && /\p{Lu}/u.test(n)).map(n => ({ from: n, to: n }));
+
+// The transcript next to what the light model heard in the same places, for the user's Claude to read.
+// The two models fail differently: where Whisper writes a word that makes no sense, the other one has often heard the right one, without punctuation.
+const NEAR = 0.6; // seconds a word may lie outside the sentence it belongs to
+
+// words: [{ c, start, end, text }]. -> [{ n, c, who, name, start, end, text, first, other, sure, hand }] first: before Claude corrected it.
+export function sideBySide({ phrases, names }, words) {
+  const heard = new Map(phrases.map(p => [p, []])), sides = [0, 1].map(c => ({ list: phrases.filter(p => p.c === c), from: 0, at: 0 }));
+  for (const w of words) {
+    const at = (w.start + w.end) / 2, side = sides[w.c];
+    if (!side) continue;
+    // both are in the order of time: what is long over is not looked at again
+    if (at < side.at) side.from = 0;
+    side.at = at;
+    while (side.list[side.from]?.end < at - 60) side.from++;
+    let best = null, away = NEAR;
+    for (let i = side.from; i < side.list.length; i++) {
+      const p = side.list[i], d = Math.max(p.start - at, at - p.end, 0);
+      if (d < away) { best = p; away = d; }
+      if (!d || p.start > at + NEAR) break;
+    }
+    if (best) heard.get(best).push(w.text);
+  }
+  return phrases.map(p => ({
+    n: p.n, c: p.c, who: p.who, name: names[p.who] ?? p.who, start: p.start, end: p.end, text: p.text,
+    ...(p.fixed === undefined ? {} : { first: p.fixed }), ...(heard.get(p).length ? { other: heard.get(p).join(' ') } : {}),
+    ...(p.sure < 0.7 ? { sure: p.sure } : {}), ...(p.hand ? { hand: true } : {}),
+  }));
+}

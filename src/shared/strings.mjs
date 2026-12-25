@@ -1,4 +1,4 @@
-import { along } from './along.mjs';
+import { along } from './words.mjs';
 const tr = {
   waiting: 'Kayda hazır', waitingHint: 'Toplantıya girince ya da ortasında düğmeye bas. Toplantı bitince kayıt kendiliğinden durur.',
   live: 'toplantısı sürüyor', liveHint: 'Bu toplantı kaydedilmiyor. Düğmeye basınca kayıt başlar.', recording: 'Kaydediliyor', saving: 'Kayıt tamamlanıyor…',
@@ -188,9 +188,12 @@ const en = {
 };
 export const strings = lang => (lang === 'en' ? en : tr);
 
-// What a running or waiting job says about itself. brief: without the time left, for narrow places.
-export const jobText = (j, t, brief = false) => {
+export const phaseText = ({ phase, app }, t) => ({ waiting: t.waiting, live: `${app} ${t.live}`, recording: t.recording, saving: t.saving })[phase];
+
+// What a running or waiting job says about itself. phase: a job rests while a meeting is recorded. brief: without the time left, for narrow places.
+export const jobText = (j, t, { phase, brief = false }) => {
   if (j.step === 'queued') return t.queued;
+  if (phase === 'recording') return t.pausedNote;
   if (j.short) return t.short;
   if (j.opening) return t.stepOpen;
   if (j.step === 'keep') return t.stepKeep;

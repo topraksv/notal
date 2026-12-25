@@ -1,12 +1,11 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { isGhost, paragraphs, transcriptMarkdown } from '../src/transcribe/speech.mjs';
-import { hintOf, tellApart } from '../src/transcribe/jargon.mjs';
 import { STEP, findPeople, speakers, timeline } from '../src/transcribe/people.mjs';
 import { echoHeard, echoLevel, level } from '../src/transcribe/loudness.mjs';
-import { settle } from '../src/transcribe/phrases.mjs';
+import { hintOf, isGhost, settle, tellApart } from '../src/transcribe/phrases.mjs';
 import { halves, missed, nextHoles, nextWindow, placeWord, shape, speech } from '../src/transcribe/windows.mjs';
 import { captions } from '../src/transcribe/captions.mjs';
 import { silence, stuck } from '../src/transcribe/patience.mjs';
+import { paragraphs, transcriptMarkdown } from '../src/main/corrections.mjs';
 import { isUser, labels, remember } from '../src/main/known.mjs';
 import { replaceWord } from '../src/shared/words.mjs';
 
@@ -17,8 +16,8 @@ test('subtitle ghosts and loops are dropped, real sentences stay', () => {
 });
 test('the readable transcript: in order, sentences of one person together', () => {
   const list = paragraphs([
-    { who: 'Karşı taraf', start: 3661, end: 3663, text: 'Merhaba.' }, { who: 'Ben', start: 1, end: 2, text: 'Bir.' },
-    { who: 'Ben', start: 2.5, end: 3, text: 'İki.' },
+    { who: '0', name: 'Karşı taraf', start: 3661, end: 3663, text: 'Merhaba.' }, { who: 'me', name: 'Ben', start: 1, end: 2, text: 'Bir.' },
+    { who: 'me', name: 'Ben', start: 2.5, end: 3, text: 'İki.' },
   ]);
   assert.equal(transcriptMarkdown('X', 'y', list), '# X: transcript\n\ny\n\n**[00:00:01] Ben:** Bir. İki.\n\n**[01:01:01] Karşı taraf:** Merhaba.\n');
 });
@@ -191,7 +190,7 @@ test('captions: a pause ends a piece, the rest is heard again, silence is not, a
   assert.ok(Math.abs(r.open.at(-1).end - 6.6) < 0.05);
   await next(12 * R);
   const before = asked.length;
-  r = await next(20 * R);
+  await next(20 * R);
   r = await next(30 * R);
   assert.deepEqual([r.words, r.open, asked.length], [[], [], before]);
   assert.ok(asked.every(x => x <= 9.2), String(asked));

@@ -30,7 +30,7 @@ async function fetchOne({ url, file, name, size, sha }) {
       if (await hashOf(part) !== sha) { fs.rmSync(part); throw new Error('file is damaged'); }
       fs.renameSync(part, file); console.log(`${process.stdout.isTTY ? '\r' : ''}${name}  ${mb(size)} MB   `);
       return;
-    } catch (e) { if (tries === 4) throw new Error(`${name}: ${e.message}`); await new Promise(r => setTimeout(r, 2000 * (tries + 1))); }
+    } catch (e) { if (tries === 4) throw new Error(`${name}: ${e.message}`, { cause: e }); await new Promise(r => setTimeout(r, 2000 * (tries + 1))); }
   }
 }
 

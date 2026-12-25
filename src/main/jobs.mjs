@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import { setTimeout as wait } from 'node:timers/promises';
-import { along } from '../shared/along.mjs';
+import { along } from '../shared/words.mjs';
 import { ALL, fileOf, has, left, readInfo, readJson, writeInfo, writeJson } from './library.mjs';
 import { follow, markOf, merge } from './summary.mjs';
 import { forget, load, newNotes, writeTexts } from './record.mjs';
@@ -227,10 +227,7 @@ export class Jobs {
         at: Math.max(0, Math.min(end, (Date.parse(m.at) - start) / 1000)), who: m.who, text: m.text, chat: true,
       }));
     const lines = [...phrases.map(p => ({ at: p.start, who: names[p.who] ?? p.who, text: p.text, sure: p.sure })), ...chat].sort((a, b) => a.at - b.at);
-    const found = await this.run('summarize', {
-      title: info.name, start: info.start, lang, me: names.me ?? this.names().me, people: [...new Set([...Object.values(names), ...(info.people ?? [])])],
-      lines,
-    });
+    const found = await this.run('summarize', { title: info.name, lang, me: names.me ?? this.names().me, lines });
     // the user may have corrected something meanwhile
     writeJson(dir, 'notes', merge(load(dir).notes, { ...found, from: markOf(phrases) }, names));
     newNotes(dir);

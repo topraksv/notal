@@ -7,11 +7,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { messagesMarkdown } from '../chat/messages.mjs';
-import { teamsMeeting } from '../chat/teams-lookup.mjs';
-import { watchZoomChat } from '../chat/zoom.mjs';
-import { APPS, MeetingTracker, bestWindow, calendarName, meetingName, meetingOpen, windowScore } from '../detect/meetings.mjs';
-import { todaysCalendar, watchMeetings } from '../detect/watcher.mjs';
+import { teamsMeeting } from '../meeting/teams.mjs';
+import { APPS, MeetingTracker, bestWindow, calendarName, meetingName, meetingOpen, windowScore } from '../meeting/tracker.mjs';
+import { todaysCalendar, watchMeetings } from '../meeting/watcher.mjs';
+import { watchZoomChat } from '../meeting/zoom.mjs';
 import { NAME } from '../shared/brand/logo.mjs';
 import { box, perHour, videoBitrate } from '../shared/quality.mjs';
 import { strings } from '../shared/strings.mjs';
@@ -20,16 +19,16 @@ import { CAPTIONS, missing } from '../transcribe/models.mjs';
 import { silence } from '../transcribe/patience.mjs';
 import { findClaude, isLinked, isOutdated, launch, makeExtension, requestLink, takeAll, watchFolder } from './claude.mjs';
 import { watchDisk } from './disk.mjs';
-import { createMeetingFolder, folderName, renameMeetingFolder } from './files.mjs';
 import { clearBroken, importFile } from './import.mjs';
-import { clean, cleanEdit, cleanNote } from './input.mjs';
+import { cleanEdit, cleanNote } from './input.mjs';
 import { Jobs } from './jobs.mjs';
 import { isUser, like, loadVoices, remember, saveVoices } from './known.mjs';
 import {
-  ALL, FILES, bytesOf, expired, fileOf, has, listRecordings, readInfo, recordingDir, unfinished, writeFile, writeInfo, writeJson,
+  ALL, FILES, bytesOf, createMeetingFolder, expired, fileOf, folderName, has, listRecordings, readInfo, recordingDir, renameMeetingFolder, unfinished,
+  writeInfo,
 } from './library.mjs';
 import { goLive, headset, spoken } from './live.mjs';
-import { change, draftOf, flush, forget, load as readRecord, undo, view, writeTexts } from './record.mjs';
+import { change, draftOf, flush, forget, keepMessages, load as readRecord, undo, view, writeTexts } from './record.mjs';
 import { cleanSettings, loadSettings, saveSettings } from './settings.mjs';
 import { keptSound } from './sound.mjs';
 import { makeTray } from './tray.mjs';
@@ -360,12 +359,6 @@ function stopRecording() {
 // Best name first: typed by the user, Teams' own record, the calendar, the window title.
 const finalName = (r, teams) => (r.edited || !r.app ? r.name : teams?.title ?? calendarName(r.app, calendar, r.begun) ?? r.seenName ?? r.name);
 
-function keepMessages(dir, list) {
-  if (!list?.length) return;
-  writeJson(dir, 'talk', list);
-  writeFile(dir, 'chat', messagesMarkdown(readInfo(dir).name ?? '', list));
-}
-
 // Teams keeps the chat on this computer; what was written during the recording goes next to the video.
 function keepChat(dir, teams) {
   keepMessages(dir, teams?.messages);
@@ -658,16 +651,16 @@ function wire() {
   // The user's hand: corrections of the transcript and of the summary, each of which can be taken back.
   onRecording('change', (dir, { edit, notes, spell, unfix }) => {
     if (!jobs.settled(dir)) return null;
-    const places = change(dir, {
-      edit: edit && cleanEdit(edit), notes: notes && cleanNote(notes), unfix: unfix === true,
+    const mine = edit && cleanEdit(edit), places = change(dir, {
+      edit: mine, notes: notes && cleanNote(notes), unfix: unfix === true,
       spell: spell && { from: String(spell.from).slice(0, 60), to: String(spell.to).slice(0, 60) },
     }, settings.lang);
-    if (edit?.op === 'name') nameSpeaker(dir, String(edit.who), clean(edit.name));
+    if (mine?.op === 'name') nameSpeaker(dir, mine.who, mine.name);
     if (spell) {
       taught.push({ dir, to: spell.to, from: spell.from, before: settings.spellings.find(x => x.from === spell.from) });
       set({ spellings: [...settings.spellings.filter(x => x.from !== spell.from), spell] });
     }
-    if (edit?.op === 'name' || spell) pushState();
+    if (mine?.op === 'name' || spell) pushState();
     return { ...seen(dir), places };
   });
   onRecording('undo', dir => {

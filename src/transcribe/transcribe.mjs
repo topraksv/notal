@@ -1,11 +1,9 @@
 // Sound of a meeting -> who said what. Left channel: microphone, right: computer.
 import path from 'node:path';
-import { hintOf, tellApart } from './jargon.mjs';
 import { echoLevel, level } from './loudness.mjs';
 import { SPEECH } from './models.mjs';
 import { STEP } from './people.mjs';
-import { MIC, OTHERS, settle } from './phrases.mjs';
-import { unloop } from './speech.mjs';
+import { MIC, OTHERS, hintOf, settle, tellApart, unloop } from './phrases.mjs';
 import { HOP, RATE, WINDOW, openVoices } from './voices.mjs';
 import { openWhisper } from './whisper.mjs';
 import { halves, missed, nextHoles, nextWindow, placeWord, shape, speech, thin } from './windows.mjs';

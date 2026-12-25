@@ -1,14 +1,12 @@
 // The user's corrections, the notes, and what runs after a meeting: with made-up models, on real files.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { along } from '../src/shared/along.mjs';
-import { draft } from '../src/main/draft.mjs';
 import { watchDisk } from '../src/main/disk.mjs';
 import { ALL, fileOf, has, left, readInfo, writeFile, writeInfo, writeJson } from '../src/main/library.mjs';
 import { goLive, headset, spoken } from '../src/main/live.mjs';
-import { amend, follow, merge, notesMarkdown, shown } from '../src/main/summary.mjs';
+import { amend, draft, follow, merge, notesMarkdown, shown } from '../src/main/summary.mjs';
 import { carry, corrected, reading, respell, sameVoices } from '../src/main/corrections.mjs';
-import { spelling } from '../src/shared/words.mjs';
+import { along, spelling } from '../src/shared/words.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'notal-')), sleep = ms => new Promise(r => setTimeout(r, ms));
 const say = (who, start, text, c = 1) => ({ c, who, start, end: start + 2, text });
@@ -20,7 +18,7 @@ const machine = () => ({
   ],
   prints: { 0: [1, 0, 0], 1: [0, 1, 0], 2: [0, 0.9, 0.1], me: [0, 0, 1] }, names: { me: 'Ben', 0: 'Konuşmacı 1', 1: 'Konuşmacı 2', 2: 'Konuşmacı 3' },
 });
-const lines = (m, e) => reading(m, e).lines.map(l => `${l.name}: ${l.text}`);
+const lines = (m, e) => reading(corrected(m, e)).lines.map(l => `${l.name}: ${l.text}`);
 
 test('corrections lie on top of the transcript: name, speaker, words, two that are one', () => {
   const m = machine(), before = JSON.stringify(m);
@@ -37,7 +35,7 @@ test('corrections lie on top of the transcript: name, speaker, words, two that a
   ]);
   assert.equal(JSON.stringify(m), before);
   // an empty sentence goes
-  assert.deepEqual(reading(m, edits).people.map(p => p.name), ['Konuşmacı 1', 'Can', 'Ben', 'Ayşe']);
+  assert.deepEqual(reading(corrected(m, edits)).people.map(p => p.name), ['Konuşmacı 1', 'Can', 'Ben', 'Ayşe']);
   assert.deepEqual(lines(m, [{ op: 'text', c: 0, start: 5, end: 7, was: 'me', old: 'Bakarım.', text: '' }]).length, 3);
 });
 test('corrections survive a transcript that is made again: other numbers, moved edges, joined sentences', () => {
@@ -306,12 +304,13 @@ test('made again: the sound comes back, corrections and changed tasks stay', asy
 });
 test('name and folder follow once the facts of the meeting are known', async () => {
   const dir = recording(), o = office([result, heardTwice, found()]), to = path.join(path.dirname(dir), 'Y');
+  o.voices = [];
   o.named = async d => { for (let i = 0; d !== to; i++) try { fs.renameSync(d, to); break; } catch (e) { if (i > 20) throw e; await sleep(100); } return to; };
   o.jobs.add(dir, undefined, sleep(30).then(() => writeInfo(dir, { people: ['Can Er'] })));
   await o.rest();
   assert.deepEqual(o.calls.map(c => c.task), ['transcribe', 'second', 'summarize']);
   assert.ok(has(to, 'summary') && has(to, 'kept') && !fs.existsSync(dir));
-  assert.ok(o.calls[2].job.people.includes('Can Er'));
+  assert.match(fs.readFileSync(fileOf(to, 'transcript'), 'utf8'), /Can Er:\*\* ServiceLayer açık/); // a call of two: the other one is known
 });
 test('the second hearing stands next to the first, and nothing stops when it fails', () => quiet(async () => {
   const dir = recording(), o = office([result, heardTwice, found()]);

@@ -27,31 +27,34 @@ export function speech(windows, { from = 0 } = {}) {
   return list.filter(([, b]) => b > from + 0.05).map(([a, b]) => [Math.max(a, from), b]);
 }
 
+// seconds: the longest window, the longest silence kept in it, and the length from which a pause may end it
+const MOST = 28, GAP = 0.6, GOOD = 16;
+
 // The next window, or null when nothing is left.
-export function nextWindow(list, { max = 28, gap = 0.6, good = 16 } = {}) {
+export function nextWindow(list) {
   const ready = [];
-  for (const [a, b, c] of list) for (let s = a; s < b - 0.05; s += max) ready.push([s, Math.min(b, s + max), c]);
+  for (const [a, b, c] of list) for (let s = a; s < b - 0.05; s += MOST) ready.push([s, Math.min(b, s + MOST), c]);
   if (!ready.length) return null;
   const quiet = i => Math.max(0, ready[i][0] - Math.max(...ready.slice(Math.max(0, i - 6), i).map(r => r[1]))); // nobody speaks before piece i for so long
   let length = 0, n = 0, full = false; const cuts = [];
   for (; n < ready.length; n++) {
-    const add = (n ? between(ready[n - 1], ready[n], gap) : 0) + ready[n][1] - ready[n][0];
-    if (n && (length + add > max || quiet(n) > 30)) { full = true; break; }
-    if (n && length > good) cuts.push([quiet(n), n]);
+    const add = (n ? between(ready[n - 1], ready[n]) : 0) + ready[n][1] - ready[n][0];
+    if (n && (length + add > MOST || quiet(n) > 30)) { full = true; break; }
+    if (n && length > GOOD) cuts.push([quiet(n), n]);
     length += add;
   }
   const after = pause => ready[n] ? quiet(n) : pause; // when cut in the middle of a talk, end at the longest pause so that sentences stay whole
   if (full && cuts.length && after(0) < 0.5) { const best = cuts.reduce((a, b) => b[0] > a[0] + 0.05 ? b : a); if (best[0] > after(0) + 0.1) n = best[1]; }
-  return shape(ready.slice(0, n), gap);
+  return shape(ready.slice(0, n));
 }
 
 // Silence left between two pieces: their own pause, shortened. Where the side changes, or both speak at once, a short one is put in, so that a word at the
 // seam belongs to one of them.
-const SEAM = 0.35, between = ([, to, c], [from, , d], gap) => (c === d && from >= to ? Math.min(gap, from - to) : Math.min(gap, Math.max(SEAM, from - to)));
-export function shape(pieces, gap = 0.6) {
+const SEAM = 0.35, between = ([, to, c], [from, , d]) => Math.min(GAP, c === d && from >= to ? from - to : Math.max(SEAM, from - to));
+export function shape(pieces) {
   const w = { pieces: [], length: 0 };
   pieces.forEach(([from, to, c], i) => {
-    if (i) w.length += between(pieces[i - 1], pieces[i], gap);
+    if (i) w.length += between(pieces[i - 1], pieces[i]);
     w.pieces.push({ at: w.length, from, to, ...(c === undefined ? {} : { c }) });
     w.length += to - from;
   });
@@ -64,8 +67,8 @@ export function nextHoles(holes) {
   const pack = [];
   let length = 0;
   for (const h of holes.filter(h => !h.tried && h.to - h.from >= 2.5).sort((a, b) => a.from - b.from)) {
-    const more = h.to - h.from + 0.6;
-    if (pack.length && length + more > 28) break;
+    const more = h.to - h.from + GAP;
+    if (pack.length && length + more > MOST) break;
     pack.push(h);
     length += more;
   }

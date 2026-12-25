@@ -1,7 +1,6 @@
 // The texts of one recording: transcript, summary and chat, and the user's corrections to them. Only what changed is drawn again, so that a long meeting
 // stays light and nobody loses their place.
-import { along } from '../shared/along.mjs';
-import { KINDS, clock, dayText, short, spelling } from '../shared/words.mjs';
+import { KINDS, along, clock, dayText, short, spelling } from '../shared/words.mjs';
 import { TONGUES, TONGUE_NAMES, choices, thumbOf, words as chips } from './choices.mjs';
 import { $, icon, make, put } from './dom.mjs';
 import { closeMenu, face, hideToast, pick, place, toast, write } from './floating.mjs';

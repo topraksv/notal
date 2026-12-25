@@ -1,5 +1,6 @@
 // Reads meeting chats from the local cache of the new Teams client (Windows).
 // Read-only. Opens the IndexedDB folder only, never cookies, Local Storage or tokens.
+import { fork } from 'node:child_process';
 import path from 'node:path';
 import { load, decode } from './indexeddb.mjs';
 
@@ -97,3 +98,13 @@ export function findCall(meetings, { from, to, name }) {
   }
   return best?.meeting ?? meetings.find(m => name && m.title === name && m.lastActivity >= from - near && m.lastActivity <= +to + near) ?? null;
 }
+
+// Name, chat and participants of the meeting that was on between two moments, or null when the cache cannot be read. Asked for in a process of its own.
+export const teamsMeeting = (from, to, name = '') => new Promise(resolve => {
+  const child = fork(path.join(import.meta.dirname, 'teams-worker.mjs'), [String(+from), String(+to), name], { silent: true });
+  const timer = setTimeout(() => child.kill(), 20000);
+  let answer = null;
+  child.on('message', m => { answer = m; });
+  child.on('error', () => {});
+  child.on('exit', () => { clearTimeout(timer); resolve(answer); });
+});

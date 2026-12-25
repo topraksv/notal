@@ -28,10 +28,12 @@ export function bestWindow(windows, app) {
   return best;
 }
 
+// The microphone alone may pause while the meeting goes on (headset change); with the meeting window gone too, it is over.
+// While that window is open, a missing microphone gets a minute: a Bluetooth headset may need that long to come back.
+const GRACE = 10000, OPEN = 60000, CLOSED = 3000;
+
 export class MeetingTracker {
-  // The microphone alone may pause while the meeting goes on (headset change); with the meeting window gone too, it is over.
-  // While that window is open, a missing microphone gets a minute: a Bluetooth headset may need that long to come back.
-  constructor({ graceMs = 10000, openMs = 60000, closedMs = 3000 } = {}) { Object.assign(this, { graceMs, openMs, closedMs, live: new Map() }); }
+  live = new Map();
 
   // A meeting the user records by hand although the app does not use the microphone (joined without sound): its window decides.
   adopt(app, now) { if (!this.isLive(app)) this.live.set(app, { mic: now, window: now, hadWindow: true, over: false, silent: true }); }
@@ -52,9 +54,9 @@ export class MeetingTracker {
       }
       if (mic) { m.mic = now; m.silent = false; } else if (m.silent && window) m.mic = now;
       if (window) { m.window = now; m.hadWindow = true; }
-      const closed = m.hadWindow && now - m.window >= this.closedMs;
+      const closed = m.hadWindow && now - m.window >= CLOSED;
       if (closed && mic) { m.over = true; events.push({ type: 'end', app }); }
-      else if (!mic && (closed || now - m.mic >= (window ? this.openMs : this.graceMs))) { this.live.delete(app); events.push({ type: 'end', app }); }
+      else if (!mic && (closed || now - m.mic >= (window ? OPEN : GRACE))) { this.live.delete(app); events.push({ type: 'end', app }); }
     }
     return events;
   }

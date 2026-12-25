@@ -1,10 +1,11 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { MeetingTracker, bestWindow, calendarName, meetingName, meetingOpen, windowScore } from '../src/detect/meetings.mjs';
-import { createMeetingFolder, folderName, renameMeetingFolder, safeName } from '../src/main/files.mjs';
+import { MeetingTracker, bestWindow, calendarName, meetingName, meetingOpen, windowScore } from '../src/meeting/tracker.mjs';
 import { clearBroken, importFile } from '../src/main/import.mjs';
 import { toSpeechRate } from '../src/window/resample.mjs';
-import { FILES, expired, listRecordings, recordingDir, unfinished, writeInfo } from '../src/main/library.mjs';
+import {
+  FILES, createMeetingFolder, expired, folderName, listRecordings, recordingDir, renameMeetingFolder, unfinished, writeInfo,
+} from '../src/main/library.mjs';
 import { box, codec, shape, videoBitrate } from '../src/shared/quality.mjs';
 import { TERMS, cleanSettings, loadSettings, saveSettings } from '../src/main/settings.mjs';
 
@@ -71,7 +72,8 @@ test('meeting name from the calendar: right app and right time', () => {
 });
 test('folder is the name and day.month.year, valid on Windows', () => {
   assert.equal(folderName('Sprint Planlama', new Date(2026, 11, 3, 9, 5)), 'Sprint Planlama 03.12.2026');
-  assert.equal(safeName('Müşteri: A/B "görüşme"?  .'), 'Müşteri A B görüşme'); assert.equal(safeName('CON'), 'CON_');
+  assert.equal(folderName('Müşteri: A/B "görüşme"?  .', new Date(2026, 11, 3)), 'Müşteri A B görüşme 03.12.2026');
+  assert.equal(folderName('CON', new Date(2026, 11, 3)), 'CON_ 03.12.2026');
 });
 test('same name on the same day gets a number; a better name renames the folder', () => {
   const root = tmp(), d = new Date(2026, 11, 3), a = createMeetingFolder(root, 'Sprint', d), b = createMeetingFolder(root, 'Sprint', d);

@@ -108,20 +108,20 @@ function melFilters({ bins, count, size, low, high, scale }) {
 
 let whisper = null;
 // 30 seconds of sound -> 128 x 3000. audio may be shorter; the rest counts as silence.
-export function logMel(audio, { frames = 3000, mels = 128 } = {}) {
-  const N = 400, HOP = 160;
+export function logMel(audio) {
+  const N = 400, HOP = 160, FRAMES = 3000, MELS = 128;
   whisper ??= {
-    fft: fourier(N), filters: melFilters({ bins: 201, count: mels, size: N, low: 0, high: 8000, scale: 'slaney' }),
+    fft: fourier(N), filters: melFilters({ bins: 201, count: MELS, size: N, low: 0, high: 8000, scale: 'slaney' }),
     hann: Float64Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N)),
   };
   const { fft, filters, hann } = whisper,
-    out = new Float32Array(mels * frames),
+    out = new Float32Array(MELS * FRAMES),
     re = new Float64Array(N),
     im = new Float64Array(N),
     power = [new Float64Array(201), new Float64Array(201)],
-    total = frames * HOP;
+    total = FRAMES * HOP;
   const at = i => { if (i < 0) i = -i; else if (i >= total) i = 2 * total - 2 - i; return i < audio.length ? audio[i] : 0; }; // edges are mirrored
-  const used = Math.min(frames, Math.ceil((audio.length + N) / HOP) + 1); let max = -Infinity;
+  const used = Math.min(FRAMES, Math.ceil((audio.length + N) / HOP) + 1); let max = -Infinity;
   out.fill(-10);
   for (let t = 0; t < used; t += 2) { // two frames in one transform: one as the real, one as the imaginary part
     const a = t * HOP - N / 2, b = a + HOP;
@@ -132,12 +132,12 @@ export function logMel(audio, { frames = 3000, mels = 128 } = {}) {
       power[0][k] = xr * xr + xi * xi;
       power[1][k] = yr * yr + yi * yi;
     }
-    for (let s = 0; s < 2 && t + s < frames; s++) for (let m = 0; m < mels; m++) {
+    for (let s = 0; s < 2 && t + s < FRAMES; s++) for (let m = 0; m < MELS; m++) {
       const [first, w] = filters[m];
       let sum = 0;
       for (let i = 0; i < w.length; i++) sum += w[i] * power[s][first + i];
       const v = Math.log10(Math.max(sum, 1e-10));
-      out[m * frames + t + s] = v;
+      out[m * FRAMES + t + s] = v;
       if (v > max) max = v;
     }
   }

@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
-import { POWERSHELL } from '../detect/watcher.mjs';
+import { POWERSHELL } from './watcher.mjs';
 
 const TIME = /(?<!\d)(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?(?:\s*(AM|PM|ÖÖ|ÖS|a\.m\.|p\.m\.))?(?![\d:])/iu;
 const ALL = String.raw`everyone|herkes(?:e)?|me|you|ben|siz(?:e)?|sana|bana|[^,:\n]{2,60}`,

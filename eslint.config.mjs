@@ -6,7 +6,6 @@ export default [{
   languageOptions: { ecmaVersion: 2026, globals: { ...globals.node, ...globals.browser, ...globals.audioWorklet } },
   rules: {
     ...js.configs.recommended.rules,
-    indent: ['error', 2, { SwitchCase: 1, flatTernaryExpressions: true, ignoredNodes: ['TemplateLiteral *'] }],
     'no-cond-assign': 'off',
     'no-control-regex': 'off',
     'no-empty': ['error', { allowEmptyCatch: true }],

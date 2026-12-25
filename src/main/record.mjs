@@ -1,11 +1,9 @@
 // One recording as the window shows it, and the user's changes to it. Every change can be taken back.
-import { draft, owners } from './draft.mjs';
-import { has, readInfo, readJson, writeFile, writeJson } from './library.mjs';
-import { amend, markOf, notesMarkdown, shown } from './summary.mjs';
-import { canRestore } from './sound.mjs';
-import { corrected, readable, reading, respell } from './corrections.mjs';
-import { sideBySide } from './second.mjs';
 import fs from 'node:fs';
+import { corrected, reading, respell, sideBySide, transcriptMarkdown } from './corrections.mjs';
+import { has, readInfo, readJson, writeFile, writeJson } from './library.mjs';
+import { canRestore } from './sound.mjs';
+import { amend, draft, markOf, notesMarkdown, owners, shown } from './summary.mjs';
 
 export const load = dir => ({ machine: readJson(dir, 'machine'), edits: readJson(dir, 'edits', []), notes: readJson(dir, 'notes') });
 const talk = dir => readJson(dir, 'talk', []).map(({ at, who, text }) => ({ time: new Date(at).toTimeString().slice(0, 5), who, text }));
@@ -13,7 +11,7 @@ const talk = dir => readJson(dir, 'talk', []).map(({ at, who, text }) => ({ time
 export function view(dir) {
   const { machine, edits, notes } = load(dir), chat = talk(dir), again = canRestore(dir), undo = Boolean(past.get(dir)?.length);
   if (!machine) return { lines: null, people: [], notes: null, chat, again, undo };
-  const { lines, people } = reading(machine, edits), { phrases, names } = corrected(machine, edits), seen = notes && shown(notes, names);
+  const now = corrected(machine, edits), { phrases, names } = now, { lines, people } = reading(now), seen = notes && shown(notes, names);
   return {
     lines, people, fixed: phrases.filter(p => p.fixed !== undefined).length,
     once: again && machine.language === 'tr' && !has(dir, 'second'), // from an earlier Notal: it can still be heard a second time
@@ -31,14 +29,29 @@ const title = dir => readInfo(dir).name ?? '', when = dir => {
 // The readable texts always say what the window says, and so does what Claude reads.
 export function writeTexts(dir, lang, { machine, edits, notes } = load(dir)) {
   if (!machine) return;
-  writeFile(dir, 'transcript', readable(title(dir), when(dir), reading(machine, edits).lines));
-  writeJson(dir, 'lines', sideBySide(corrected(machine, edits), readJson(dir, 'second', [])));
-  if (notes) writeFile(dir, 'summary', notesMarkdown(title(dir), shown(notes, corrected(machine, edits).names), lang, notes.by));
+  const now = corrected(machine, edits);
+  writeFile(dir, 'transcript', transcriptMarkdown(title(dir), when(dir), reading(now).lines));
+  writeJson(dir, 'lines', sideBySide(now, readJson(dir, 'second', [])));
+  if (notes) writeFile(dir, 'summary', notesMarkdown(title(dir), shown(notes, now.names), lang, notes.by));
 }
 export const draftOf = (dir, lang, owner, bare = false) => {
   const { machine, edits, notes } = load(dir);
   return notes && draft({ title: title(dir), view: shown(notes, corrected(machine, edits).names), lang, owner, bare });
 };
+
+// The chat of the meeting, wherever it came from: [{ at: ISO time, who, text }].
+export function keepMessages(dir, list) {
+  if (!list?.length) return;
+  const day = d => d.toLocaleDateString('tr-TR'), out = [`# ${title(dir)}: chat`];
+  let last = '';
+  for (const m of list) {
+    const at = new Date(m.at);
+    if (day(at) !== last) out.push('', `## ${last = day(at)}`, '');
+    out.push(`- **${at.toLocaleTimeString('tr-TR')} ${m.who}:** ${m.text.replace(/\n/g, '\n  ')}`);
+  }
+  writeJson(dir, 'talk', list);
+  writeFile(dir, 'chat', `${out.join('\n')}\n`);
+}
 
 const past = new Map(); // recording -> what it was before each change of this session
 // what: { edit: a correction of the transcript } | { fixes: Claude's corrections } | { unfix: true, take all of those back } | { notes: a change of the
