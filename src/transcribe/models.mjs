@@ -19,8 +19,8 @@ const MODELS = {
     ['onnx/model.onnx', 26535549, '3955447b0499dc9e0a4541a895df08b03c69098eba4e56c02b5603e9f7f4fcbb'],
     ['preprocessor_config.json', 371, 'a81bbded0530b1bf5c3d395d2c5c7c266686e348be5989171290ace960f24ec2'],
   ],
-  // darkem0/whisperturbo-fp (Apache-2.0) as int8 for OpenVINO: Whisper large-v3-turbo that has heard more Turkish. Nobody else offers it in this form.
-  [`${SPEECH}@whisper-tr-1`]: [
+  // darkem0/whisperturbo-fp (Apache-2.0) as int8 for OpenVINO: Whisper large-v3-turbo that has heard more Turkish. Nobody else offers it in this form, so the release named here carries it.
+  [`${SPEECH}@v0.1.1`]: [
     ['config.json', 1192, 'bfd92c097547ab12cb42abae8008be5a59a91fdc5ab39acce24489eb8a3e8a86'],
     ['generation_config.json', 3767, '4617fcca458af3b91a103143aaac919c1ab6680b552d7abd10811b7248bd77b4'],
     ['openvino_decoder_model.bin', 172537136, '7ae71e48faad53c1bab426df81363b6ac7ccfccc40ca1cba0bc8e9f611f034f1'],

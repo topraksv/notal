@@ -161,7 +161,7 @@ Yükleme penceresi çıkmazsa Claude'da Ayarlar → Uzantılar → gelişmiş ay
 - **Ses ve görüntü bilgisayardan çıkmaz.** Transcript, konuşan ayrımı ve yerel özet internet olmadan da çalışır.
 - **Claude'u seçersen** okuttuğun toplantının transcript'i ve sohbeti Claude'a gider. Eklenti kayıt klasöründeki bütün toplantıları listeleyebilir ve sorduğun toplantıyı açabilir; listede ad, tarih ve süre görünür. Kişisel planlarda metnin model eğitiminde kullanılması hesabının gizlilik ayarına bağlıdır.
 - **Tanınan sesler** yalnız bu bilgisayarda durur. Ayarlar'daki **Hepsini unut** düğmesi hepsini siler.
-- **Modeller sabitlenmiştir.** `npm run models` her dosyayı belli bir sürümden indirir ve SHA-256 özetini karşılaştırır. Konuşma modeli bu deponun [whisper-tr-1](https://github.com/topraksv/notal/releases/tag/whisper-tr-1) sürümünden, ötekiler Hugging Face'ten gelir.
+- **Modeller sabitlenmiştir.** `npm run models` her dosyayı belli bir sürümden indirir ve SHA-256 özetini karşılaştırır. Konuşma modeli bu deponun [0.1.1 sürümünden](https://github.com/topraksv/notal/releases/tag/v0.1.1), ötekiler Hugging Face'ten gelir.
 - **Arayüz kapalı bir kutudur.** Pencereler sandbox içinde, sıkı bir Content Security Policy ile çalışır ve dışarıdan hiçbir şey yüklemez.
 - **Uygulama hiçbir şeyi senin adına göndermez.** E-posta, Teams mesajı ve Claude isteği hazırlanır, göndermek hep sende.
 
