@@ -14,11 +14,16 @@ export const fileOf = (dir, f) => path.join(dir, FILES[f]);
 export const has = (dir, f) => fs.existsSync(fileOf(dir, f));
 export const bytesOf = b => Buffer.from(b.buffer, b.byteOffset, b.byteLength); // without copying
 
-// Written next to the old one and then put in its place, so that a crash never leaves half a file.
+const HELD = ['EPERM', 'EACCES', 'EBUSY'], still = new Int32Array(new SharedArrayBuffer(4));
+// Written next to the old one and then put in its place, so that a crash never leaves half a file. A virus scanner may hold the old one for a moment.
 export function replaceFile(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(`${file}.tmp`, text);
-  fs.renameSync(`${file}.tmp`, file);
+  for (let tries = 0; ; tries++) {
+    try { return fs.renameSync(`${file}.tmp`, file); }
+    catch (e) { if (tries === 12 || !HELD.includes(e.code)) throw e; }
+    Atomics.wait(still, 0, 0, 25);
+  }
 }
 export function writeFile(dir, f, text) { if (!fs.existsSync(dir)) throw new Error('folder gone'); replaceFile(fileOf(dir, f), text); }
 export const writeJson = (dir, f, value) => writeFile(dir, f, JSON.stringify(value));

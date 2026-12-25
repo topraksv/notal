@@ -1,6 +1,41 @@
 # Değişiklik Kaydı
 
-Her sürümde neyin değiştiği, en yeni üstte. Sürüm numarası `package.json` içindeki `version`'dır. Yeni bir yetenek küçük sürümü, bir düzeltme yamayı, kullanıcının bir işlem yapmasını gerektiren değişiklik büyük sürümü artırır.
+Her sürümde neyin değiştiği, en yeni üstte. Sürüm numarası `package.json` içindeki `version`'dır. 1.0'a kadar yeni yetenekler ortadaki sayıyı, düzeltmeler sondaki sayıyı artırır.
+
+## 0.2.0
+
+Transcript iki ayrı dinlemeyle çıkıyor, Claude ikisini karşılaştırıp düzeltebiliyor. Kayıt sırasında bilgisayar daha az yoruluyor.
+
+### Güncelleme
+
+1. Notal bildirim alanından kapatılır, proje klasöründe sırayla `git pull`, `npm ci` ve `npm run models` çalıştırılır. Yeni taslak modeli 82 MB'tır.
+2. Claude bağlıysa Ayarlar'da **Bağla** düğmesine bir kez daha basılır, çünkü Notal uzantısı da yenilendi.
+
+Eski kayıtlar ve ayarlar olduğu gibi açılır.
+
+### Transcript
+
+- Konuşulanlar toplantı sürerken taslak olarak ekrana geliyor. Asıl transcript toplantı bitince çıkıyor.
+- Türkçe kayıtlar ikinci bir modelle bir kez daha dinleniyor. Claude iki metni karşılaştırıp yanlış duyulan yerleri düzeltiyor.
+- Notal her düzeltmeyi ses, sayı ve olumsuzluk açısından denetliyor. Düzeltilen cümle işaretleniyor, tek tek ya da topluca geri alınıyor.
+- Eski kayıtlar da transcript yenilenmeden ikinci kez dinletilebiliyor.
+- Hoparlörden gelen ses mikrofona girerse Notal kulaklık öneriyor.
+
+### Özet
+
+- Yerel model genel bakışı ve konuları yazıyor. Kararları, aksiyonları ve açık konuları artık yalnız Claude çıkarıyor, çünkü yerel model bunlarda fazla hata yapıyordu.
+
+### Kayıtlar ve performans
+
+- Kayıtlar listeden silinebiliyor. Klasör Geri Dönüşüm Kutusu'na gidiyor.
+- Virüs tarayıcısı gibi bir program kayıt dosyasını kısa süre tuttuğunda kayıt artık hata vermiyor.
+- Kayıt sürerken yalnız en küçük model, CPU'da çalışıyor. Ağır modeller toplantı bitince başlıyor.
+
+### Kaynak kod
+
+- Toplantıyı algılayan ve sohbeti okuyan kod `src/meeting` altında birleşti, küçük modüller kullanıldıkları dosyalara taşındı.
+- Kullanılmayan seçenekler ve iki kez yapılan işler kaldırıldı.
+- Kod denetimi ESLint 10'a, GitHub Actions adımları Node 24 kullanan sürümlere geçti.
 
 ## 0.1.1
 

@@ -1,10 +1,11 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import { once } from 'node:events'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { Worker } from 'node:worker_threads';
 import { MeetingTracker, bestWindow, calendarName, meetingName, meetingOpen, windowScore } from '../src/meeting/tracker.mjs';
 import { clearBroken, importFile } from '../src/main/import.mjs';
 import { toSpeechRate } from '../src/window/resample.mjs';
 import {
-  FILES, createMeetingFolder, expired, folderName, listRecordings, recordingDir, renameMeetingFolder, unfinished, writeInfo,
+  FILES, createMeetingFolder, expired, folderName, listRecordings, recordingDir, renameMeetingFolder, replaceFile, unfinished,
+  writeInfo,
 } from '../src/main/library.mjs';
 import { box, codec, shape, videoBitrate } from '../src/shared/quality.mjs';
 import { TERMS, cleanSettings, loadSettings, saveSettings } from '../src/main/settings.mjs';
@@ -106,6 +107,19 @@ test('library lists recordings newest first and finds unfinished ones', () => {
   assert.equal(recordingDir(root, 'A 01.12.2026'), dir);
   for (const bad of ['..', '../x', 'yok', null]) assert.equal(recordingDir(root, bad), null);
   fs.rmSync(root, { recursive: true });
+});
+test('a file somebody else holds for a moment is still replaced', async () => {
+  const dir = tmp(), file = path.join(dir, 'x.json');
+  replaceFile(file, 'old');
+  const other = new Worker(`
+    const fs = require('node:fs'), { parentPort, workerData } = require('node:worker_threads'), fd = fs.openSync(workerData, 'r+');
+    parentPort.postMessage('held');
+    setTimeout(() => fs.closeSync(fd), 120);
+  `, { eval: true, workerData: file });
+  await once(other, 'message');
+  replaceFile(file, 'new');
+  assert.equal(fs.readFileSync(file, 'utf8'), 'new'); assert.deepEqual(fs.readdirSync(dir), ['x.json']);
+  await once(other, 'exit'); fs.rmSync(dir, { recursive: true });
 });
 test('settings survive a round trip and a damaged file', () => {
   const dir = tmp(), file = path.join(dir, 'settings.json'), defaults = { folder: path.join(dir, 'k') };

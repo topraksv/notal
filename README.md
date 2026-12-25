@@ -60,19 +60,19 @@ Adı "not al"dan gelir. Hesap, abonelik ya da toplantıya katılan bir bot gerek
 <td align="center" colspan="2"><b>Kararlar ve aksiyonlar</b><br><sub>Her satırın sağındaki saat, videoyu o konunun geçtiği ana götürür. Sahip, tarih ve metin yerinde düzenlenir.</sub></td>
 </tr>
 <tr>
-<td align="center" width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/kayit-dark.png"><img src="assets/screenshots/kayit-light.png" alt="Kayıt sürerken ana ekran: süre, ses dalgası ve hareketli arka plan" width="410"></picture></td>
-<td align="center" width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/transcript-dark.png"><img src="assets/screenshots/transcript-light.png" alt="Transcript sayfası: video oynatıcı ve konuşanların adlarıyla sözleri" width="410"></picture></td>
+<td align="center" width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/kayit-dark.png"><img src="assets/screenshots/kayit-light.png" alt="Kayıt sürerken ana ekran: süre, ses dalgası ve konuşulanların taslağı" width="410"></picture></td>
+<td align="center" width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/transcript-dark.png"><img src="assets/screenshots/transcript-light.png" alt="Transcript sayfası: konuşanların adlarıyla sözleri ve Claude'un düzelttiği cümleler" width="410"></picture></td>
 </tr>
 <tr>
-<td align="center"><b>Kayıt sürerken</b><br><sub>Süre, iki tarafın ses dalgası ve o ana kadar yazılan kısım. Pencere kapatılınca kayıt bildirim alanında sürer.</sub></td>
-<td align="center"><b>Kim ne dedi</b><br><sub>Tıklanan cümle videoyu o ana götürür. Yanlış yazılan yerler ve konuşan adları yerinde düzeltilir.</sub></td>
+<td align="center"><b>Kayıt sürerken</b><br><sub>Süre, iki tarafın ses dalgası ve konuşulanların taslağı. Pencere kapatılınca kayıt bildirim alanında sürer.</sub></td>
+<td align="center"><b>Kim ne dedi</b><br><sub>Tıklanan cümle videoyu o ana götürür. Sözler ve adlar yerinde düzeltilir, Claude'un değiştirdiği cümleler işaretlidir.</sub></td>
 </tr>
 <tr>
-<td align="center" width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/hazirlik-dark.png"><img src="assets/screenshots/hazirlik-light.png" alt="Transcript hazırlanırken listede ilerleme çubuğu" width="410"></picture></td>
+<td align="center" width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/hazirlik-dark.png"><img src="assets/screenshots/hazirlik-light.png" alt="Transcript hazırlanırken listede ve sayfada ilerleme çubuğu, kalan süre" width="410"></picture></td>
 <td align="center" width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/ayarlar-dark.png"><img src="assets/screenshots/ayarlar-light.png" alt="Ayarlar: özetin kim tarafından yazılacağını seçen iki kart" width="410"></picture></td>
 </tr>
 <tr>
-<td align="center"><b>Toplantı bitince</b><br><sub>Kalan kısım tamamlanır, çubuk kalan süreyi gösterir. Bu sırada yeni bir toplantı kaydedilebilir.</sub></td>
+<td align="center"><b>Toplantı bitince</b><br><sub>Transcript hazırlanır, kalan süre ekranda görünür. Bu sırada yeni bir toplantı kaydedilebilir.</sub></td>
 <td align="center"><b>Özet seçenekleri</b><br><sub>Yerel model, kullanıcının kendi Claude hesabı ya da ikisi birden.</sub></td>
 </tr>
 </table>
@@ -247,12 +247,11 @@ npm run models -- --check
 
 | Yer | Sorumluluk |
 |---|---|
-| `src/main/` | Ana süreç. `main.mjs` toplantıyı görünce sorar, kaydı başlatıp bitirir. `jobs.mjs` ve `live.mjs` taslağı ve toplantı sonrası işleri yürütür, `library.mjs` ve `record.mjs` kayıt klasörlerini ve düzeltmeleri tutar |
+| `src/main/` | Ana süreç. `main.mjs` toplantıyı görünce sorar, kaydı başlatıp bitirir. `live.mjs` taslağı, `jobs.mjs` toplantı sonrası işleri yürütür. `library.mjs` kayıt klasörlerini, `record.mjs` ile `corrections.mjs` düzeltmeleri tutar |
 | `src/window/` | Pencereler. `recorder.mjs` ve `encoder-worker.mjs` görüntü ile sesi MP4'e yazar, `page.mjs` kaydın sayfasını, `backdrop.mjs` ve `glass.mjs` arka plan ile camı çizer |
-| `src/shared/` | İki tarafın birlikte kullandıkları: metinler, kalite seçenekleri, ilerleme hesabı, logo |
-| `src/transcribe/` | Modeller ve ayrı süreçleri. `transcribe.mjs` sesi pencerelere bölüp yazdırır, `people.mjs` konuşanları ayırır, `notes.mjs` ile `gemma.mjs` özeti çıkarır |
-| `src/detect/` | Mikrofonu kullanan toplantı uygulamasını, penceresini ve takvimdeki adını bulur |
-| `src/chat/` | Teams sohbetini yerel cache'ten, Zoom sohbetini açık panelden okur |
+| `src/shared/` | Ana sürecin ve pencerelerin ortak kullandıkları: metinler, kalite seçenekleri, logo |
+| `src/transcribe/` | Modeller ve ayrı süreçleri. `transcribe.mjs` sesi pencerelere bölüp yazdırır, `people.mjs` konuşanları ayırır, `phrases.mjs` ikisini cümlelere dönüştürür, `notes.mjs` ile `gemma.mjs` özeti çıkarır |
+| `src/meeting/` | Teams ve Zoom'dan okunanlar. `tracker.mjs` ile `detector.ps1` süren toplantıyı ve penceresini bulur, `teams.mjs` sohbeti yerel cache'ten, `zoom.mjs` açık panelden alır |
 | `src/claude/` | Claude masaüstü uygulamasına verilen uzantı. `heard.mjs` bir düzeltmenin sese uyup uymadığını denetler |
 | `tools/` | Model indirme, logo ve ikon üretimi |
 
