@@ -199,6 +199,7 @@ function render(s) {
   action.ariaLabel = text;
   put($('action-text'), text);
   liveView(s);
+  if (!rec) spokenView([]);
   put($('auto-note'), s.startBlocked ? t.startBlocked : t.autoStartNote);
   $('auto-note').classList.toggle('bad', Boolean(s.startBlocked));
   $('notice').hidden = !s.notice;
@@ -223,9 +224,24 @@ function render(s) {
 function liveView({ phase, live }) {
   const text = phase !== 'recording' || !live ? '' : live.later ? t.liveLater : live.at ? t.liveAt.replace('{t}', short(live.at)) : '';
   $('live-text').hidden = !text;
+  $('live-text').classList.toggle('later', Boolean(live?.later));
   put($('live-text'), text);
 }
 api.on('live', live => { if (state) liveView(Object.assign(state, { live })); });
+
+// What was just said. Whisper's sentences are in the usual colour, the draft that they will replace is paler.
+let reading = false; // scrolled back: new words do not pull the text away
+$('spoken').onscroll = ({ target: b }) => { reading = b.scrollHeight - b.scrollTop - b.clientHeight > 30; };
+function spokenView(lines) {
+  const box = $('spoken');
+  if (!lines.length) reading = false;
+  box.hidden = state?.phase !== 'recording' || !lines.length;
+  while (box.children.length > lines.length) box.lastChild.remove();
+  while (box.children.length < lines.length) box.append(make('p', {}, make('b'), make('span'), make('i')));
+  for (const [i, { c, text, draft }] of lines.entries()) for (const [k, s] of [c ? t.others : t.me, text, draft].entries()) put(box.children[i].children[k], s);
+  if (!reading) box.scrollTop = box.scrollHeight;
+}
+api.on('spoken', spokenView);
 
 // The logo is drawn when the app starts, but never keeps anyone from a meeting that is already running.
 let shownOnce;

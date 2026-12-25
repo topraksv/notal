@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { SPEECH } from './models.mjs';
+import { CAPTIONS, SPEECH } from './models.mjs';
 import { silence } from './patience.mjs';
 
 const port = process.parentPort, send = m => port.postMessage(m);
@@ -16,34 +16,58 @@ setInterval(() => send({ beat: quiet.ms, worked: work() - done, opening }), 2000
 const news = () => new Promise(r => { wake = r; });
 async function whilePaused() { while (paused) { await news(); alive(); } }
 
-// pcm: 16-bit samples of both sides. journal: finished steps, so that a crash or a closed app costs nothing. live: the file is still growing. stay: another
+// Sound on disk, 16-bit samples of both sides. The file may still be growing.
+function openSound(file) {
+  const fd = fs.openSync(file, 'r');
+  return {
+    size: () => Math.floor(fs.fstatSync(fd).size / 4),
+    read(from, count) {
+      const b = Buffer.alloc(count * 4), n = fs.readSync(fd, b, 0, b.length, from * 4);
+      alive();
+      return new Int16Array(b.buffer, b.byteOffset, n >> 2 << 1);
+    },
+    close: () => fs.closeSync(fd),
+  };
+}
+
+// What is being said right now, until this process is ended. After a rest it goes on with the last seconds only.
+async function captions({ pcm, models, cache }) {
+  const [{ captions: follow }, { openEar }] = await Promise.all([import('./captions.mjs'), import('./zipformer.mjs')]), sound = openSound(pcm);
+  const next = follow({ hear: await openEar(path.join(models, CAPTIONS, 'offline-full-context'), { cache }), read: sound.read });
+  opening = false;
+  for (let upTo = 0; ;) {
+    if (paused) { send({ state: { words: [], open: [] } }); await whilePaused(); }
+    if (written === upTo) { await news(); alive(); continue; }
+    upTo = written;
+    const state = await next(upTo, { behind: 20 });
+    alive();
+    send({ state });
+  }
+}
+
+// pcm: the sound. journal: finished steps, so that a crash or a closed app costs nothing. live: the file is still growing. stay: another
 // meeting needs the graphics chip, or it failed: the processor does it all.
 async function transcribe({ pcm, journal, live, room, me, stay: here = false, ...options }) {
-  const { openTranscriber } = await import('./transcribe.mjs'), fd = fs.openSync(pcm, 'r'), size = () => Math.floor(fs.fstatSync(fd).size / 4);
+  const { openTranscriber } = await import('./transcribe.mjs'), { size, read, close } = openSound(pcm);
   let notes = [];
   try {
     notes = fs.readFileSync(journal, 'utf8').split('\n').flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } });
   } catch { /* nothing done yet */ }
   fs.mkdirSync(path.dirname(journal), { recursive: true }); // an added file has no such folder yet
   const file = fs.openSync(journal, 'a');
-  const read = (from, count) => {
-    const b = Buffer.alloc(count * 4), n = fs.readSync(fd, b, 0, b.length, from * 4);
-    alive();
-    return new Int16Array(b.buffer, b.byteOffset, n >> 2 << 1);
-  };
   const note = line => { fs.writeSync(file, '\n' + JSON.stringify(line)); alive(); };
   const job = await openTranscriber({ ...options, read, notes, note, step: alive, pause: whilePaused, log: text => send({ log: text }) });
   opening = false;
   if (live) rush = () => job.hurry(size());
   while (live && !ended) {
     if (paused || !written) { await news(); alive(); continue; }
-    const upTo = written, state = await job.advance(upTo, { stop: () => paused || ended });
+    const upTo = written, state = await job.advance(upTo, { stop: () => paused || ended, onStep: s => send({ state: s }) });
     alive();
     send({ state });
     if (written === upTo && !ended) await news();
   }
   const result = await job.finish(size(), { room, me, stay: here || stay, onProgress: p => send({ progress: p }) });
-  fs.closeSync(fd);
+  close();
   fs.closeSync(file);
   return result;
 }
@@ -73,7 +97,7 @@ port.on('message', ({ data }) => {
   wake();
   if (data.task) {
     const failed = e => send({ fail: String(e?.message ?? e).split('\n').slice(0, 3).join(' ') });
-    ({ transcribe, summarize, prepare })[data.task](data.job).then(result => send({ done: result }), failed);
+    ({ captions, transcribe, summarize, prepare })[data.task](data.job).then(result => send({ done: result }), failed);
   }
 });
 send({ ready: true });

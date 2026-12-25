@@ -16,7 +16,7 @@ import { NAME } from '../shared/brand/logo.mjs';
 import { box, perHour, videoBitrate } from '../shared/quality.mjs';
 import { strings } from '../shared/strings.mjs';
 import { prepare, prepared, startEngine } from '../transcribe/engine.mjs';
-import { missing } from '../transcribe/models.mjs';
+import { CAPTIONS, missing } from '../transcribe/models.mjs';
 import { silence } from '../transcribe/patience.mjs';
 import { findClaude, isLinked, launch, makeExtension, requestLink, takeAll, watchFolder } from './claude.mjs';
 import { watchDisk } from './disk.mjs';
@@ -28,7 +28,7 @@ import { isUser, like, loadVoices, remember, saveVoices } from './known.mjs';
 import {
   ALL, FILES, bytesOf, expired, fileOf, has, listRecordings, readInfo, recordingDir, unfinished, writeFile, writeInfo, writeJson,
 } from './library.mjs';
-import { goLive } from './live.mjs';
+import { goLive, spoken } from './live.mjs';
 import { change, draftOf, flush, forget, load as readRecord, undo, view, writeTexts } from './record.mjs';
 import { cleanSettings, loadSettings, saveSettings } from './settings.mjs';
 import { keptSound } from './sound.mjs';
@@ -298,13 +298,21 @@ function startRecording({ app: appId, name, edited, source }) {
   // read while it is on the screen: Zoom keeps no chat of its own
   if (appId === 'zoom') rec.chat = watchZoomChat({ me: t().me, note, documents: app.getPath('documents') });
   if (rec.sound) {
-    const mine = rec, { sound, dir } = rec;
+    const mine = rec, { sound, dir } = rec, { pcm, language } = jobs.hearing(dir), screen = spoken(),
+      show = () => { if (rec === mine) main.webContents.send('spoken', screen.lines()); },
+      both = { samples: () => Math.floor(sound.bytesWritten / 4), log: note }, power = () => battery.charging || battery.level > 0.25;
     rec.live = goLive({
+      ...both, power,
       start: options => startEngine('transcribe', { ...jobs.hearing(dir), live: true, device: 'CPU', threads: 2 }, { ...options, onLog: note }),
-      samples: () => Math.floor(sound.bytesWritten / 4),
-      power: () => battery.charging || battery.level > 0.25,
       onChange: state => { if (rec === mine) main.webContents.send('live', state); },
-      log: note,
+      onState: s => { screen.whisper(s); show(); },
+    });
+    // The captions know Turkish only, and nobody needs them while the window is away. They are the first to go when the computer has too much to do.
+    if (language === 'tr' && !missing().length) rec.captions = goLive({
+      ...both, power: () => power() && main.isVisible() && !main.isMinimized(), every: 1500, patience: 1, begin: 3.5 * 2 ** 30, keep: 3 * 2 ** 30,
+      start: options => startEngine('captions', { pcm }, { ...options, onLog: note }),
+      onState: s => { screen.draft(s); show(); },
+      onChange: ({ later }) => { if (later) { screen.clear(); show(); } },
     });
   }
   rec.disk = watchDisk({
@@ -379,6 +387,7 @@ let learned = null; // the last voice, for when the name is taken back
 async function finish(error) {
   if (!rec) return;
   const r = rec, live = r.live?.finish(Boolean(liveApp())) ?? null;
+  r.captions?.cancel();
   rec = null;
   powerSaveBlocker.stop(r.blocker);
   watcher.keepTimer(false);
@@ -708,7 +717,7 @@ function wire() {
   ipcMain.handle('sound:write', from(() => main, ({ id, piece }) => { inTime(id); return sound.write(piece); }));
   onMain('sound:done', ({ id, error }) => { if (converting?.id === id) converted(error); });
   onMain('sound:progress', ({ id, at }) => { if (converting?.id === id) { converting.quiet.reset(); jobs.progress(Number(at) || 0); } });
-  onMain('rec:strain', () => rec?.live?.strain());
+  onMain('rec:strain', () => rec?.captions?.strain() || rec?.live?.strain());
   onMain('rec:ended', seconds => { if (rec) writeInfo(rec.dir, { videoEnd: Math.round(Number(seconds) || 0) }); });
   onMain('battery', b => { battery = { level: Number(b.level), charging: Boolean(b.charging) }; });
   onMain('ask:open', recordNow);
@@ -776,7 +785,7 @@ else {
   app.on('second-instance', () => { if (main) showMain(); });
   app.on('window-all-closed', () => {});
   app.on('before-quit', e => { if (rec) { e.preventDefault(); quitting = true; stopRecording(); } else { quitting = true; jobs?.quit(); } });
-  app.on('will-quit', () => { flush(); watcher?.stop(); rec?.live?.cancel(); });
+  app.on('will-quit', () => { flush(); watcher?.stop(); rec?.live?.cancel(); rec?.captions?.cancel(); });
   for (const event of ['uncaughtException', 'unhandledRejection']) process.on(event, e => note(`${event}: ${e?.stack ?? e}`)); // a recording goes on
   app.whenReady().then(() => { // top-level await would deadlock Electron's ES module loader
     settingsFile = path.join(app.getPath('userData'), 'settings.json');
@@ -798,7 +807,7 @@ else {
     createMain();
     tray.draw();
     applyAutoStart();
-    if (missing().length) { notice = t().errModels; pushState(); }
+    if (missing().some(f => !f.name.startsWith(CAPTIONS))) { notice = t().errModels; pushState(); }
     watcher = watchMeetings({ onReport, onError: () => { notice = t().errDetector; pushState(); } });
     setInterval(tick, 1000);
     powerMonitor.on('suspend', sleep);

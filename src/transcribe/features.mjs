@@ -145,46 +145,55 @@ export function logMel(audio, { frames = 3000, mels = 128 } = {}) {
   return out;
 }
 
-let voice = null;
-// Filter bank for the voice model: frames x 80, the mean of every band taken away. from, count: which frames to return.
-export function voiceBank(audio, frames) {
-  const N = 512, WIN = 400, HOP = 160, BANDS = 80;
-  voice ??= {
-    fft: fourier(N), filters: melFilters({ bins: 256, count: BANDS, size: N, low: 20, high: 8000, scale: 'kaldi' }),
-    hamming: Float64Array.from({ length: WIN }, (_, i) => 0.54 - 0.46 * Math.cos(2 * Math.PI * i / (WIN - 1))),
-  };
-  const { fft, filters, hamming } = voice,
-    have = Math.max(0, 1 + Math.floor((audio.length - WIN) / HOP)),
-    n = Math.min(have, frames),
-    out = new Float32Array(frames * BANDS),
-    re = new Float64Array(N),
-    im = new Float64Array(N),
-    mean = new Float64Array(BANDS);
-  for (let t = 0; t < n; t += 2) {
+// Kaldi's filter bank: frames x 80, logarithms. at(frame): the first sample of a frame, sample(i): the sound there.
+const BANDS = 80, LONG = 400;
+const kaldi = (high, window) => ({
+  fft: fourier(512), filters: melFilters({ bins: 256, count: BANDS, size: 512, low: 20, high, scale: 'kaldi' }),
+  window: Float64Array.from({ length: LONG }, (_, i) => window(2 * Math.PI * i / (LONG - 1))),
+});
+function bank({ fft, filters, window }, { out, n, at, sample, gain }) {
+  const N = 512, re = new Float64Array(N), im = new Float64Array(N), x = new Float64Array(LONG);
+  for (let t = 0; t < n; t += 2) { // two frames in one transform, as above
     re.fill(0); im.fill(0);
     for (const [s, to] of [re, im].entries()) {
       if (t + s >= n) break;
-      const a = (t + s) * HOP;
+      const a = at(t + s);
       let dc = 0;
-      for (let i = 0; i < WIN; i++) dc += audio[a + i];
-      dc /= WIN;
-      for (let i = WIN - 1; i >= 0; i--) to[i] = ((audio[a + i] - dc) - 0.97 * (audio[a + Math.max(0, i - 1)] - dc)) * 32768 * hamming[i];
+      for (let i = 0; i < LONG; i++) dc += x[i] = sample(a + i);
+      dc /= LONG;
+      for (let i = 0; i < LONG; i++) to[i] = ((x[i] - dc) - 0.97 * (x[Math.max(0, i - 1)] - dc)) * gain * window[i];
     }
     fft(re, im);
     for (let s = 0; s < 2 && t + s < n; s++) for (let m = 0; m < BANDS; m++) {
       const [first, w] = filters[m];
       let sum = 0;
       for (let i = 0; i < w.length; i++) {
-        const k = first + i, j = (N - k) % N, x = s ? (im[k] + im[j]) / 2 : (re[k] + re[j]) / 2, y = s ? (re[j] - re[k]) / 2 : (im[k] - im[j]) / 2;
-        sum += w[i] * (x * x + y * y);
+        const k = first + i, j = (N - k) % N, p = s ? (im[k] + im[j]) / 2 : (re[k] + re[j]) / 2, q = s ? (re[j] - re[k]) / 2 : (im[k] - im[j]) / 2;
+        sum += w[i] * (p * p + q * q);
       }
-      const v = Math.log(Math.max(sum, 1.1920929e-7));
-      out[(t + s) * BANDS + m] = v;
-      mean[m] += v;
+      out[(t + s) * BANDS + m] = Math.log(Math.max(sum, 1.1920929e-7));
     }
   }
+}
+
+let voice = null;
+// For the voice model: the mean of every band is taken away.
+export function voiceBank(audio, frames) {
+  voice ??= kaldi(8000, w => 0.54 - 0.46 * Math.cos(w));
+  const n = Math.min(Math.max(0, 1 + Math.floor((audio.length - LONG) / 160)), frames), out = new Float32Array(frames * BANDS), mean = new Float64Array(BANDS);
+  bank(voice, { out, n, at: t => t * 160, sample: i => audio[i], gain: 32768 });
+  for (let t = 0; t < n; t++) for (let m = 0; m < BANDS; m++) mean[m] += out[t * BANDS + m];
   for (let t = 0; t < n; t++) for (let m = 0; m < BANDS; m++) out[t * BANDS + m] -= mean[m] / n;
   // a short voice is repeated, silence would change the print
   for (let t = n; t < frames && n; t++) out.copyWithin(t * BANDS, (t % n) * BANDS, (t % n + 1) * BANDS);
   return out;
+}
+
+let caption = null;
+// For the live captions: a frame every 10 ms from the first sample to the last, the edges are mirrored.
+export function captionBank(audio) {
+  caption ??= kaldi(7600, w => (0.5 - 0.5 * Math.cos(w)) ** 0.85);
+  const have = audio.length, n = Math.floor((have + 80) / 160), out = new Float32Array(n * BANDS);
+  bank(caption, { out, n, at: t => t * 160 + 80 - LONG / 2, sample: i => audio[i < 0 ? -i - 1 : i >= have ? 2 * have - 1 - i : i], gain: 1 });
+  return { frames: n, data: out };
 }

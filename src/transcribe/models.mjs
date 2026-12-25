@@ -4,7 +4,8 @@ import path from 'node:path';
 
 export const FOLDER = path.resolve(import.meta.dirname, '../../models');
 
-export const SPEECH = 'topraksv/whisper-large-v3-turbo-tr-int8-ov', SUMMARY = 'OpenVINO/gemma-4-E2B-it-int4-ov';
+export const SPEECH = 'topraksv/whisper-large-v3-turbo-tr-int8-ov', SUMMARY = 'OpenVINO/gemma-4-E2B-it-int4-ov',
+  CAPTIONS = 'oayk/zipformer-asr-turkish-v2';
 const HUB = 'https://huggingface.co', OWN = 'https://github.com/topraksv/notal/releases/download';
 
 // publisher/model@version: [file, bytes, sha256]
@@ -30,6 +31,12 @@ const MODELS = {
     ['preprocessor_config.json', 357, '654cf18d3e163b948ceaf9766da56ce0b52de265d58673cf61c9376f126bd499'],
     ['tokenizer.json', 3930645, '5c1bf30c9e716e1477bedef846b01be0013daecb89e9e3ef7ab89b23c178df1b'],
     ['tokenizer_config.json', 282873, '3c75940dfce3a294fca7041a5faff011677f1b68fa85e47511bb8cf6dccaded6'],
+  ],
+  [`${CAPTIONS}@555093f5506d3cb11d99f39e1bc947ea6d21a218`]: [
+    ['offline-full-context/decoder.onnx', 1733911, '5c59fc4a9b0bc34d5024ddc24f5573e7be145e0ffaae875f9a6326830f640dbc'],
+    ['offline-full-context/encoder.onnx', 82441570, 'ac7191fe2986774f97a613d86156e2f70036e30b6ebd2303333edce85347b624'],
+    ['offline-full-context/joiner.onnx', 1315279, '022c0a27a2e613d236a3e7e1e36a052666648473be16deb185a98bdd4a228ae5'],
+    ['offline-full-context/tokens.txt', 12592, 'c36bbc904e5578de3af599b0c713622205c488862be98cebe094e1c4c9906600'],
   ],
   [`${SUMMARY}@bba0f030530ecfda1afec768dad584eee2abbb55`]: [
     ['chat_template.jinja', 16804, '33204f1acb5bd0002713e16a593847f24ceeafe711ed88bda2a352dc996a3373'],

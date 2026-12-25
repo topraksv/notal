@@ -215,13 +215,16 @@ export async function openTranscriber({
   };
 
   // Everything said before this moment is written.
+  // For the screen: how far any side is written, and the words of the last minute before that. A long speech is written before a short word that someone else
+  // put in, so this can be ahead of upTo().
+  const recent = () => { const reached = Math.max(...sides.map(s => s.until)); return { reached, said: sides.flatMap(s => s.words.filter(w => w.end > reached - 60)) }; };
   const upTo = settled => { const first = unwritten(settled === Infinity)[0]; return Math.max(0, Math.min(settled, first ? first[0] : Infinity)); };
 
   return {
     // During the meeting: does what can be done with the sound so far and returns. onStep: after every window, so that the user sees how far it is.
     async advance(total, { stop = () => false, onStep = () => {} } = {}) {
       while (await cutVoices(total, false) && !stop());
-      const n = sides[MIC].windows.length, settled = n ? (n - 1) * HOP / RATE + 7.5 : 0, state = () => ({ written: upTo(settled) });
+      const n = sides[MIC].windows.length, settled = n ? (n - 1) * HOP / RATE + 7.5 : 0, state = () => ({ written: upTo(settled), ...recent() });
       if (n && !stop()) {
         await writeAll(settled, { live: true, stop, onStep: () => onStep(state()) });
         const spare = !stop() && cost.window < SLOW && (nextPart() || nextAgain(true));

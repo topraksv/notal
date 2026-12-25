@@ -5,6 +5,7 @@ import { STEP, findPeople, speakers, timeline } from '../src/transcribe/people.m
 import { echoLevel, level } from '../src/transcribe/loudness.mjs';
 import { settle } from '../src/transcribe/phrases.mjs';
 import { halves, missed, nextHoles, nextWindow, placeWord, shape, speech } from '../src/transcribe/windows.mjs';
+import { captions } from '../src/transcribe/captions.mjs';
 import { silence, stuck } from '../src/transcribe/patience.mjs';
 import { isUser, labels, remember } from '../src/main/known.mjs';
 import { replaceWord } from '../src/shared/words.mjs';
@@ -173,4 +174,27 @@ test('speech that was left out is heard again: together first, then the long res
   assert.deepEqual(at(nextHoles([hole(10, 20)])), { pack: [[10, 20]], tried: 1 });
   assert.deepEqual(at(nextHoles([hole(10, 20, 1), hole(30, 33, 1)], true)), { pack: [[10, 20]], tried: 2 });
   assert.equal(nextHoles([hole(10, 20, 2), hole(30, 33, 1), hole(40, 42)]), null);
+});
+
+test('captions: a pause ends a piece, the rest is heard again, silence is not, and the louder side is the one that speaks', async () => {
+  const R = 16000, sound = new Int16Array(40 * R * 2), asked = [];
+  const talk = (c, from, to) => { for (let i = from * R; i < to * R; i++) sound[i * 2 + c] = i % 2 ? 3000 : -3000; };
+  talk(1, 0, 4);
+  talk(0, 5, 7);
+  const next = captions({
+    read: (from, n) => sound.subarray(from * 2, (from + n) * 2),
+    hear: async s => { asked.push(s.length / R); return [{ text: 'bir', start: 0.6, end: 0.9 }, { text: 'iki', start: s.length / R - 0.7, end: s.length / R - 0.4 }]; },
+  });
+  let r = await next(3 * R);
+  assert.deepEqual([r.words.length, r.open.map(w => w.c)], [0, [1, 1]]);
+  r = await next(7 * R);
+  assert.equal(r.words.length, 2);
+  assert.ok(r.words.every(w => w.c === 1) && r.open.at(-1).c === 0);
+  assert.ok(Math.abs(r.open.at(-1).end - 6.6) < 0.05);
+  await next(12 * R);
+  const before = asked.length;
+  r = await next(20 * R);
+  r = await next(30 * R);
+  assert.deepEqual([r.words, r.open, asked.length], [[], [], before]);
+  assert.ok(asked.every(x => x <= 9.2), String(asked));
 });

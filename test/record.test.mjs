@@ -5,7 +5,7 @@ import { along } from '../src/shared/along.mjs';
 import { draft } from '../src/main/draft.mjs';
 import { watchDisk } from '../src/main/disk.mjs';
 import { fileOf, has, left, readInfo, writeFile, writeInfo, writeJson } from '../src/main/library.mjs';
-import { goLive } from '../src/main/live.mjs';
+import { goLive, spoken } from '../src/main/live.mjs';
 import { amend, follow, merge, notesMarkdown, shown } from '../src/main/summary.mjs';
 import { carry, corrected, reading, respell, sameVoices } from '../src/main/corrections.mjs';
 import { spelling } from '../src/shared/words.mjs';
@@ -158,7 +158,8 @@ test('live work: starts late, follows the recording, rests on strain, gives up w
   assert.deepEqual(posts.at(-1), { written: 144000 });
   engines[0].o.onState({ written: 7 });
   assert.deepEqual(live.state(), { at: 7, later: false });
-  live.strain();
+  assert.equal(live.strain(), true);
+  assert.equal(live.strain(), false); // it rests already, so something else has to give way
   assert.ok(posts.some(p => p.pause === true));
   t = 75000;
   live.tick();
@@ -422,4 +423,18 @@ test('a transcript made again: corrections survive another speaker and a joined 
     text = m => corrected(m, carry(before, edits, m)).phrases.map(p => p.text).join(' ');
   assert.equal(text(other), 'ServiceLayer hazır cuma bakarız'); assert.equal(text(joined), 'ServiceLayer hazır cuma bakarız');
   assert.deepEqual(sameVoices({ prints: { 0: [0.6, 0.8], 1: [0, 1] } }, { prints: { 0: [0, 1], 1: [1, 0.1] } }), { me: 'me', 1: '0', 0: '1' });
+});
+
+test('what is on the screen during a meeting: the draft gives way to the sentences that were written', () => {
+  const s = spoken({ most: 3 }), w = (c, start, text) => ({ c, start, end: start + 0.4, text });
+  s.draft({ words: [w(1, 0, 'açtı'), w(1, 0.5, 'ama')], open: [w(0, 3, 'tamam')] });
+  assert.deepEqual(s.lines(), [{ c: 1, text: '', draft: 'açtı ama' }, { c: 0, text: '', draft: 'tamam' }]);
+  s.whisper({ reached: 2, said: [w(1, 0, 'Açtı'), w(1, 0.5, 'ama.'), w(0, 0.4, 'Hı.')] });
+  assert.deepEqual(s.lines(), [{ c: 1, text: 'Açtı ama.', draft: '' }, { c: 0, text: 'Hı.', draft: 'tamam' }]);
+  s.draft({ words: [w(0, 3, 'tamam')], open: [w(1, 5, 'süper')] });
+  assert.deepEqual(s.lines().at(-1), { c: 1, text: '', draft: 'süper' });
+  for (let i = 6; i < 12; i++) s.draft({ words: [w(i % 2, i, 'a')], open: [] });
+  assert.equal(s.lines().length, 3);
+  s.clear();
+  assert.ok(s.lines().every(l => !l.draft));
 });
