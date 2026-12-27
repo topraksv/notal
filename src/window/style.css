@@ -128,8 +128,6 @@ aside footer { display: flex; justify-content: space-between; padding: 8px 0 0; 
 }
 .slot:is(:hover, :focus-within) .bin { opacity: 1; }
 .slot:is(:hover, :focus-within) .item { padding-right: 42px; }
-.slot .bin.sure { width: auto; padding: 0 12px; border-radius: 15px; background: var(--red); color: #fff; font-size: 12.5px; font-weight: 600; }
-.slot:has(.bin.sure) .item { padding-right: 88px; }
 @keyframes arrive { from { opacity: 0; transform: translateY(-8px); } }
 .bead { width: 10px; height: 10px; border-radius: 50%; background: var(--soft); flex: none; transition: background .3s; }
 [data-phase=live] .bead { background: var(--amber); }

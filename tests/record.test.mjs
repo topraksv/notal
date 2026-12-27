@@ -354,6 +354,12 @@ test('a recording is deleted in the middle of its job: the model stops, nothing 
   assert.deepEqual(o.calls.map(c => c.task), ['transcribe', 'transcribe']); // no second try on the processor
   await o.jobs.drop(next);
   assert.equal(o.jobs.now, null);
+  const named = recording(), to = `${named} new`, p = office([result]); // the folder gets its final name meanwhile
+  let renaming = false;
+  p.named = async d => { renaming = true; await sleep(60); fs.renameSync(d, to); return to; };
+  p.jobs.add(named);
+  while (!renaming) await sleep(5);
+  assert.equal(await p.jobs.drop(named), to);
 });
 test('graphics fail: the processor does it. Everything fails: the error is kept and the sound too', () => quiet(async () => {
   const dir = recording(), o = office([new Error('gpu'), result, heardTwice, found()]);

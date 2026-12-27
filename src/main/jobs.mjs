@@ -60,14 +60,15 @@ export class Jobs {
   idle = async () => { while (this.busy() && !this.now?.dropped) await wait(1000); this.go(); };
   go() { if (this.now?.dropped) throw new Error('dropped'); }
 
-  // The recording is being deleted: its job ends, and the files are free when this returns.
+  // The recording is being deleted: its job ends, and the files are free when this returns. Its folder may have a new name by then.
   async drop(dir) {
     this.queue = this.queue.filter(j => j.dir !== dir);
     const mine = this.now;
-    if (mine?.dir !== dir) return;
+    if (mine?.dir !== dir) return dir;
     mine.dropped = true;
     mine.engine?.stop();
     while (this.now === mine) await wait(50);
+    return mine.dir;
   }
 
   async next() {

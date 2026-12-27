@@ -244,7 +244,7 @@ async function openAsk(appId) {
   prompt.setAlwaysOnTop(true, 'screen-saver'); // above a full-screen meeting
   prompt.on('closed', () => { prompt = null; asking = null; pushState(); });
   prompt.webContents.once('did-finish-load', async () => {
-    prompt.webContents.send('ask', { app: APPS[appId] ?? null, name, sources, lang: settings.lang, motion: settings.motion });
+    prompt.webContents.send('ask', { app: APPS[appId] ?? null, name, sources, ...worn() });
     if (appId) prompt.showInactive(); else prompt.show(); // never take the keyboard away from the meeting
     if (!entries) return;
     calendar = await entries;
@@ -536,10 +536,11 @@ function onReport(report) {
 
 // ---- icon next to the clock ----
 
+const worn = () => { const { lang, motion, palette, flat } = settings; return { lang, motion, palette, flat }; }; // what the small windows wear
 function menuState() {
   const now = jobs.now, id = now && path.basename(now.dir), newest = recordings()[0];
   return {
-    ...look(), mic: micOn, lang: settings.lang, motion: settings.motion,
+    ...look(), mic: micOn, ...worn(),
     last: newest ? { id: newest.id, name: newest.name } : null,
     job: now ? { id, name: readInfo(now.dir).name ?? id, ...jobOf(now) } : null,
   };
@@ -688,7 +689,7 @@ function wire() {
   // The whole folder goes to the Recycle Bin, from where it can be brought back.
   onRecording('delete', async dir => {
     if (rec?.dir === dir) return false;
-    await jobs.drop(dir);
+    dir = await jobs.drop(dir);
     forget(dir);
     let gone = false;
     for (let i = 0; i < 12 && !gone; i++) { // the video may still be open for a moment
@@ -696,6 +697,7 @@ function wire() {
       gone = await shell.trashItem(dir).then(() => true, () => !fs.existsSync(dir));
     }
     if (gone && last === path.basename(dir)) last = null;
+    if (!gone) aside(t().binFailed);
     pushState();
     return gone;
   });

@@ -4,8 +4,8 @@ import { jobText as textOf, phaseText, strings } from '../shared/strings.mjs';
 import { along, localeOf, short } from '../shared/words.mjs';
 import { Backdrop } from './backdrop.mjs';
 import { TONGUES, TONGUE_NAMES, choices, look, words } from './choices.mjs';
-import { $, icon, make, put } from './dom.mjs';
-import { toast } from './floating.mjs';
+import { $, icon, make, put, wear } from './dom.mjs';
+import { endToast, toast } from './floating.mjs';
 import { glass } from './glass.mjs';
 import { intro } from './intro.mjs';
 import { page } from './page.mjs';
@@ -14,7 +14,7 @@ import { Recorder, warmUp } from './recorder.mjs';
 
 const { api } = window, root = document.documentElement;
 const SWITCHES = ['systemAudio', 'mic', 'enlarge', 'autoStart', 'transcript', 'summary', 'claude', 'motion'];
-let state = null, recorder = null, open = null, playing = null, visible = true, t = strings('tr');
+let full = null, state = null, recorder = null, open = null, playing = null, visible = true, t = strings('tr');
 
 // ---- background and logo ----
 
@@ -83,28 +83,24 @@ function item(r) {
     'button', { className: 'item', data: { id: r.id }, onclick: () => select(r.id) },
     make('b', { textContent: r.name, title: r.name }), make('span', { className: r.job ? 'job' : r.error ? 'failed' : '', textContent: about }),
     running ? make('progress', { max: 1, value: along(r.job) }) : null,
-  ), binOf(r));
+  ), make('button', { className: 'icon bin', title: t.bin, ariaLabel: t.bin, tabIndex: -1, onclick: e => { if (e.detail < 2) bin(r); } }, icon('bin')));
 }
 
-// Deleting takes two clicks on the same spot: the first one asks.
-const going = new Set(); // on their way to the Recycle Bin
-function binOf(r) {
-  const face = () => icon('bin'), b = make('button', { className: 'icon bin', title: t.bin, ariaLabel: t.bin, tabIndex: -1 }, face());
-  let timer = 0;
-  const calm = () => { clearTimeout(timer); timer = 0; b.classList.remove('sure'); b.replaceChildren(face()); b.ariaLabel = t.bin; };
-  b.onclick = async () => {
-    if (!timer) { b.classList.add('sure'); b.replaceChildren(t.binSure); b.ariaLabel = `${t.bin}: ${t.binSure}`; timer = setTimeout(calm, 4000); return; }
-    calm();
-    if (open === r.id) { release(); open = null; }
-    going.add(r.id);
-    render(state);
-    const gone = await api.remove(r.id).catch(() => false);
-    going.delete(r.id);
-    toast(gone ? t.binned.replace('{name}', r.name) : t.binFailed);
-    if (!gone) render(state);
-  };
-  b.onblur = calm;
-  return b;
+// A deleted recording leaves the list at once and goes to the Recycle Bin when the note with the way back is gone.
+const going = new Set(); // { id, start }: the id is the folder's name, which a new title or a finished transcript changes
+function bin(r) {
+  const it = { id: r.id, start: r.start }, was = open === r.id, at = state.recordings.findIndex(x => x.id === r.id);
+  if (playing === r.video) release(); // paused behind the start page too
+  if (was) open = null;
+  going.add(it);
+  render(full);
+  [...$('list').querySelectorAll('.item')].at(Math.min(at, state.recordings.length - 1))?.focus();
+  const back = () => { going.delete(it); if (was && open === null) open = it.id; render(full); };
+  toast(t.binned.replace('{name}', () => r.name), [[t.undo, back]], async () => {
+    const gone = await api.remove(it.id).catch(() => false);
+    going.delete(it);
+    if (!gone) { render(full); toast(t.binFailed); }
+  });
 }
 function renderList() {
   const key = JSON.stringify([
@@ -122,7 +118,7 @@ function renderList() {
 }
 $('list').onkeydown = e => {
   const line = e.target.closest('.slot');
-  if (e.key === 'Delete' && e.target.matches('.item')) { const b = line.querySelector('.bin'); b.focus(); return b.click(); }
+  if (e.key === 'Delete' && e.target.matches('.item')) return e.repeat || line.querySelector('.bin').click();
   const to = { ArrowDown: line?.nextElementSibling, ArrowUp: line?.previousElementSibling }[e.key]?.querySelector('.item');
   if (!to) return;
   e.preventDefault();
@@ -143,7 +139,7 @@ setInterval(() => {
 
 // ---- one recording ----
 
-function select(id) { if (open === id) return; open = id; render(state); $('detail').scrollTop = 0; restart($('detail')); }
+function select(id) { if (open === id) return; open = id; render(full); $('detail').scrollTop = 0; restart($('detail')); }
 const restart = e => { e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; };
 
 const texts = page({
@@ -190,8 +186,13 @@ $('d-name').onblur = e => {
 // ---- everything ----
 
 function render(s) {
-  const before = state, has = id => s.recordings.some(r => r.id === id);
-  state = going.size ? { ...s, recordings: s.recordings.filter(r => !going.has(r.id)) } : s;
+  const before = state, has = id => state.recordings.some(r => r.id === id);
+  // what is shown leaves out what is being deleted, under a new name too
+  for (const g of going) if (!s.recordings.some(r => r.id === g.id))
+    g.id = s.recordings.find(r => r.start === g.start && !full.recordings.some(x => x.id === r.id))?.id ?? g.id;
+  full = s;
+  const hidden = new Set([...going].map(g => g.id));
+  state = { ...s, recordings: s.recordings.filter(r => !hidden.has(r.id)) };
   t = strings(s.settings.lang);
   const { phase, settings } = s;
   // show the running recording; what was being typed is saved first
@@ -199,8 +200,7 @@ function render(s) {
   if (open && !has(open)) open = null;
   if (open === null) texts.reset();
   if (s.last && s.last !== before?.last && open === null && has(s.last)) open = s.last; // just finished, or renamed
-  root.lang = settings.lang;
-  root.toggleAttribute('data-still', !settings.motion);
+  wear(settings);
   $('app').dataset.phase = phase;
   paint(wantsDark(settings.theme));
   labelTheme();
@@ -318,9 +318,9 @@ function waysView({ settings, linked, outdated }) {
 
 // ---- settings ----
 
-$('now').onclick = () => { open = null; if (state) render(state); };
+$('now').onclick = () => { open = null; if (state) render(full); };
 for (const id of SWITCHES) $(id).onchange = e => api.set({ [id]: e.target.checked });
-$('pick').onclick = api.pickFolder;
+$('pick').onclick = () => { endToast(); api.pickFolder(); }; // a delete still waiting belongs to the folder of now
 $('open').onclick = api.openFolder;
 let sure = 0;
 const unsure = () => { clearTimeout(sure); sure = 0; putKey($('forget'), 'forget'); };
@@ -460,7 +460,7 @@ setInterval(() => {
 
 // ---- recording ----
 
-api.on('visible', v => { visible = v; if (v) shownOnce(); pace(); });
+api.on('visible', v => { visible = v; if (v) shownOnce(); else endToast(); pace(); });
 api.on('state', render);
 api.on('rec:start', async options => {
   const onWarning = kind => { if (kind === 'mic') setMic(false); api.warn(kind); };

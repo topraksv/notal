@@ -2,9 +2,9 @@
 import { THEMED, mark } from '../shared/brand/logo.mjs';
 import { jobText, phaseText, strings } from '../shared/strings.mjs';
 import { along, short } from '../shared/words.mjs';
-import { $, put as write } from './dom.mjs';
+import { $, put as write, wear } from './dom.mjs';
 
-const { api } = window, root = document.documentElement; let state = null, ticking = null;
+const { api } = window; let state = null, ticking = null;
 $('mark').innerHTML = mark(THEMED);
 const sides = $('mark').querySelectorAll('.sides rect');
 const put = (id, text) => write($(id), text);
@@ -19,7 +19,7 @@ api.on('menu', s => {
   const opens = s.open && !state?.open;
   state = s;
   const t = strings(s.lang), { phase, job, last } = s, running = phase === 'recording' || phase === 'saving';
-  root.lang = s.lang; root.toggleAttribute('data-still', !s.motion); document.body.dataset.phase = phase;
+  wear(s); document.body.dataset.phase = phase;
   put('title', phaseText(s, t));
   put('sub', running ? s.name : phase === 'live' ? t.notRecorded : '');
   $('running').hidden = !running;

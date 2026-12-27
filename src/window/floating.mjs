@@ -81,20 +81,33 @@ export function pick(anchor, { title, hint, addAs, people, known = [], nobody = 
   });
 }
 
-let timer = 0;
-// buttons: [[label, action], ...]. Stays while the pointer or the keyboard is on it.
-export function toast(text, buttons = []) {
-  const box = $('toast');
-  clearTimeout(timer);
-  const wait = () => { clearTimeout(timer); timer = setTimeout(hideToast, 8000); };
-  const button = ([textContent, act]) => make('button', { className: 'button', textContent, onclick: () => { hideToast(); act(); } });
+let timer = 0, over = null, next = null; // next: a note that waits for the way back to leave
+// buttons: [[label, action], ...]. Stays while the pointer or the keyboard is on it. left: what is still to be done once the note
+// leaves without one of its buttons. Only another such note takes its place; any other waits behind it.
+export function toast(text, buttons = [], left = null) {
+  if (over && !left) { next = [text, buttons]; return; }
+  const waiting = next;
+  next = null;
+  endToast();
+  next = waiting;
+  const box = $('toast'), wait = () => { clearTimeout(timer); timer = setTimeout(endToast, buttons.length ? 6000 : 3600); };
+  const button = ([textContent, act]) => make('button', { className: 'button', textContent, onclick: () => { over = null; endToast(); act(); } });
   box.replaceChildren(make('span', { textContent: text }), ...buttons.map(button));
   box.hidden = false;
   box.onpointerenter = box.onfocusin = () => clearTimeout(timer);
   box.onpointerleave = box.onfocusout = wait;
+  over = left;
   wait();
 }
-export function hideToast() { clearTimeout(timer); $('toast').hidden = true; }
+export function endToast() {
+  clearTimeout(timer); $('toast').hidden = true;
+  const act = over, then = next;
+  over = next = null;
+  act?.();
+  if (then) toast(...then);
+}
+// Moving on to another recording takes a note away, but not one whose way back is still open.
+export const hideToast = () => { next = null; if (!over) endToast(); };
 
 // Turns a text on the page into a field and back. save(text) only when it changed; next(back) for the Tab key.
 export function write(el, { save, next = null, empty = false, at = null }) {

@@ -87,7 +87,7 @@ Adı "not al"dan gelir. Hesap, abonelik ya da toplantıya katılan bir bot gerek
 | **Kimin ne dediğini görmek** | **Kayıt → Transcript** | Konuşanın adı, saati ve sözü görünür. Tıklanan satır videoyu o ana götürür |
 | **Kararları ve aksiyonları görmek** | **Kayıt → Özet** | Genel bakış ve konular listelenir. Kararlar, aksiyonlar ve açık konular Claude bağlıysa gelir |
 | **Transcript'i düzelttirmek** | **Kayıt → Transcript → Claude ile düzelt ve özetle** | Değişen cümleler işaretlenir, tek tek ya da topluca geri alınır |
-| **Bir kaydı silmek** | Kayıt listesindeki çöp kutusu | Klasör Geri Dönüşüm Kutusu'na gider |
+| **Bir kaydı silmek** | Kayıt listesindeki çöp kutusu | Kayıt listeden hemen çıkar, birkaç saniye **Geri al** denebilir. Sonra klasör Geri Dönüşüm Kutusu'na gider |
 | **Ekiple paylaşmak** | **Özet → gönder simgesi** | E-posta ya da Teams mesajı metni hazırlanır, gönderimi kullanıcı yapar |
 | **Eski bir kaydı yazıya dökmek** | **Dosyadan ekle** ya da pencereye bırakma | Video ya da ses dosyası kopyalanır, aslı değişmez |
 | **Yanlış yazılan bir adı düzeltmek** | Kelimeye tıklayıp **Hep böyle yaz** | Düzeltme sonraki toplantılara da uygulanır |

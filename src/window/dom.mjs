@@ -19,3 +19,12 @@ export const svg = (name, set = {}) => {
   return e;
 };
 export const icon = name => { const e = svg('svg'); e.append(svg('use', { href: `#i-${name}` })); return e; };
+
+// What all three windows wear from the settings. The theme is not here: the main process and paint() decide it.
+export const wear = ({ lang, motion, palette, flat }) => {
+  const root = document.documentElement;
+  root.lang = lang;
+  root.dataset.palette = palette;
+  root.toggleAttribute('data-still', !motion);
+  root.toggleAttribute('data-flat', flat);
+};
