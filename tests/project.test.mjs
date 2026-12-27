@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { strings } from '../src/shared/strings.mjs';
 
 const ROOT = path.join(import.meta.dirname, '..'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const files = ['src', 'tools', 'test'].flatMap(d => fs.readdirSync(path.join(ROOT, d), { recursive: true }).map(f => path.join(d, f)))
+const files = ['src', 'tools', 'tests'].flatMap(d => fs.readdirSync(path.join(ROOT, d), { recursive: true }).map(f => path.join(d, f)))
   .filter(f => /\.(mjs|cjs|js|html)$/.test(f));
 
 test('every file that is asked for is there', () => {

@@ -206,7 +206,7 @@ test('the folder is watched from the first day on, before there is a recording',
   try { const dir = meeting(root); writeJson(dir, 'claude', { overview: 'o', items: [], topics: [] }); await heard; } finally { stop(); }
 });
 
-test('the extension file holds what Claude needs, and the link only names the meeting', async () => {
+test('the extension file holds what Claude needs, and the link only names the meeting', { skip: process.platform !== 'win32' }, async () => { // packed and unpacked with Windows' own tar.exe
   const dir = tmp(), file = await makeExtension(dir, { NOTAL_FOLDER: 'C:\\Kayıtlar', NOTAL_SETTINGS: 'x' }), out = tmp();
   execFileSync(path.join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-xf', file, '-C', out]);
   assert.deepEqual(fs.readdirSync(out).sort(), ['found.mjs', 'heard.mjs', 'manifest.json', 'notal.png', 'server.mjs']);

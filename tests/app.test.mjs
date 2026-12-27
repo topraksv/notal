@@ -124,12 +124,13 @@ test('a file somebody else holds for a moment is still replaced', async () => {
 test('settings survive a round trip and a damaged file', () => {
   const dir = tmp(), file = path.join(dir, 'settings.json'), defaults = { folder: path.join(dir, 'k') };
   const s = cleanSettings({
-    quality: '480', fps: '15', systemAudio: false, lang: 'en', folder: 'relative', speech: 'auto', summary: false, theme: 'dark', keepVideo: '30',
+    quality: '480', fps: '15', systemAudio: false, lang: 'en', folder: 'relative', speech: 'auto', summary: false, theme: 'dark', keepVideo: '30', palette: 'forest', flat: 'yes',
   }, defaults);
   assert.deepEqual(s, {
     folder: defaults.folder, quality: 480, fps: 60, systemAudio: false, mic: true, enlarge: true, autoStart: false, transcript: true, summary: false,
-    speech: 'tr', terms: TERMS, spellings: [], keepVideo: 30, theme: 'dark', motion: true, lang: 'en', claude: false, claudeAt: null, toldTray: false,
+    speech: 'tr', terms: TERMS, spellings: [], keepVideo: 30, theme: 'dark', palette: 'sage', flat: false, motion: true, lang: 'en', claude: false, claudeAt: null, toldTray: false,
   });
+  assert.deepEqual([{ palette: 'ocean', flat: true }, { palette: 'clay' }].map(c => cleanSettings(c, defaults)).map(c => [c.palette, c.flat]), [['ocean', true], ['clay', false]]);
   saveSettings(file, s); assert.deepEqual(loadSettings(file, defaults), s);
   fs.writeFileSync(file, '{oops'); assert.equal(loadSettings(file, defaults).quality, 1080); fs.rmSync(dir, { recursive: true });
 });

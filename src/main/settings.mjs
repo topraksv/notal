@@ -31,6 +31,8 @@ export function cleanSettings(raw, defaults) {
     : [],
     keepVideo: KEEP.includes(Number(s.keepVideo)) ? Number(s.keepVideo) : 0,
     theme: ['light', 'dark'].includes(s.theme) ? s.theme : 'auto',
+    palette: ['clay', 'ocean'].includes(s.palette) ? s.palette : 'sage', // the family's three; anything else, a later build's palette too, reads as notal's own
+    flat: s.flat === true, // glass drawn solid, for whoever finds the ground behind text tiring
     motion: s.motion !== false, // a switch of its own: company images often turn animations off in Windows for speed, not because anyone minds them
     lang: s.lang === 'en' ? 'en' : 'tr',
     toldTray: s.toldTray === true, // was told once that closing the window does not end the app
