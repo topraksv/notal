@@ -2,7 +2,7 @@
 import { THEMED, mark } from '../shared/brand/logo.mjs';
 import { jobText, phaseText, strings } from '../shared/strings.mjs';
 import { along, short } from '../shared/words.mjs';
-import { $, put as write, wear } from './dom.mjs';
+import { $, put as write, share, wear } from './dom.mjs';
 
 const { api } = window; let state = null, ticking = null;
 $('mark').innerHTML = mark(THEMED);
@@ -11,7 +11,7 @@ const put = (id, text) => write($(id), text);
 const bar = () => {
   const { job, lang } = state;
   put('job-text', jobText(job, strings(lang), state));
-  $('job-bar').value = along(job);
+  share($('job-bar'), along(job));
 };
 const time = () => put('clock', short(state.since ? (Date.now() - state.since) / 1000 : 0));
 
@@ -25,7 +25,7 @@ api.on('menu', s => {
   $('running').hidden = !running;
   $('record').hidden = running;
   put('record-text', phase === 'live' ? t.recordThis : t.recordNow);
-  put('stop', t.stop);
+  put('stop-text', t.stop);
   $('stop').disabled = phase === 'saving';
   $('mic').setAttribute('aria-checked', s.mic); $('mic').disabled = phase === 'saving'; put('mic-text', t.mic); $('mic').title = s.mic ? t.micOn : t.micOff;
   $('job').hidden = !job;

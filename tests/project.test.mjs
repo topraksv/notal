@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { strings } from '../src/shared/strings.mjs';
+import { weeks } from '../src/window/calendar.mjs';
 
 const ROOT = path.join(import.meta.dirname, '..'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const files = ['src', 'tools', 'tests'].flatMap(d => fs.readdirSync(path.join(ROOT, d), { recursive: true }).map(f => path.join(d, f)))
@@ -48,4 +49,18 @@ test('every message to the window has a channel the window may hear', () => {
   const open = read('src/main/preload.cjs').match(/HEARD = \[([^\]]*)\]/)[1].match(/[\w:]+/g);
   for (const f of files)
     if (/src.main.*\.mjs$/.test(f)) for (const [, channel] of read(f).matchAll(/\.send\('([\w:]+)'/g)) assert.ok(open.includes(channel), channel);
+});
+
+test('the window opens in the colour its page will have, and tells it where the title bar is', () => {
+  const colours = text => text.match(/#[0-9A-F]{6}/gi), css = read('src/kit/ui/tokens.css'), main = read('src/main/main.mjs');
+  const [light, dark] = colours(main.match(/^const BACKGROUND = .*$/m)[0]);
+  for (const [line] of css.matchAll(/^ *--background: .*$/gm)) assert.deepEqual(colours(line), [light, dark]);
+  // without the overlay env(titlebar-area-*) is empty, and on a Mac the sidebar slides under the window's buttons again
+  assert.equal(/titleBarOverlay: /.test(main.match(/function createMain\(\) \{[^]*?\n\}/)[0]), read('src/window/style.css').includes('env(titlebar-area-'));
+});
+
+test('a month stands under the right days', () => {
+  assert.deepEqual(weeks(2027, 1, 1), [1, 8, 15, 22].map(n => Array.from({ length: 7 }, (_, i) => n + i))); // February 2027 starts on a Monday
+  assert.deepEqual(weeks(2027, 1, 7)[0], [null, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(weeks(2028, 1, 1).at(-1), [28, 29, null, null, null, null, null]);
 });

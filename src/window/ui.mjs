@@ -2,9 +2,9 @@ import { lockup } from '../shared/brand/logo.mjs';
 import { FPS, KEEP, QUALITIES, box, perHour } from '../shared/quality.mjs';
 import { jobText as textOf, phaseText, strings } from '../shared/strings.mjs';
 import { along, localeOf, short } from '../shared/words.mjs';
-import { Backdrop } from './backdrop.mjs';
-import { TONGUES, TONGUE_NAMES, choices, look, words } from './choices.mjs';
-import { $, icon, make, put, wear } from './dom.mjs';
+import { groundOnPage } from '../kit/ui/ground-dom.js';
+import { TONGUES, TONGUE_NAMES, choices, swatch, words } from './choices.mjs';
+import { $, icon, make, meter, put, share, wear } from './dom.mjs';
 import { endToast, toast } from './floating.mjs';
 import { glass } from './glass.mjs';
 import { intro } from './intro.mjs';
@@ -13,51 +13,53 @@ import { player } from './player.mjs';
 import { Recorder, warmUp } from './recorder.mjs';
 
 const { api } = window, root = document.documentElement;
-const SWITCHES = ['systemAudio', 'mic', 'enlarge', 'autoStart', 'transcript', 'summary', 'claude', 'motion'];
+const SWITCHES = ['systemAudio', 'mic', 'enlarge', 'autoStart', 'transcript', 'summary', 'claude', 'motion', 'flat'];
 let full = null, state = null, recorder = null, open = null, playing = null, visible = true, t = strings('tr');
 
-// ---- background and logo ----
+// ---- ground and logo ----
 
-const scene = new Backdrop($('backdrop'), () => {
-  const b = $('action').getBoundingClientRect();
-  return b.width && !root.classList.contains('opening') ? [b.x + b.width / 2, b.y + b.height / 2, b.width / 2] : null;
-});
-$('brand').innerHTML = lockup();
-const sides = $('brand').querySelectorAll('.sides rect');
-// Fewer frames while a model works or the window is not in front. Behind a meeting the scene stands still: drawing it takes most of a processor core, and
+// Fewer frames while a model works or the window is not in front. Behind a meeting the ground stands still: drawing it takes most of a processor core, and
 // the words need that.
-function pace() {
+const ground = groundOnPage($('backdrop'), true, () => {
   const busy = state?.recordings.some(r => r.job && r.job.step !== 'queued'),
     front = document.hasFocus(),
     meeting = ['recording', 'saving', 'live'].includes(state?.phase);
-  scene.set({ calm: open === null ? 0 : 1, warm: state?.phase === 'recording' ? 1 : 0 });
-  scene.run(!visible || !state?.settings.motion || (meeting && !front) ? 0 : !front || busy || open !== null ? 15 : meeting ? 20 : 30);
-}
+  return {
+    calm: open === null ? 0 : 1, warm: state?.phase === 'recording' ? 1 : 0,
+    fps: !visible || !state?.settings.motion || (meeting && !front) ? 0 : !front || busy || open !== null ? 15 : meeting ? 20 : 30,
+  };
+});
+ground.hold(() => {
+  const b = $('action').getBoundingClientRect();
+  return b.width && !root.classList.contains('opening') ? [b.x + b.width / 2, b.y + b.height / 2, b.width / 2] : null;
+});
+const pace = () => ground.update(true);
+$('brand').innerHTML = lockup();
+const sides = $('brand').querySelectorAll('.sides rect');
 addEventListener('focus', pace);
 addEventListener('blur', pace);
 
-// ---- light and dark ----
+// ---- scheme and palette ----
 
 const prefersDark = matchMedia('(prefers-color-scheme: dark)');
-const wantsDark = theme => (theme === 'auto' ? prefersDark.matches : theme === 'dark');
 
 // The new look opens as a circle from the control that asked for it.
 let painted = null;
-function paint(dark, from) {
-  const theme = dark ? 'dark' : 'light';
-  if (painted === theme) return;
-  painted = theme; // the attribute changes a moment later, so it cannot tell
-  const flip = () => { root.dataset.theme = theme; labelTheme(); colours = null; scene.set({ dark: dark ? 1 : 0 }); };
-  if (!root.dataset.theme || !state?.settings.motion || !visible) return flip();
+function paint(from) {
+  const { theme, palette, motion } = state.settings, scheme = theme === 'auto' ? (prefersDark.matches ? 'dark' : 'light') : theme;
+  if (painted === scheme + palette) return;
+  painted = scheme + palette; // the attributes change a moment later, so they cannot tell
+  const flip = () => { Object.assign(root.dataset, { scheme, palette }); labelTheme(); colours = null; pace(); };
+  if (!root.dataset.scheme || !motion || !visible) return flip();
   const b = (from ?? $('theme-switch')).getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2;
   for (const [k, v] of Object.entries({ x, y, r: Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) }))
     root.style.setProperty(`--${k}`, `${v}px`);
   document.startViewTransition(flip).ready.catch(() => {}); // a second switch cuts the first one short
 }
-function labelTheme() { const b = $('theme-switch'); b.title = root.dataset.theme === 'dark' ? t.toLight : t.toDark; b.ariaLabel = b.title; }
-prefersDark.onchange = () => { if (state?.settings.theme === 'auto') paint(prefersDark.matches); };
-function setTheme(theme, from) { state.settings.theme = theme; paint(wantsDark(theme), from); api.set({ theme }); }
-$('theme-switch').onclick = e => setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark', e.currentTarget);
+function labelTheme() { const b = $('theme-switch'); b.title = root.dataset.scheme === 'dark' ? t.toLight : t.toDark; b.ariaLabel = b.title; }
+prefersDark.onchange = () => { if (state) paint(); };
+const setLook = key => (value, from) => { state.settings[key] = value; paint(from); api.set({ [key]: value }); };
+$('theme-switch').onclick = e => setLook('theme')(root.dataset.scheme === 'dark' ? 'light' : 'dark', e.currentTarget);
 
 // ---- list ----
 
@@ -82,8 +84,8 @@ function item(r) {
   return make('div', { className: known && !known.has(r.id) ? 'slot new' : 'slot', data: { id: r.id } }, make(
     'button', { className: 'item', data: { id: r.id }, onclick: () => select(r.id) },
     make('b', { textContent: r.name, title: r.name }), make('span', { className: r.job ? 'job' : r.error ? 'failed' : '', textContent: about }),
-    running ? make('progress', { max: 1, value: along(r.job) }) : null,
-  ), make('button', { className: 'icon bin', title: t.bin, ariaLabel: t.bin, tabIndex: -1, onclick: e => { if (e.detail < 2) bin(r); } }, icon('bin')));
+    running ? meter(along(r.job)) : null,
+  ), make('button', { className: 'k-icon-button bin', title: t.bin, ariaLabel: t.bin, tabIndex: -1, onclick: e => { if (e.detail < 2) bin(r); } }, icon('bin')));
 }
 
 // A deleted recording leaves the list at once and goes to the Recycle Bin when the note with the way back is gone.
@@ -99,7 +101,7 @@ function bin(r) {
   toast(t.binned.replace('{name}', () => r.name), [[t.undo, back]], async () => {
     const gone = await api.remove(it.id).catch(() => false);
     going.delete(it);
-    if (!gone) { render(full); toast(t.binFailed); }
+    if (!gone) { render(full); toast(t.binFailed, [], null, 'error'); }
   });
 }
 function renderList() {
@@ -132,8 +134,8 @@ api.on('progress', p => { const r = state?.recordings.find(x => x.id === p.id); 
 setInterval(() => {
   const r = document.hidden || !state ? null : state.recordings.find(x => x.job && x.job.step !== 'queued');
   if (!r || inRecording()) return;
-  const b = [...$('list').children].find(x => x.dataset.id === r.id), bar = b?.querySelector('progress');
-  if (bar) { put(b.querySelector('.job'), jobText(r.job, true)); bar.value = along(r.job); }
+  const b = [...$('list').children].find(x => x.dataset.id === r.id), bar = b?.querySelector('.k-progress');
+  if (bar) { put(b.querySelector('.job'), jobText(r.job, true)); share(bar, along(r.job)); }
   if (open === r.id) texts.progress(r.job);
 }, 250);
 
@@ -200,9 +202,9 @@ function render(s) {
   if (open && !has(open)) open = null;
   if (open === null) texts.reset();
   if (s.last && s.last !== before?.last && open === null && has(s.last)) open = s.last; // just finished, or renamed
-  wear(settings);
+  wear({ ...settings, palette: root.dataset.palette }); // paint() changes the palette, with the scheme and in the same circle
   $('app').dataset.phase = phase;
-  paint(wantsDark(settings.theme));
+  paint();
   labelTheme();
   for (const e of document.querySelectorAll('[data-t]')) put(e, t[e.dataset.t]);
   for (const e of document.querySelectorAll('[data-label]')) label(e);
@@ -227,7 +229,7 @@ function render(s) {
   put($('auto-note'), s.startBlocked ? t.startBlocked : t.autoStartNote);
   $('auto-note').classList.toggle('bad', Boolean(s.startBlocked));
   $('notice').hidden = !s.notice;
-  put($('notice'), s.notice ?? '');
+  put($('notice').lastElementChild, s.notice ?? '');
   put($('folder'), settings.folder);
   put($('known'), s.known.length ? s.known.join(', ') : t.voicesNone);
   $('forget').hidden = !s.known.length;
@@ -277,31 +279,36 @@ async function begin({ opening, shown, settings, phase }) {
   try { await intro($('brand')); } finally { root.classList.remove('opening'); $('brand').style.visibility = ''; }
 }
 
-// Every choice shows all it offers. The size of the picture stands on the first page too.
+// Every choice shows all it offers. The size of the picture stands on the first page, where it is chosen.
 const save = key => value => api.set({ [key]: value }),
   sizes4 = Object.keys(QUALITIES),
   row = values => values.map(value => ({ value }));
 const picks = {
-  choice: choices($('choice'), row(sizes4), save('quality')), quality: choices($('quality'), row(sizes4), save('quality')),
+  quality: choices($('choice'), row(sizes4), save('quality')),
   fps: choices($('fps'), row(FPS), save('fps')), keepVideo: choices($('keepVideo'), row(KEEP), save('keepVideo')),
   speech: choices($('speech'), TONGUES, save('speech')), lang: choices($('lang'), TONGUES, save('lang')),
-  theme: choices($('theme'), ['auto', 'light', 'dark'].map(value => ({ value, art: look(value) })), setTheme),
+  theme: choices(
+    $('theme'), [['auto', 'light', 'dark'], ['light', 'light'], ['dark', 'dark']]
+      .map(([value, ...shown]) => ({ value, art: () => shown.map(scheme => swatch({ scheme })) })), setLook('theme'), { className: 'k-tile' },
+  ),
+  palette: choices(
+    $('palette'), ['sage', 'clay', 'ocean'].map(value => ({ value, art: () => [swatch({ palette: value })] })), setLook('palette'), { className: 'k-tile' },
+  ),
 };
 const terms = words($('terms'), save('terms'));
 function choiceView(settings, display) {
   const names = {
-    choice: [t.quality, sizes4.map(id => QUALITIES[id].name)], quality: [t.quality, sizes4.map(id => QUALITIES[id].name)], fps: [t.fps, FPS.map(String)],
+    quality: [t.quality, sizes4.map(id => QUALITIES[id].name)], fps: [t.fps, FPS.map(String)],
     keepVideo: [t.keepVideo, KEEP.map(n => (n ? `${n} ${t.days}` : t.forever))], speech: [t.speech, TONGUE_NAMES], lang: [t.lang, TONGUE_NAMES],
-    theme: [t.theme, [t.themeAuto, t.themeLight, t.themeDark]],
+    theme: [t.theme, [t.themeAuto, t.themeLight, t.themeDark]], palette: [t.palette, [t.paletteSage, t.paletteClay, t.paletteOcean]],
   };
-  for (const [id, pick] of Object.entries(picks)) { pick.name(...names[id]); pick.show(settings[id === 'choice' ? 'quality' : id]); }
+  for (const [id, pick] of Object.entries(picks)) { pick.name(...names[id]); pick.show(settings[id]); }
   if (!$('terms').contains(document.activeElement)) terms.show(settings.terms, { label: t.terms, hint: t.termsHint, del: t.removeWord });
   const wanted = QUALITIES[settings.quality], real = box(settings.quality, display);
   const each = t.perHour.replace('{n}', perHour(settings).toLocaleString(locale(), { maximumFractionDigits: 1 }));
   const size = real.height < wanted.height
     ? t.qualityLimit.replace('{screen}', `${display.width} × ${display.height}`).replace('{name}', wanted.name)
     : `${real.width} × ${real.height}, ${settings.fps} ${t.frames}, ${each}`;
-  put($('quality-note'), size);
   put($('choice-note'), size);
 }
 
@@ -323,11 +330,11 @@ for (const id of SWITCHES) $(id).onchange = e => api.set({ [id]: e.target.checke
 $('pick').onclick = () => { endToast(); api.pickFolder(); }; // a delete still waiting belongs to the folder of now
 $('open').onclick = api.openFolder;
 let sure = 0;
-const unsure = () => { clearTimeout(sure); sure = 0; putKey($('forget'), 'forget'); };
-const putKey = (e, key) => { e.dataset.t = key; put(e, t[key]); };
+const unsure = () => { clearTimeout(sure); sure = 0; putKey('forget'); };
+const putKey = key => { const e = $('forget').firstChild; e.dataset.t = key; put(e, t[key]); };
 $('forget').onclick = () => {
   if (sure) { unsure(); return api.forgetVoices(); }
-  putKey($('forget'), 'forgetSure');
+  putKey('forgetSure');
   sure = setTimeout(unsure, 4000);
 };
 const sheet = $('settings');
@@ -364,14 +371,10 @@ api.on('go', ({ settings, id, mic }) => {
 let adding = false;
 const mayAdd = () => state && !['recording', 'saving'].includes(state.phase);
 const note = text => { $('adding').hidden = !text; put($('adding'), text); };
-let hint = 0;
-const say = (text, back = '') => { note(text); clearTimeout(hint); hint = setTimeout(() => note(adding ? back : ''), 6000); };
 async function add(file) {
   if (!file || !state) return;
-  if (!mayAdd()) return say(t.addLater);
-  if (adding) return say(t.addBusy, $('adding').textContent);
+  if (!mayAdd() || adding) return toast(adding ? t.addBusy : t.addLater, [], null, 'warning');
   adding = true;
-  clearTimeout(hint);
   $('add').disabled = true;
   const worker = new Worker('import-worker.mjs', { type: 'module' }), reading = t.adding.replace('{name}', file.name);
   let opened = null;
@@ -390,11 +393,11 @@ async function add(file) {
       worker.postMessage({ file });
     });
     await api.addEnd(false);
-    note('');
   } catch (e) {
     if (opened) await api.addEnd(true).catch(() => {});
-    say(e.message === 'sound' ? t.addNoSound : t.addFailed);
+    toast(e.message === 'sound' ? t.addNoSound : t.addFailed, [], null, 'error');
   }
+  note('');
   worker.terminate();
   adding = false;
   $('add').disabled = false;

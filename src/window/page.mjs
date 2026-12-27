@@ -1,8 +1,9 @@
 // The texts of one recording: transcript, summary and chat, and the user's corrections to them. Only what changed is drawn again, so that a long meeting
 // stays light and nobody loses their place.
-import { KINDS, along, clock, dayText, short, spelling } from '../shared/words.mjs';
-import { TONGUES, TONGUE_NAMES, choices, thumbOf, words as chips } from './choices.mjs';
-import { $, icon, make, put } from './dom.mjs';
+import { KINDS, along, clock, dayText, localeOf, short, spelling } from '../shared/words.mjs';
+import { calendar } from './calendar.mjs';
+import { TONGUES, TONGUE_NAMES, choices, words as chips } from './choices.mjs';
+import { $, button, icon, make, meter, put, share } from './dom.mjs';
 import { closeMenu, face, hideToast, pick, place, toast, write } from './floating.mjs';
 
 // items: [{ key, data, build, update }]. A node stays as long as its data stays; update(node, data) changes it where it is, or says false when it cannot.
@@ -21,7 +22,7 @@ function patch(parent, items) {
 
 // app: { t(), row(): the recording as the list knows it, settings(), jobText(job), busy(): a meeting is being recorded }
 export function page(app) {
-  const { api } = window, sheet = $('sheet'), thumb = thumbOf($('tab-summary').parentElement);
+  const { api } = window, sheet = $('sheet');
   let id = null, tab = 'summary', data = null, key = '', drawn = '', hovered = null, writing = false;
   const t = () => app.t(), words = { decision: ['decisions', 'addDecision'], task: ['tasks', 'addTask'], open: ['opens', 'addOpen'] };
   const jump = s => { const v = $('video'); if (!v.getAttribute('src')) return toLine(s); v.currentTime = s; v.play().catch(() => {}); };
@@ -32,7 +33,6 @@ export function page(app) {
     if (line) { line.scrollIntoView({ block: 'center' }); focusLine(line); }
   };
   const { settings } = app, tabs = ['transcript', 'summary', 'chat'];
-  const button = (textContent, onclick, className = 'button') => make('button', { className, textContent, onclick });
   const editable = () => { const { job } = app.row(); return !job || ['second', 'summary', 'keep'].includes(job.step); };
   const people = () => data.people.map(p => ({ ...p, me: p.who === 'me' }));
 
@@ -137,7 +137,7 @@ export function page(app) {
       make('footer', {}, button(t().close, closePop), button(t().putBack, () => {
         closePop();
         change({ edit: { op: 'text', by: 'back', c: line.c, start: part.start, end: part.end, was: line.who, old: part.text, text: part.fixed } }, t().changed);
-      }, 'button main')),
+      }, 'k-primary')),
     );
   }
   // Above the lines: what Claude changed, or the offer to have it done.
@@ -162,26 +162,30 @@ export function page(app) {
   const itemNode = i => {
     const task = i.kind === 'task', when = i.due ? dayText(i.due, settings().lang) : i.said, owner = () => setOwner(li);
     const say = make('p', { className: 'say', tabIndex: 0, textContent: i.text, title: editable() ? t().overviewHint : '' });
-    const about = () => {
-      const date = make('input', { type: 'date', value: i.due ?? '', tabIndex: -1, ariaHidden: 'true' });
-      date.onchange = () => change({ notes: { id: i.id, due: date.value || null } }, t().changed);
-      const choose = () => { if (editable()) date.showPicker(); };
-      return make(
-        'small', {}, make('button', { className: i.name ? 'owner' : 'owner none', textContent: i.name ?? t().nobody, onclick: owner }),
-        make('span', { className: 'when' }, make('button', { className: when ? 'due' : 'due none', textContent: when || t().addDate, onclick: choose }), date),
-      );
-    };
+    const about = () => make(
+      'small', {}, make('button', { className: 'owner', textContent: i.name ?? t().nobody, onclick: owner }),
+      make('button', { className: 'due', textContent: when || t().addDate, onclick: e => setDue(e.currentTarget, i) }),
+    );
     const by = () => make('button', { className: 'by', title: t().owner, ariaLabel: `${t().owner} ${i.name ?? t().nobody}`, onclick: owner }, face(i.name, i.who === 'me'));
     const li = make(
       'li', { tabIndex: -1, className: task ? 'task' : '' }, task ? by() : make('span', { className: 'dot' }),
       make('div', {}, say, task ? about() : null),
       i.at === null ? null : make('button', { className: 'at', title: t().play, textContent: short(i.at), onclick: () => jump(i.at) }),
-      make('button', { className: 'icon del', title: t().remove, ariaLabel: t().remove, onclick: () => drop(i) }, icon('cross')),
+      make('button', { className: 'k-icon-button del', title: t().remove, ariaLabel: t().remove, onclick: () => drop(i) }, icon('cross')),
     );
     li.item = i;
     return li;
   };
   const drop = i => { if (editable()) change({ notes: { id: i.id, deleted: true } }, t().removed); };
+  function setDue(anchor, i) {
+    if (!editable() || closePop() === anchor) return;
+    openPop(anchor, t().addDate, calendar(i.due, { t: t(), locale: localeOf(settings().lang), onPick: async due => {
+      closePop();
+      if (due === i.due) return anchor.focus();
+      await change({ notes: { id: i.id, due } }, t().changed);
+      [...sheet.querySelectorAll('li')].find(li => li.item?.id === i.id)?.querySelector('.due').focus({ preventScroll: true });
+    } }));
+  }
   async function setOwner(li) {
     if (!editable()) return;
     const chosen = await pick(li.querySelector('.by'), {
@@ -259,7 +263,6 @@ export function page(app) {
     }
     for (const n of tabs) { $(`tab-${n}`).setAttribute('aria-selected', tab === n); $(`tab-${n}`).tabIndex = tab === n ? 0 : -1; }
     $('tab-chat').hidden = !texts.chat.length;
-    thumb();
     $('d-copy').hidden = !ready;
     $('draft').hidden = !(tab === 'summary' && ready);
     $('redo').hidden = tab !== 'transcript' || !lines || Boolean(row.job);
@@ -288,13 +291,13 @@ export function page(app) {
 
   function waiting({ job, error, todo }, lines) {
     const p = textContent => make('p', { textContent });
-    const retry = button(t().retry, () => api.retry(id)), wait = (...all) => make('div', { className: 'wait' }, ...all);
-    if (job) return wait(make('p', { id: 'wait', textContent: app.jobText(job) }), job.step === 'queued' ? null : make('progress', { id: 'bar', max: 1, value: along(job) }));
+    const retry = button(t().retry, () => api.retry(id)), wait = (...all) => make('div', { className: 'k-empty wait' }, ...all);
+    if (job) return wait(make('p', { id: 'wait', textContent: app.jobText(job) }), job.step === 'queued' ? null : meter(along(job), 'bar', 'wait'));
     if (error) return wait(p(error === 'memory' ? t().failedMemory : t().failed), retry);
     if (todo) return wait(p(t().stopped), retry);
     if (lines && !lines.length) return wait(p(t().noSpeech));
     if (tab !== 'summary' || !lines) return wait(p(tab === 'summary' ? t().noSummary : t().noTranscript));
-    return wait(p(t().noSummary), button(t().makeSummary, () => api.again({ id, steps: 'summary' })), button(t().withClaude, askClaude, 'button main'));
+    return wait(p(t().noSummary), button(t().makeSummary, () => api.again({ id, steps: 'summary' })), button(t().withClaude, askClaude, 'k-primary'));
   }
 
   // Everyone heard on the recording.
@@ -303,7 +306,7 @@ export function page(app) {
     $('people').hidden = tab !== 'transcript' || !all.length || alone;
     const free = p => !p.me && editable();
     patch($('people'), all.map(p => ({ key: p.who, data: [p, editable(), t().speakerHint], build: () => {
-      const chip = make('button', { className: 'person', title: free(p) ? t().speakerHint : p.name, disabled: !free(p) }, face(p.name, p.me), make('span', { textContent: p.name }));
+      const chip = make('button', { className: 'k-chip', title: free(p) ? t().speakerHint : p.name, disabled: !free(p) }, face(p.name, p.me), make('span', { textContent: p.name }));
       chip.onclick = () => whoIs(chip, p);
       return chip;
     } })));
@@ -398,7 +401,7 @@ export function page(app) {
 
   const show = name => { if (tab === name) return; tab = name; closeMenu(); closePop(); if (data) draw(); };
   for (const n of tabs) $(`tab-${n}`).onclick = () => show(n);
-  $('tab-summary').parentElement.onkeydown = e => {
+  $('tabs').onkeydown = e => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (!step) return;
     const all = tabs.filter(n => !$(`tab-${n}`).hidden), to = all[(all.indexOf(tab) + step + all.length) % all.length];
@@ -434,34 +437,29 @@ export function page(app) {
     box.ariaLabel = label;
     box.replaceChildren(...content);
     place(box, anchor);
-    (box.querySelector('input') ?? box.querySelector('.button'))?.focus();
+    (box.querySelector('[tabindex="0"]') ?? box.querySelector('.k-button'))?.focus({ preventScroll: true });
     document.addEventListener('pointerdown', leave, true);
     document.addEventListener('keydown', escape, true);
   }
   $('draft').onclick = () => {
     if (closePop() === $('draft')) return;
-    let owner = null;
-    const choice = (textContent, value) => make(
-      'label', { className: 'option' },
-      make('input', { type: 'radio', name: 'owner', checked: value === null, onchange: () => { owner = value; } }), make('span', { textContent }),
-    );
+    const { owners } = data.notes, list = make('div', { className: 'choices' }), names = [null, ...owners.map(o => o.name)];
     const send = async to => {
+      const owner = names[list.value];
       if (!await api.draft({ id, to, owner })) return;
       box.replaceChildren(
         make('p', { textContent: to === 'mail' ? t().draftMail : t().draftTeams, role: 'status' }),
-        make('footer', {}, button(t().copyAgain, () => api.draft({ id, to: 'again', owner })), button(t().close, closePop, 'button main')),
+        make('footer', {}, button(t().copyAgain, () => api.draft({ id, to: 'again', owner })), button(t().close, closePop, 'k-primary')),
       );
       place(box, $('draft'));
     };
+    const who = choices(list, names.map((_, value) => ({ value })), () => {}, { className: 'k-option', onEnter: () => send('mail') });
+    who.name(t().draft, [t().draftAll, ...owners.map(o => fill(t().draftOne, { name: o.name, n: o.count }))]);
+    who.show(0);
     openPop(
       $('draft'), t().draft,
-      make('h2', { textContent: t().draft }),
-      make(
-        'div', { role: 'radiogroup', className: 'choices' }, choice(t().draftAll, null),
-        ...data.notes.owners.map(o => choice(fill(t().draftOne, { name: o.name, n: o.count }), o.name)),
-      ),
-      make('p', { className: 'foot', textContent: t().draftNote }),
-      make('footer', {}, button('Teams', () => send('teams')), button(t().mail, () => send('mail'))),
+      make('h2', { textContent: t().draft }), list, make('p', { className: 'foot', textContent: t().draftNote }),
+      make('footer', {}, button('Teams', () => send('teams')), button(t().mail, () => send('mail'), 'k-primary')),
     );
   };
 
@@ -474,7 +472,7 @@ export function page(app) {
   const openClaude = async which => {
     const r = await api.claude(which);
     if (r === 'connect') return connect(which);
-    if (r) toast(r === 'missing' ? t().claudeMissing : t().claudeOpened);
+    if (r === 'missing') toast(t().claudeMissing, [], null, 'error'); else if (r) toast(t().claudeOpened);
   };
   const askClaude = () => openClaude(id);
   function connect(which) {
@@ -541,7 +539,7 @@ export function page(app) {
       if (row.id !== id || key !== now) return;
       if (texts && !writing) { data = texts; draw(); } else if (writing) key = '';
     },
-    progress(job) { if ($('wait')) { put($('wait'), app.jobText(job)); if ($('bar')) $('bar').value = along(job); } },
+    progress(job) { if ($('wait')) { put($('wait'), app.jobText(job)); if ($('bar')) share($('bar'), along(job)); } },
     reset() { if (id === null) return; id = null; key = ''; closeMenu(); closePop(); hideToast(); $('pencil').hidden = true; },
   };
 }

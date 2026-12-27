@@ -44,6 +44,8 @@ app.setName(NAME);
 const oldHome = path.join(app.getPath('appData'), 'Recording App');
 if (fs.existsSync(oldHome) && !app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', oldHome);
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// The person has notal's own switch, "Animasyonlar". Windows' setting would stop the kit's motion behind its back.
+app.commandLine.appendSwitch('force-prefers-no-reduced-motion');
 // pictures of a window stay on the graphics chip. Copying them took 10 ms each, and Chromium captures at most half of the time: 50 a second instead of 60
 app.commandLine.appendSwitch('enable-features', 'WebRtcAllowWgcUsingTexture');
 
@@ -190,13 +192,15 @@ function page(file, options) {
   return win;
 }
 
+// `--background` of ../kit/ui/tokens.css, light and dark: the window has its colour before its page has a stylesheet.
+const BACKGROUND = { light: '#EEF0EE', dark: '#0F1419' };
 const overlay = () => ({ color: '#00000000', symbolColor: nativeTheme.shouldUseDarkColors ? '#ffffff' : '#1d1d1f', height: 46 });
 
 function createMain() {
   const room = screen.getPrimaryDisplay().workAreaSize;
   main = page('index.html', {
     width: Math.min(1080, room.width), height: Math.min(720, room.height), minWidth: 720, minHeight: 440, title: NAME, icon: path.join(BRAND, 'notal.ico'),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f1419' : '#eef0ee', backgroundMaterial: 'none', titleBarStyle: 'hidden', titleBarOverlay: overlay(),
+    backgroundColor: BACKGROUND[nativeTheme.shouldUseDarkColors ? 'dark' : 'light'], backgroundMaterial: 'none', titleBarStyle: 'hidden', titleBarOverlay: overlay(),
   });
   if (!process.argv.includes(HIDDEN)) main.once('ready-to-show', () => main.show());
   nativeTheme.on('updated', () => main.setTitleBarOverlay(overlay()));

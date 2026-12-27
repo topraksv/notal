@@ -22,6 +22,7 @@ const VERTEX = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
  * @property {number} calm 0 to 1: how far the folds dim, so text reads over them.
  * @property {number} warm 0 to 1: how far the folds turn warm.
  * @property {boolean} on False holds one still picture.
+ * @property {number} [fps] Frames a second while the page has better use for the processor; 0 holds the picture too.
  *
  * @typedef {() => readonly number[] | null} RingSource A control's middle and radius `[x, y, r]` in the viewport's pixels, or null while it is not there.
  */
@@ -100,7 +101,7 @@ export function mountGround(canvas, look) {
   }
 
   /** Whether the folds move now: never for nobody, and never against the person's own setting. */
-  const moving = () => asked.on && pinnedTime === null && !reduced.matches && seen && sized && !document.hidden && gl !== null;
+  const moving = () => asked.on && asked.fps !== 0 && pinnedTime === null && !reduced.matches && seen && sized && !document.hidden && gl !== null;
 
   function draw() {
     const context = gl;
@@ -135,7 +136,7 @@ export function mountGround(canvas, look) {
     }
     if (ring && performance.now() - ring.at > PACE.ripple * 1000) ring = null;
     // A ripple is drawn every frame, the folds at the ground's own pace.
-    if (ring || at - last >= 1000 / PACE.fps - 4) {
+    if (ring || at - last >= 1000 / (asked.fps ?? PACE.fps) - 4) {
       const s = Math.min(PACE.step, (at - last) / 1000);
       time += s;
       last = at;

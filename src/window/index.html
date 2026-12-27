@@ -1,9 +1,11 @@
 <!doctype html>
-<html lang="tr" class="opening">
+<html lang="tr" class="opening" data-palette="sage">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; media-src file:">
 <title>Notal</title>
+<link rel="stylesheet" href="../kit/ui/tokens.css">
+<link rel="stylesheet" href="../kit/ui/parts.css">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="ui.mjs"></script>
 </head>
@@ -30,6 +32,9 @@
   <symbol id="i-again" viewBox="0 0 20 20"><path d="M15.9 11.4a6 6 0 1 1-1.5-5.5l1.8 1.7M16.4 3.8v3.9h-3.9"/></symbol>
   <symbol id="i-bin" viewBox="0 0 20 20"><path d="M3.8 5.6h12.4M8 5.4V4.3c0-.7.5-1.2 1.2-1.2h1.6c.7 0 1.2.5 1.2 1.2v1.1M5.4 5.8l.7 9.4c.1 1 .8 1.6 1.7 1.6h4.4c.9 0 1.6-.6 1.7-1.6l.7-9.4M8.4 8.8v4.8M11.6 8.8v4.8"/></symbol>
   <symbol id="i-cross" viewBox="0 0 20 20"><path d="m5.8 5.8 8.4 8.4M14.2 5.8l-8.4 8.4"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 6.4v4.4M10 13.4v.1"/></symbol>
+  <symbol id="i-back" viewBox="0 0 20 20"><path d="M12 4.8 6.8 10l5.2 5.2"/></symbol>
+  <symbol id="i-on" viewBox="0 0 20 20"><path d="M8 4.8 13.2 10 8 15.2"/></symbol>
   <symbol id="i-full" viewBox="0 0 20 20"><path d="M11.8 3.5h4.7v4.7M16.2 3.8l-5 5M8.2 16.5H3.5v-4.7M3.8 16.2l5-5"/></symbol>
 </svg>
 <div class="drag"></div>
@@ -43,8 +48,8 @@
     <button id="add"><svg><use href="#i-file"/></svg><span><b data-t="add"></b><small data-t="addNote"></small></span></button>
     <input type="file" id="file" accept="video/*,audio/*,.mkv" hidden>
     <footer>
-      <button class="icon" id="settings-open" data-label="settings"><svg><use href="#i-gear"/></svg></button>
-      <button class="icon" id="theme-switch"><svg class="moon"><use href="#i-moon"/></svg><svg class="sun"><use href="#i-sun"/></svg></button>
+      <button class="k-icon-button" id="settings-open" data-label="settings"><svg><use href="#i-gear"/></svg></button>
+      <button class="k-icon-button" id="theme-switch"><svg class="moon"><use href="#i-moon"/></svg><svg class="sun"><use href="#i-sun"/></svg></button>
     </footer>
   </aside>
   <main>
@@ -56,43 +61,44 @@
       <p class="tip" id="later" hidden></p>
       <div class="orb"><button class="record glass" id="action" data-rim="56" data-bend="190"><i></i></button></div>
       <p id="action-text" aria-hidden="true"></p>
-      <div class="tabs choice glass" id="choice" role="radiogroup" data-rim="18" data-bend="70"><i class="thumb"></i></div>
+      <div class="tabs glass" data-rim="18" data-bend="70"><div class="k-segmented" id="choice"></div></div>
       <p id="choice-note"></p>
-      <label class="mic glass" data-rim="18" data-bend="70"><svg><use href="#i-mic"/></svg><span data-t="mic"></span><input type="checkbox" class="switch" role="switch" id="mic-live"></label>
-      <p class="tip" id="small" data-t="small" hidden></p>
-      <p class="tip" id="headset" data-t="headset" hidden></p>
-      <p class="tip" id="silent" data-t="silent" hidden></p>
-      <p class="tip bad" id="notice" role="alert" hidden></p>
+      <label class="mic glass" data-rim="18" data-bend="70"><svg><use href="#i-mic"/></svg><span data-t="mic"></span><input type="checkbox" class="k-switch" role="switch" id="mic-live"></label>
+      <div class="k-thick" id="tips">
+        <p class="k-notice" id="small" data-tone="warning" hidden><svg><use href="#i-alert"/></svg><span data-t="small"></span></p>
+        <p class="k-notice" id="headset" data-tone="warning" hidden><svg><use href="#i-alert"/></svg><span data-t="headset"></span></p>
+        <p class="k-notice" id="silent" data-tone="warning" hidden><svg><use href="#i-alert"/></svg><span data-t="silent"></span></p>
+        <p class="k-notice" id="notice" data-tone="error" role="alert" hidden><svg><use href="#i-alert"/></svg><span></span></p>
+      </div>
     </section>
     <article id="detail" hidden>
       <header><div class="name"><h1 id="d-name" spellcheck="false"></h1><p id="d-meta"></p></div></header>
       <div class="body">
-        <div class="stage" id="stage"><canvas id="glow" width="32" height="18" aria-hidden="true"></canvas><div class="player" id="player">
+        <div class="stage" id="stage"><canvas id="glow" width="32" height="18" aria-hidden="true"></canvas><div class="player" id="player" data-scheme="dark">
           <video id="video" preload="metadata"></video>
           <button class="glass" id="v-big" data-rim="26" data-bend="60" data-label="watch"><svg><use href="#i-play"/></svg></button>
           <div class="controls glass" data-rim="20" data-bend="50">
-            <button class="icon" id="v-play" data-label="watch"><svg class="go solid"><use href="#i-play"/></svg><svg class="pause solid"><use href="#i-pause"/></svg></button>
+            <button class="k-icon-button" id="v-play" data-label="watch"><svg class="go solid"><use href="#i-play"/></svg><svg class="pause solid"><use href="#i-pause"/></svg></button>
             <span id="v-now">00:00</span>
             <input type="range" id="seek" min="0" max="1000" step="1" value="0" data-label="position">
             <span id="v-all">00:00</span>
-            <button class="icon" id="v-speed" data-label="speed">1×</button>
-            <button class="icon" id="v-mute" data-label="mute"><svg class="on"><use href="#i-sound"/></svg><svg class="off"><use href="#i-mute"/></svg></button>
-            <button class="icon" id="v-full" data-label="fullscreen"><svg><use href="#i-full"/></svg></button>
+            <button class="k-icon-button" id="v-speed" data-label="speed">1×</button>
+            <button class="k-icon-button" id="v-mute" data-label="mute"><svg class="on"><use href="#i-sound"/></svg><svg class="off"><use href="#i-mute"/></svg></button>
+            <button class="k-icon-button" id="v-full" data-label="fullscreen"><svg><use href="#i-full"/></svg></button>
           </div>
         </div></div>
         <div class="text">
           <div class="bar">
-            <div class="tabs glass" role="tablist" data-rim="18" data-bend="70">
-              <i class="thumb"></i>
+            <div class="tabs glass" data-rim="18" data-bend="70"><div class="k-segmented" role="tablist" id="tabs">
               <button role="tab" aria-controls="sheet" id="tab-transcript"><span data-t="transcript"></span></button>
               <button role="tab" aria-controls="sheet" id="tab-summary"><span data-t="summary"></span></button>
               <button role="tab" aria-controls="sheet" id="tab-chat"><span data-t="chat"></span></button>
-            </div>
+            </div></div>
             <div class="tools glass" data-rim="18" data-bend="70">
-              <button class="icon" id="draft" data-label="draft"><svg><use href="#i-send"/></svg></button>
-              <button class="icon" id="redo"><svg><use href="#i-again"/></svg></button>
-              <button class="icon" id="d-copy" data-label="copy"><svg class="a"><use href="#i-copy"/></svg><svg class="b"><use href="#i-check"/></svg></button>
-              <button class="icon" id="d-show" data-label="show"><svg><use href="#i-folder"/></svg></button>
+              <button class="k-icon-button" id="draft" data-label="draft"><svg><use href="#i-send"/></svg></button>
+              <button class="k-icon-button" id="redo"><svg><use href="#i-again"/></svg></button>
+              <button class="k-icon-button" id="d-copy" data-label="copy"><svg class="a"><use href="#i-copy"/></svg><svg class="b"><use href="#i-check"/></svg></button>
+              <button class="k-icon-button" id="d-show" data-label="show"><svg><use href="#i-folder"/></svg></button>
             </div>
           </div>
           <div id="people" hidden></div>
@@ -103,19 +109,19 @@
     </article>
   </main>
 </div>
-<button class="icon" id="pencil" data-label="editLine" tabindex="-1" hidden><svg><use href="#i-pencil"/></svg></button>
-<div class="glass float" id="menu" hidden><p></p><input spellcheck="false" maxlength="60" role="combobox" aria-expanded="true" aria-controls="menu-list"><div id="menu-list" role="listbox"></div></div>
+<button class="k-icon-button" id="pencil" data-label="editLine" tabindex="-1" hidden><svg><use href="#i-pencil"/></svg></button>
+<div class="glass float" id="menu" hidden><p></p><div class="k-field k-dense"><input spellcheck="false" maxlength="60" role="combobox" aria-expanded="true" aria-controls="menu-list"></div><div id="menu-list" role="listbox"></div></div>
 <div class="glass float" id="pop" role="dialog" hidden></div>
-<div class="glass" id="toast" role="status" hidden><span></span></div>
+<div class="toasts"><div class="glass" id="toast" role="status" data-rim="16" data-bend="30" hidden></div></div>
 <div class="drop" aria-hidden="true"><span data-t="addDrop"></span></div>
 <dialog id="redo-ask" class="glass small" data-rim="22" data-bend="40" aria-labelledby="h-redo">
   <h2 id="h-redo" data-t="redoTitle"></h2>
   <div class="group">
-    <div class="row"><span data-t="speech"></span><div class="tabs flat" id="redo-speech"><i class="thumb"></i></div></div>
+    <div class="row"><span data-t="speech"></span><div class="k-segmented" id="redo-speech"></div></div>
     <div class="row tall"><span data-t="terms"></span><p data-t="termsNote"></p><div class="words" id="redo-terms"></div></div>
   </div>
   <p class="foot" id="redo-note"></p>
-  <footer><button class="button" id="redo-no" data-t="cancel"></button><button class="button main" id="redo-yes" data-t="redo"></button></footer>
+  <footer><button class="k-button" id="redo-no"><span data-t="cancel"></span></button><button class="k-button k-primary" id="redo-yes"><span data-t="redo"></span></button></footer>
 </dialog>
 <dialog id="claude-ask" class="glass small" data-rim="22" data-bend="40" aria-labelledby="h-claude">
   <h2 id="h-claude" data-t="claudeTitle"></h2>
@@ -123,51 +129,53 @@
   <p id="claude-state" role="status"></p>
   <p class="foot" data-t="claudeByHand" id="claude-hand" hidden></p>
   <p class="foot" data-t="claudePrivacy"></p>
-  <footer><button class="button" id="claude-no" data-t="close"></button><button class="button main" id="claude-yes" data-t="claudeConnect"></button></footer>
+  <footer><button class="k-button" id="claude-no"><span data-t="close"></span></button><button class="k-button k-primary" id="claude-yes"><span data-t="claudeConnect"></span></button></footer>
 </dialog>
 <dialog id="settings" class="glass" data-rim="22" data-bend="40" aria-labelledby="h-settings">
-  <header><h2 id="h-settings" data-t="settings"></h2><button class="button main" id="settings-close" data-t="done"></button></header>
+  <header><h2 id="h-settings" data-t="settings"></h2><button class="k-button k-primary" id="settings-close"><span data-t="done"></span></button></header>
   <div class="scroll">
   <h3 data-t="groupRecording"></h3>
   <div class="group">
-    <div class="row"><div><span data-t="folder"></span><p id="folder"></p></div><div class="actions"><button class="button" id="open" data-t="open"></button><button class="button" id="pick" data-t="change"></button></div></div>
-    <div class="row"><div><span data-t="quality"></span><p id="quality-note"></p></div><div class="tabs flat" id="quality"><i class="thumb"></i></div></div>
-    <div class="row"><span data-t="fps"></span><div class="tabs flat" id="fps"><i class="thumb"></i></div></div>
-    <label class="row"><span data-t="enlarge"></span><input type="checkbox" class="switch" role="switch" id="enlarge"></label>
-    <label class="row"><span data-t="system"></span><input type="checkbox" class="switch" role="switch" id="systemAudio"></label>
-    <label class="row"><span data-t="mic"></span><input type="checkbox" class="switch" role="switch" id="mic"></label>
-    <div class="row"><div><span data-t="keepVideo"></span><p data-t="keepNote"></p></div><div class="tabs flat" id="keepVideo"><i class="thumb"></i></div></div>
+    <div class="row"><div><span data-t="folder"></span><p id="folder"></p></div><div class="actions"><button class="k-button" id="open"><span data-t="open"></span></button><button class="k-button" id="pick"><span data-t="change"></span></button></div></div>
+    <div class="row"><span data-t="fps"></span><div class="k-segmented" id="fps"></div></div>
+    <label class="row"><span data-t="enlarge"></span><input type="checkbox" class="k-switch" role="switch" id="enlarge"></label>
+    <label class="row"><span data-t="system"></span><input type="checkbox" class="k-switch" role="switch" id="systemAudio"></label>
+    <label class="row"><span data-t="mic"></span><input type="checkbox" class="k-switch" role="switch" id="mic"></label>
+    <div class="row"><div><span data-t="keepVideo"></span><p data-t="keepNote"></p></div><div class="k-segmented" id="keepVideo"></div></div>
   </div>
   <p class="foot" id="next-note" data-t="nextRecording"></p>
   <h3 data-t="transcript"></h3>
   <div class="group">
-    <label class="row"><div><span data-t="makeTranscript"></span><p data-t="localNote"></p></div><input type="checkbox" class="switch" role="switch" id="transcript"></label>
-    <div class="row"><div><span data-t="speech"></span><p data-t="speechNote"></p></div><div class="tabs flat" id="speech"><i class="thumb"></i></div></div>
-    <div class="row"><div><span data-t="voices"></span><p id="known"></p></div><button class="button" id="forget" data-t="forget"></button></div>
+    <label class="row"><div><span data-t="makeTranscript"></span><p data-t="localNote"></p></div><input type="checkbox" class="k-switch" role="switch" id="transcript"></label>
+    <div class="row"><div><span data-t="speech"></span><p data-t="speechNote"></p></div><div class="k-segmented" id="speech"></div></div>
+    <div class="row tall"><span data-t="terms"></span><p data-t="termsNote"></p><div class="words" id="terms"></div></div>
+    <div class="row"><div><span data-t="voices"></span><p id="known"></p></div><button class="k-button" id="forget"><span data-t="forget"></span></button></div>
   </div>
   <h3 data-t="groupSummary"></h3>
   <div class="ways">
     <label class="way">
-      <input type="checkbox" id="summary"><i class="tick"></i><svg><use href="#i-laptop"/></svg>
+      <input type="checkbox" class="k-check" id="summary"><svg><use href="#i-laptop"/></svg>
       <b data-t="wayHere"></b><p data-t="wayHereNote"></p><small data-t="wayHereFact"></small>
     </label>
     <label class="way">
-      <input type="checkbox" id="claude"><i class="tick"></i><svg><use href="#i-spark"/></svg>
+      <input type="checkbox" class="k-check" id="claude"><svg><use href="#i-spark"/></svg>
       <b data-t="wayClaude"></b><p data-t="wayClaudeNote"></p><small id="claude-fact"></small>
-      <button class="button" id="claude-open" data-t="claudeConnect"></button>
+      <button class="k-button" id="claude-open"><span data-t="claudeConnect"></span></button>
     </label>
   </div>
   <p class="foot" id="ways-note"></p>
-  <h3 data-t="theme"></h3>
-  <div class="looks" id="theme"></div>
+  <h3 data-t="groupLook"></h3>
+  <div class="group">
+    <div class="row tall"><span data-t="theme"></span><div class="tiles" id="theme"></div></div>
+    <div class="row tall"><span data-t="palette"></span><div class="tiles" id="palette"></div></div>
+    <label class="row"><div><span data-t="motion"></span><p data-t="motionNote"></p></div><input type="checkbox" class="k-switch" role="switch" id="motion"></label>
+    <label class="row"><div><span data-t="flat"></span><p data-t="flatNote"></p></div><input type="checkbox" class="k-switch" role="switch" id="flat"></label>
+  </div>
   <h3 data-t="groupApp"></h3>
   <div class="group">
-    <div class="row"><span data-t="lang"></span><div class="tabs flat" id="lang"><i class="thumb"></i></div></div>
-    <label class="row"><span data-t="motion"></span><input type="checkbox" class="switch" role="switch" id="motion"></label>
-    <label class="row"><div><span data-t="autoStart"></span><p id="auto-note"></p></div><input type="checkbox" class="switch" role="switch" id="autoStart"></label>
+    <div class="row"><span data-t="lang"></span><div class="k-segmented" id="lang"></div></div>
+    <label class="row"><div><span data-t="autoStart"></span><p id="auto-note"></p></div><input type="checkbox" class="k-switch" role="switch" id="autoStart"></label>
   </div>
-  <h3 data-t="terms"></h3>
-  <div class="group"><div class="row tall"><p data-t="termsNote"></p><div class="words" id="terms"></div></div></div>
   </div>
 </dialog>
 </body>

@@ -1,0 +1,1965 @@
+/*
+ * The kit's parts for a page with no React Native: the extension's side panel and an Electron window. Each is the
+ * twin of what `controls.tsx`, `fields.tsx`, `states.tsx`, `undo.tsx` and `dialog.tsx` draw, out of the same tokens
+ * (`tokens.css`, loaded first).
+ *
+ * The root element says four things, and nothing else about the look is ever told:
+ *   data-scheme="light|dark"            absent: the system's
+ *   data-palette="clay|ocean|sage"      a member's default is its own, so it is always set
+ *   data-flat                           "Saydamlığı azalt": every pane is its solid stand-in, and no touch light
+ *   data-still                          motion is off: nothing travels, scales or loops, and a change shows at once
+ * The system's own reduced transparency and reduced motion switch the last two on as well. A script reads the
+ * answer from the root's computed `--k-flat` and `--k-still` ("0" or "1").
+ *
+ * A part's state is the ARIA attribute it carries (`aria-checked`, `aria-pressed`, `aria-selected`, `aria-invalid`,
+ * `aria-busy`, `aria-disabled`) or its own `disabled`. Three things ARIA has no word for are data attributes:
+ * `data-tone`, `data-done` (the work just succeeded) and `data-leaving` (play the way out; remove the part once its own
+ * `getAnimations()` have finished, of which there are none where motion is off).
+ */
+
+:root {
+  --k-still: 0;
+  --k-flat: 0;
+
+  /* What theme.ts has no name for, each from the approved prototype in the kit's design/. */
+  --k-pop: 0.86; /* a mark lands from this much of itself: head.html:154, and states.tsx SuccessPop */
+  --k-dense-height: 46px; /* a field in a narrow panel: gital-fiyat/app.js:80 */
+  --k-hairline: 0.5px; /* a rule between rows: head.html:185 */
+  --k-sheen-from: -120%; /* the band's own widths, wholly outside either edge: 20-oneri.js:229 */
+  --k-sheen-to: 360%;
+  --k-sheen-reach: -30%; /* how far the leaning band passes the card above and below: 20-oneri.js:228 */
+  /* The kit's Check and ChevronRight, at `iconStroke.mark` and `iconStroke.regular`. */
+  --k-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  --k-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E");
+
+  --k-x: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E");
+
+  --k-press: var(--motion-press-scale);
+
+  /* What a member sets, at rest; the part that reads one says so. */
+  --k-i: 0;
+  --k-n: 1;
+  --k-value: 0;
+  --k-left: var(--motion-undo-hold);
+  --k-x: 50%;
+  --k-y: 50%;
+}
+:root[data-still] {
+  --k-still: 1;
+}
+:root[data-flat] {
+  --k-flat: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --k-still: 1;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --k-flat: 1;
+  }
+}
+
+/* ---------- Surfaces. Solid here; the glass is one block near the end. ---------- */
+
+.k-pane,
+.k-skeleton {
+  box-sizing: border-box;
+  padding: var(--density-list-card-padding);
+  border-radius: var(--radius-xl);
+  background-color: var(--glass-solid);
+  box-shadow: var(--glass-rim);
+}
+.k-bar {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  min-height: var(--header-bar);
+  padding: var(--spacing-xs);
+  border-radius: var(--radius-full);
+  background-color: var(--glass-bar);
+  box-shadow: var(--glass-rim);
+}
+.k-thick,
+.k-undo,
+.k-menu,
+.k-sheet,
+.k-alert {
+  box-sizing: border-box;
+  border: 0;
+  color: var(--text);
+  background-color: var(--glass-solid);
+  box-shadow: var(--glass-rim);
+}
+.k-thick {
+  padding: var(--density-list-card-padding);
+  border-radius: var(--radius-xl);
+}
+
+/* ---------- Every control ---------- */
+
+.k-button,
+.k-icon-button,
+.k-hold,
+.k-chip,
+.k-option,
+.k-tile,
+.k-menu-item,
+.k-row,
+.k-segmented > *,
+.k-back > :first-child {
+  appearance: none;
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-family: inherit;
+  text-align: start;
+  text-decoration: none;
+  color: var(--text);
+  background-color: var(--k-fill);
+  --k-fill: transparent;
+}
+.k-button,
+.k-icon-button,
+.k-hold,
+.k-chip,
+.k-option,
+.k-tile,
+.k-menu-item,
+:is(button, a).k-row,
+.k-segmented > *,
+.k-back > :first-child,
+.k-switch,
+.k-check {
+  cursor: pointer;
+}
+:is(.k-button, .k-icon-button, .k-hold, .k-chip, .k-option, .k-tile, .k-menu-item, .k-row, .k-segmented > *, .k-switch, .k-check):is(:disabled, [aria-disabled="true"]) {
+  cursor: default;
+}
+@media (hover: hover) {
+  :is(.k-button, .k-icon-button, .k-hold, .k-chip, .k-option, .k-tile, .k-menu-item):hover:not(:disabled, [aria-disabled="true"]),
+  .k-back > :first-child:hover {
+    background-color: color-mix(in srgb, var(--text-strong) var(--interaction-alpha-hover), var(--k-fill));
+  }
+}
+:is(.k-button, .k-icon-button, .k-hold, .k-chip, .k-option, .k-tile, .k-menu-item, :is(button, a).k-row):active:not(:disabled, [aria-disabled="true"]),
+.k-back > :first-child:active {
+  background-color: color-mix(in srgb, var(--text-strong) var(--interaction-alpha-pressed), var(--k-fill));
+  opacity: var(--state-opacity-still);
+}
+
+/* Drawn smaller than the 44 it answers to: `--k-edge` of clear border on every side, pulled back out of the layout. */
+.k-button.k-dense,
+.k-icon-button,
+.k-chip,
+.k-segmented > *,
+.k-switch,
+.k-check {
+  border: var(--k-edge) solid transparent;
+  border-radius: var(--radius-full);
+  background-clip: padding-box;
+  margin-inline: calc(-1 * var(--k-edge));
+  --k-edge: calc((var(--control-size-minimum-target) - var(--control-size-compact)) / 2);
+}
+
+/* The ring lies inside the control's box, or round what is drawn in a larger one. */
+:is(.k-button, .k-icon-button, .k-hold, .k-chip, .k-option, .k-tile, .k-menu-item, .k-row, .k-switch, .k-check):focus-visible,
+.k-back > :first-child:focus-visible,
+:is(.k-field, .k-search) > input:focus-visible {
+  outline: var(--border-width-selected) solid var(--focus);
+  outline-offset: calc(-1 * var(--border-width-selected));
+}
+:is(.k-button.k-dense, .k-icon-button, .k-chip, .k-switch, .k-check):focus-visible,
+.k-segmented > :focus-visible {
+  outline: var(--border-width-selected) solid var(--focus);
+  outline-offset: calc(var(--border-width-selected) - var(--k-edge));
+}
+/* An accent fill or edge would swallow it, and a refused field keeps its red. */
+.k-primary:not(.k-dense, .k-icon-button):focus-visible,
+:is(.k-option, .k-tile):is([aria-checked="true"], [aria-pressed="true"]):focus-visible,
+:is(.k-field, .k-search) > input[aria-invalid="true"]:focus-visible {
+  outline-offset: var(--border-width-selected);
+}
+
+:is(.k-button, .k-icon-button, .k-hold, .k-notice, .k-menu-item, .k-search, .k-row, .k-undo) > svg {
+  flex: none;
+  width: var(--icon-size-control);
+  height: var(--icon-size-control);
+  stroke-width: var(--icon-stroke-regular);
+}
+
+/* ---------- Type ---------- */
+
+.k-title {
+  font-size: var(--type-title-font-size);
+  font-weight: var(--type-title-font-weight);
+  line-height: var(--type-title-line-height);
+  letter-spacing: var(--type-title-letter-spacing);
+}
+.k-section {
+  font-size: var(--type-section-title-font-size);
+  font-weight: var(--type-section-title-font-weight);
+  line-height: var(--type-section-title-line-height);
+}
+:is(.k-sheet, .k-alert) > :is(h1, h2, h3),
+.k-empty > :is(h1, h2, h3) {
+  font-size: var(--type-heading-font-size);
+  font-weight: var(--type-heading-font-weight);
+  line-height: var(--type-heading-line-height);
+}
+.k-row,
+.k-field > :is(input, span),
+.k-search > input,
+.k-code > input,
+:is(.k-sheet, .k-empty) > p {
+  font-size: var(--type-body-font-size);
+  font-weight: var(--type-body-font-weight);
+  line-height: var(--type-body-line-height);
+}
+.k-button,
+.k-hold,
+.k-chip,
+.k-option,
+.k-segmented > *,
+.k-back > :first-child,
+.k-undo,
+.k-menu-item,
+.k-alert > p,
+:is(.k-field, .k-search).k-dense > :is(input, span) {
+  font-size: var(--type-button-font-size);
+  font-weight: var(--type-button-font-weight);
+  line-height: var(--type-button-line-height);
+}
+.k-menu-item,
+.k-alert > p {
+  font-weight: var(--type-body-font-weight);
+}
+:is(.k-field, .k-search).k-dense > :is(input, span) {
+  font-weight: var(--type-field-font-weight);
+}
+.k-notice {
+  font-size: var(--type-label-font-size);
+  font-weight: var(--type-label-font-weight);
+  line-height: var(--type-label-line-height);
+}
+.k-badge,
+.k-tile,
+.k-field-error,
+:is(.k-row, .k-undo) small,
+.k-option small {
+  font-size: var(--type-small-font-size);
+  font-weight: var(--type-small-font-weight);
+  line-height: var(--type-small-line-height);
+}
+
+/* ---------- Buttons ---------- */
+
+/* The label is an element, and so is an icon: at work the button moves them aside. */
+.k-button,
+.k-hold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-sm);
+  min-height: var(--control-size-minimum-target);
+  padding: var(--spacing-md) var(--pill-button-pad-x);
+  border-radius: var(--pill-button-radius);
+  text-align: center;
+  --k-fill: var(--surface-alt);
+}
+.k-button.k-dense {
+  padding: var(--spacing-sm) var(--chip-pad-x);
+}
+.k-primary {
+  color: var(--on-primary);
+  box-shadow: var(--pill-button-top-light);
+  --k-fill: var(--primary);
+}
+.k-ghost {
+  color: var(--accent-text);
+  --k-fill: transparent;
+}
+.k-danger {
+  color: var(--error-text);
+  --k-fill: color-mix(in srgb, var(--error) var(--alpha-notice-tint), transparent);
+}
+:is(.k-button, .k-icon-button, .k-hold):is(:disabled, [aria-disabled="true"]):not([aria-busy="true"], [data-done]) {
+  color: var(--text-secondary);
+}
+.k-button.k-primary:is(:disabled, [aria-disabled="true"]):not([aria-busy="true"], [data-done]) {
+  box-shadow: inset 0 0 0 var(--border-width-outline) color-mix(in srgb, var(--primary) var(--alpha-disabled-edge), transparent);
+  --k-fill: var(--surface-strong);
+}
+
+/* A button that works carries `aria-busy` from the start, "false" at rest, so it never changes width. `data-done`
+   shows the tick; the member takes it off after `--button-work-done-hold`. */
+.k-button[aria-busy] {
+  min-width: var(--button-work-min-width);
+}
+.k-button:is([aria-busy="true"], [data-done]) {
+  pointer-events: none;
+}
+.k-button:is([aria-busy="true"], [data-done]) > * {
+  opacity: 0;
+}
+.k-button:is([aria-busy="true"], [data-done])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+.k-spinner,
+.k-button[aria-busy="true"]:not([data-done])::after,
+.k-undo[aria-busy="true"]::before {
+  box-sizing: border-box;
+  flex: none;
+  width: var(--button-work-spinner);
+  height: var(--button-work-spinner);
+  border: var(--button-work-stroke) solid currentColor;
+  border-block-start-color: transparent;
+  border-radius: 50%;
+}
+.k-spinner {
+  display: inline-block;
+}
+.k-button[data-done]::after {
+  width: var(--icon-size-tile);
+  height: var(--icon-size-tile);
+  background-color: currentColor;
+  mask: var(--k-tick) center / contain no-repeat;
+}
+
+/* Its name is its `aria-label`. A `k-badge` inside it is a count, over its corner. */
+.k-icon-button {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-size-minimum-target);
+  height: var(--control-size-minimum-target);
+  color: var(--text-secondary);
+  box-shadow: inset 0 0 0 var(--k-hairline) var(--control-border);
+  --k-fill: var(--surface-alt);
+  --k-press: var(--motion-press-round);
+}
+.k-icon-button.k-danger {
+  color: var(--error-text);
+}
+.k-icon-button:is([aria-pressed="true"], .k-primary) {
+  color: var(--accent-text);
+  --k-fill: var(--primary-soft);
+}
+.k-icon-button[aria-pressed="true"] > svg {
+  fill: currentColor;
+}
+.k-icon-button > .k-badge {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--spacing-xs));
+  inset-inline-end: calc(-1 * var(--spacing-xs));
+  min-width: var(--spacing-lg);
+  padding: var(--offset-hair) var(--spacing-xs);
+  text-align: center;
+  color: var(--on-primary);
+  background-color: var(--primary);
+  font-size: var(--type-caption-font-size);
+  line-height: var(--type-caption-line-height);
+}
+
+/* The member sets `data-held` while a pointer or the space bar is down, and deletes after `--motion-hold-to-delete`.
+   Where motion is off nothing fills: the label counts down from `--hold-button-countdown`. */
+.k-hold {
+  overflow: hidden;
+}
+.k-hold::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  background-color: color-mix(in srgb, var(--error) calc(var(--hold-button-fill-alpha) * 100%), transparent);
+}
+
+/* ---------- Fields ---------- */
+
+/* `<label class="k-field"><input placeholder=" "><span>Ad</span></label>`: the blank placeholder is how the label
+   knows the field is empty. `data-valid` shows the tick. */
+.k-field,
+.k-search {
+  position: relative;
+  display: block;
+}
+.k-field > input,
+.k-search > input {
+  appearance: none;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--field-height);
+  margin: 0;
+  padding: 0 var(--field-pad-x);
+  border: 0;
+  border-radius: var(--field-radius);
+  font-family: inherit;
+  color: var(--text);
+  background-color: var(--surface-alt);
+  box-shadow: inset 0 0 0 var(--border-width-outline) var(--control-border);
+  text-overflow: ellipsis;
+}
+:is(.k-field, .k-search) > input::placeholder {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+/* The browser's own clear mark is its own blue. */
+.k-search > input::-webkit-search-cancel-button {
+  appearance: none;
+  width: var(--icon-size-control);
+  height: var(--icon-size-control);
+  background-color: var(--text-secondary);
+  mask: var(--k-x) center / contain no-repeat;
+}
+:is(.k-field, .k-search) > input:disabled {
+  color: var(--text-secondary);
+}
+:is(.k-field, .k-search) > input[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 var(--border-width-selected) var(--error);
+}
+.k-field:has(> span) > input {
+  min-height: var(--field-float-height);
+  padding-block: var(--field-float-pad-top) var(--field-float-pad-bottom);
+}
+.k-field > span {
+  position: absolute;
+  inset-block-start: var(--field-float-label-top);
+  inset-inline: var(--field-pad-x);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-secondary);
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.k-field > input:is(:focus, :not(:placeholder-shown)) + span {
+  transform: translateY(calc(-1 * var(--field-float-lift))) scale(var(--field-float-scale));
+}
+.k-field.k-dense > input,
+.k-search.k-dense > input {
+  min-height: var(--k-dense-height);
+}
+.k-field:has(> input[type="email"]) > input {
+  padding-inline-end: calc(var(--spacing-md) + var(--field-tick-size) + var(--spacing-sm));
+}
+.k-field:has(> input[type="email"])::before,
+.k-field:has(> input[type="email"])::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--spacing-md);
+  margin-block: auto;
+  width: var(--field-tick-size);
+  height: var(--field-tick-size);
+  border-radius: 50%;
+  background-color: var(--primary);
+  pointer-events: none;
+}
+.k-field:has(> input[type="email"])::after {
+  border-radius: 0;
+  background-color: var(--on-primary);
+  mask: var(--k-tick) center / var(--icon-size-compact) no-repeat;
+}
+.k-field:not([data-valid])::before,
+.k-field:not([data-valid])::after {
+  opacity: 0;
+}
+.k-field-error {
+  margin: var(--spacing-xs) 0 0;
+  color: var(--error-text);
+}
+
+/* The lens is the member's `<svg>`, before the input. Dense, it is the pill over a panel's list. */
+.k-search > svg {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  inset-inline-start: var(--field-pad-x);
+  margin-block: auto;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+.k-search > input {
+  padding-inline-start: calc(var(--field-pad-x) + var(--icon-size-control) + var(--spacing-sm));
+}
+.k-search.k-dense > input {
+  border-radius: var(--radius-full);
+}
+
+/* Four `<i>`; the member sets `data-level`, 0 to 4, and says the strength in words beside it. */
+.k-strength {
+  display: flex;
+  gap: var(--strength-meter-gap);
+  margin-block-start: var(--spacing-sm);
+  --k-tone: var(--error);
+}
+.k-strength[data-level="2"] {
+  --k-tone: var(--warning);
+}
+.k-strength:is([data-level="3"], [data-level="4"]) {
+  --k-tone: var(--success);
+}
+.k-strength > i {
+  flex: 1;
+  height: var(--strength-meter-height);
+  border-radius: var(--strength-meter-radius);
+  overflow: hidden;
+  background-color: var(--surface-strong);
+}
+.k-strength > i::before {
+  content: "";
+  display: block;
+  height: 100%;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  background-color: var(--k-tone);
+}
+.k-strength[data-level="1"] > :nth-child(-n + 1)::before,
+.k-strength[data-level="2"] > :nth-child(-n + 2)::before,
+.k-strength[data-level="3"] > :nth-child(-n + 3)::before,
+.k-strength[data-level="4"] > ::before {
+  transform: none;
+}
+
+/* `<label class="k-code"><input><i></i>…six</label>`: the member writes each digit into its `<i>` and sets `--k-i` to
+   the box the next one lands in. */
+.k-code {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  gap: var(--code-box-gap);
+  width: max-content;
+  --k-i: 0;
+}
+.k-code > input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+}
+.k-code > i {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: var(--code-box-width);
+  height: var(--code-box-height);
+  border-radius: var(--code-box-radius);
+  color: var(--text);
+  background-color: var(--surface-alt);
+  box-shadow: inset 0 0 0 var(--border-width-outline) var(--control-border);
+  font-size: var(--type-keypad-font-size);
+  font-style: normal;
+  font-variant-numeric: var(--type-keypad-font-variant);
+  font-weight: var(--weight-semibold);
+  line-height: var(--type-keypad-line-height);
+}
+.k-code:has(> [aria-invalid="true"]) > i {
+  box-shadow: inset 0 0 0 var(--border-width-selected) var(--error);
+}
+.k-code::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--code-box-width);
+  border-radius: var(--code-box-radius);
+  box-shadow:
+    inset 0 0 0 var(--code-box-ring) var(--focus),
+    0 0 0 var(--code-box-halo) color-mix(in srgb, var(--focus) calc(var(--code-box-halo-alpha) * 100%), transparent);
+  transform: translateX(calc(min(var(--k-i), 5) * (var(--code-box-width) + var(--code-box-gap))));
+  opacity: 0;
+  pointer-events: none;
+}
+.k-code:focus-within::after {
+  opacity: 1;
+}
+
+/* ---------- Choices ---------- */
+
+/* The knob finds the chosen option by itself among up to five; past that the member sets `--k-n`, how many there
+   are, and `--k-i`, which one is chosen. */
+.k-segmented {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  padding: var(--segmented-padding);
+  border-radius: var(--segmented-radius);
+  background-color: light-dark(var(--surface-alt), var(--segmented-track-dark));
+  box-shadow: inset 0 0 0 var(--border-width-outline) var(--control-border);
+  --k-i: 0;
+  --k-n: 1;
+}
+.k-segmented:has(> :nth-child(2):last-child) {
+  --k-n: 2;
+}
+.k-segmented:has(> :nth-child(3):last-child) {
+  --k-n: 3;
+}
+.k-segmented:has(> :nth-child(4):last-child) {
+  --k-n: 4;
+}
+.k-segmented:has(> :nth-child(5):last-child) {
+  --k-n: 5;
+}
+.k-segmented:has(> :nth-child(2):is([aria-checked="true"], [aria-selected="true"], [aria-pressed="true"])) {
+  --k-i: 1;
+}
+.k-segmented:has(> :nth-child(3):is([aria-checked="true"], [aria-selected="true"], [aria-pressed="true"])) {
+  --k-i: 2;
+}
+.k-segmented:has(> :nth-child(4):is([aria-checked="true"], [aria-selected="true"], [aria-pressed="true"])) {
+  --k-i: 3;
+}
+.k-segmented:has(> :nth-child(5):is([aria-checked="true"], [aria-selected="true"], [aria-pressed="true"])) {
+  --k-i: 4;
+}
+.k-segmented::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block-start: var(--segmented-padding);
+  inset-inline-start: var(--segmented-padding);
+  width: calc((100% - 2 * var(--segmented-padding)) / var(--k-n));
+  height: var(--segmented-knob-height);
+  border-radius: var(--segmented-knob-radius);
+  background-color: var(--segmented-knob-solid);
+  box-shadow: var(--glass-rim);
+  transform: translateX(calc(var(--k-i) * 100%));
+}
+.k-segmented > * {
+  min-height: var(--segmented-min-height);
+  margin: calc(-1 * var(--k-edge));
+  padding-inline: var(--spacing-xs);
+  text-align: center;
+  color: var(--text-secondary);
+  --k-edge: calc((var(--segmented-min-height) - var(--segmented-knob-height)) / 2);
+}
+.k-segmented > :is([aria-checked="true"], [aria-selected="true"], [aria-pressed="true"], :active) {
+  color: var(--text);
+}
+@media (hover: hover) {
+  .k-segmented > :hover {
+    color: var(--text);
+  }
+  .k-segmented > :hover:not(:disabled, [aria-disabled="true"], [aria-checked="true"], [aria-selected="true"], [aria-pressed="true"]) {
+    background-color: color-mix(in srgb, var(--text-strong) var(--interaction-alpha-hover), transparent);
+  }
+}
+.k-segmented > :active:not(:disabled, [aria-disabled="true"], [aria-checked="true"], [aria-selected="true"], [aria-pressed="true"]) {
+  background-color: color-mix(in srgb, var(--text-strong) var(--interaction-alpha-pressed), transparent);
+}
+.k-segmented > :is(:disabled, [aria-disabled="true"]) {
+  color: var(--text-secondary);
+}
+
+/* A count after the name goes in a `<small>`. */
+.k-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--spacing-xs) + var(--offset-tight));
+  min-width: var(--control-size-minimum-target);
+  min-height: var(--chip-height);
+  padding: 0 var(--chip-pad-x);
+  color: var(--text-secondary);
+  box-shadow: inset 0 0 0 var(--border-width-outline) var(--control-border);
+  --k-fill: var(--surface-alt);
+}
+.k-chip:is([aria-pressed="true"], [aria-checked="true"]) {
+  color: var(--on-primary);
+  box-shadow: none;
+  --k-fill: var(--primary);
+}
+.k-chip > small {
+  font-size: inherit;
+  font-weight: var(--type-body-font-weight);
+}
+
+/* `data-tone="error|warning|success"`, the last in the palette's quiet second; without one it only names or counts. */
+.k-badge {
+  display: inline-block;
+  padding: var(--offset-tuck) var(--spacing-sm);
+  border-radius: var(--radius-full);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  background-color: var(--surface-strong);
+}
+
+/* `<input type="checkbox" role="switch">` or a button with `role="switch"`. On carries a tick and off a dash, so the
+   state never rests on colour alone. */
+.k-switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  box-sizing: content-box;
+  width: var(--toggle-size-width);
+  height: var(--toggle-size-height);
+  margin: calc(-1 * var(--k-edge));
+  padding: 0;
+  background-color: var(--surface-strong);
+  box-shadow: inset 0 0 0 var(--border-width-outline) var(--control-border);
+  --k-edge: calc((var(--control-size-minimum-target) - var(--toggle-size-height)) / 2);
+}
+.k-switch::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--toggle-size-glyph-inset);
+  margin-block: auto;
+  width: var(--toggle-size-glyph);
+  height: var(--toggle-size-glyph);
+  background-color: var(--text-secondary);
+  mask: linear-gradient(black, black) center / 70% var(--border-width-selected) no-repeat;
+}
+.k-switch::after {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  inset-block-start: var(--toggle-size-padding);
+  inset-inline-start: var(--toggle-size-padding);
+  width: var(--toggle-size-thumb-width);
+  height: var(--toggle-size-thumb-height);
+  border: var(--k-hairline) solid var(--border);
+  border-radius: var(--toggle-size-thumb-radius);
+  background-color: var(--text-secondary);
+  box-shadow: var(--theme-shadow-toggle-thumb);
+}
+.k-switch:is(:checked, [aria-checked="true"])::after {
+  translate: var(--toggle-size-travel) 0;
+}
+.k-switch:is(:checked, [aria-checked="true"]):not(:disabled, [aria-disabled="true"]) {
+  background-color: var(--primary);
+  box-shadow: none;
+}
+.k-switch:is(:checked, [aria-checked="true"]):not(:disabled, [aria-disabled="true"])::before {
+  inset-inline: var(--toggle-size-glyph-inset) auto;
+  background-color: var(--on-primary);
+  mask: var(--k-tick) center / contain no-repeat;
+}
+.k-switch:is(:checked, [aria-checked="true"]):not(:disabled, [aria-disabled="true"])::after {
+  background-color: var(--on-primary);
+}
+.k-switch:is(:disabled, [aria-disabled="true"])::before {
+  display: none;
+}
+
+/* The check itself, or a mark inside the row or tile that carries the state. */
+.k-check {
+  appearance: none;
+  position: relative;
+  flex: none;
+  display: inline-block;
+  box-sizing: content-box;
+  width: var(--control-size-check);
+  height: var(--control-size-check);
+  margin: calc(-1 * var(--k-edge));
+  padding: 0;
+  background-color: transparent;
+  box-shadow: inset 0 0 0 var(--border-width-selected) var(--control-border);
+  --k-edge: calc((var(--control-size-minimum-target) - var(--control-size-check)) / 2);
+}
+.k-check:is(:checked, [aria-checked="true"]),
+:is([aria-checked="true"], [aria-pressed="true"], [aria-selected="true"]) .k-check {
+  background-color: var(--primary);
+  box-shadow: none;
+}
+.k-check:is(:checked, [aria-checked="true"])::after,
+:is([aria-checked="true"], [aria-pressed="true"], [aria-selected="true"]) .k-check::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: var(--on-primary);
+  mask: var(--k-tick) center / var(--icon-size-compact) no-repeat;
+}
+.k-check:is(:disabled, [aria-disabled="true"]) {
+  background-color: var(--surface-strong);
+}
+.k-check:is(:disabled, [aria-disabled="true"])::after {
+  background-color: var(--text-secondary);
+}
+
+/* `<button class="k-option" role="radio"><span>Ad<small>açıklama</small></span></button>`. */
+.k-option {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  min-height: var(--option-tile-min-height);
+  padding: var(--spacing-sm) var(--spacing-md);
+  /* a border and not a shadow, which would lie over the glass's own line of light */
+  border: var(--border-width-outline) solid var(--control-border);
+  border-radius: var(--option-tile-radius);
+  box-shadow: var(--k-rim);
+  --k-fill: var(--glass-solid);
+  --k-rim: var(--glass-rim);
+}
+.k-option > span {
+  flex: 1;
+  min-width: 0;
+}
+.k-option small {
+  display: block;
+  margin-block-start: var(--offset-tuck);
+  color: var(--text-secondary);
+}
+.k-option::after {
+  content: "";
+  flex: none;
+  width: var(--option-tile-tick);
+  height: var(--option-tile-tick);
+  background-color: var(--primary);
+  mask: var(--k-tick) center / contain no-repeat;
+  opacity: 0;
+}
+.k-option:is([aria-checked="true"], [aria-pressed="true"]) {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 calc(var(--option-tile-ring) - var(--border-width-outline)) var(--primary), var(--k-rim);
+}
+.k-option:is([aria-checked="true"], [aria-pressed="true"])::after {
+  opacity: 1;
+}
+:is(.k-option, .k-tile):is(:disabled, [aria-disabled="true"]) {
+  color: var(--text-secondary);
+}
+
+/* `<button class="k-tile" role="radio"><span class="k-swatch"><i></i>…four</span>Koyu</button>`: a small screen in the look
+   it chooses, three lines on a card and the accent, over its name. The swatch says which look with its own
+   `data-palette` or `data-scheme`; the system's tile holds two, light then dark, and shows half of each. */
+.k-tile {
+  flex: 1 1 0;
+  display: grid;
+  grid-template-rows: var(--appearance-tile-height) auto;
+  row-gap: var(--spacing-xs);
+  border-radius: var(--radius-md);
+  text-align: center;
+  font-weight: var(--weight-semibold);
+}
+/* its edge, in the page's own look rather than the swatch's */
+.k-tile::before {
+  content: "";
+  z-index: 1;
+  grid-area: 1 / 1;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 var(--border-width-selected) var(--control-border);
+}
+.k-tile:is([aria-checked="true"], [aria-pressed="true"]) {
+  color: var(--text-strong);
+}
+.k-tile:is([aria-checked="true"], [aria-pressed="true"])::before {
+  box-shadow: inset 0 0 0 var(--border-width-selected) var(--primary);
+}
+.k-swatch {
+  position: relative;
+  isolation: isolate;
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  display: grid;
+  align-content: center;
+  gap: var(--appearance-tile-line-gap);
+  padding: calc(var(--k-inset) + var(--spacing-sm));
+  border-radius: inherit;
+  overflow: hidden;
+  /* as much of each fold as the moving ground shows */
+  background-image: linear-gradient(
+    to bottom right,
+    color-mix(in srgb, var(--ground-0) var(--k-fold), var(--ground-base-1)),
+    color-mix(in srgb, var(--ground-1) var(--k-fold), var(--ground-base-1)),
+    color-mix(in srgb, var(--ground-2) var(--k-fold), var(--ground-base-1)),
+    color-mix(in srgb, var(--ground-3) var(--k-fold), var(--ground-base-1))
+  );
+  --k-fold: calc(var(--ground-fold) * (1 + (var(--ground-calmed) - 1) * var(--ground-calm-live)) * 100%);
+  --k-inset: calc(var(--border-width-selected) + var(--spacing-sm));
+  --k-end: var(--k-inset);
+}
+/* a palette's card leaves its accent a corner */
+.k-swatch[data-palette] {
+  padding-inline-end: calc(var(--k-end) + var(--spacing-sm));
+  --k-end: calc(var(--border-width-selected) + var(--appearance-tile-card-right));
+}
+.k-swatch + .k-swatch {
+  clip-path: inset(0 0 0 50%);
+}
+.k-swatch::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: var(--k-inset) var(--k-end) var(--k-inset) var(--k-inset);
+  border-radius: var(--radius-sm);
+  background-color: var(--glass-solid);
+  box-shadow: var(--glass-rim);
+}
+.k-swatch > i {
+  width: var(--appearance-tile-lines-0-width);
+  height: var(--appearance-tile-lines-0-height);
+  border-radius: var(--appearance-tile-lines-0-radius);
+  background-color: var(--text-strong);
+}
+.k-swatch > :nth-child(2) {
+  width: var(--appearance-tile-lines-1-width);
+  height: var(--appearance-tile-lines-1-height);
+  border-radius: var(--appearance-tile-lines-1-radius);
+  background-color: var(--text-secondary);
+}
+.k-swatch > :nth-child(3) {
+  width: var(--appearance-tile-lines-2-width);
+  height: var(--appearance-tile-lines-2-height);
+  border-radius: var(--appearance-tile-lines-2-radius);
+  background-color: var(--primary);
+}
+.k-swatch > :nth-child(4) {
+  position: absolute;
+  inset-block-start: var(--k-inset);
+  inset-inline-end: var(--k-inset);
+  width: var(--appearance-tile-dot);
+  height: var(--appearance-tile-dot);
+  border-radius: 50%;
+  background-color: var(--primary);
+  opacity: 0;
+}
+.k-swatch > :nth-child(4)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: var(--on-primary);
+  mask: var(--k-tick) center / var(--appearance-tile-check-icon) no-repeat;
+  opacity: 0;
+}
+.k-swatch[data-palette] > :nth-child(4),
+.k-tile:is([aria-checked="true"], [aria-pressed="true"]) > .k-swatch > :nth-child(4),
+.k-tile:is([aria-checked="true"], [aria-pressed="true"]) > .k-swatch > ::after {
+  opacity: 1;
+}
+
+/* ---------- Lists and headings ---------- */
+
+/* A list in a pane runs to its edges, and the pane is the only glass. */
+.k-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.k-pane > .k-rows {
+  margin-inline: calc(-1 * var(--density-list-card-padding));
+}
+.k-pane > .k-rows:first-child {
+  margin-block-start: calc(-1 * var(--density-list-card-padding));
+}
+.k-pane > .k-rows:last-child {
+  margin-block-end: calc(-1 * var(--density-list-card-padding));
+}
+.k-pane > .k-rows:first-child > :first-child {
+  border-start-start-radius: var(--radius-xl);
+  border-start-end-radius: var(--radius-xl);
+}
+.k-pane > .k-rows:last-child > :last-child {
+  border-end-start-radius: var(--radius-xl);
+  border-end-end-radius: var(--radius-xl);
+}
+.k-rows > * + * {
+  border-block-start: var(--k-hairline) solid var(--border);
+}
+
+/* `<button class="k-row"><svg/><span>Ad<small>ayrıntı</small></span><b>12 TL</b></button>`, alone or in an `<li>`; one
+   that opens nothing is no button. A row ends in a chevron: with a figure or a `k-badge` at its end only under a pointer,
+   when that steps aside for it, and never beside a `k-check`. */
+.k-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  width: 100%;
+  min-height: var(--control-size-regular);
+  padding: var(--density-list-card-padding);
+}
+.k-rows > * > .k-row {
+  border-radius: inherit;
+}
+.k-row > svg {
+  color: var(--accent-text);
+}
+.k-row > span {
+  flex: 1;
+  min-width: 0;
+  font-weight: var(--weight-medium);
+}
+.k-row > span > small {
+  display: block;
+  margin-block-start: var(--offset-hair);
+  color: var(--text-secondary);
+}
+.k-row > b {
+  flex: none;
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.k-row > :is(.k-button, .k-icon-button, .k-chip) {
+  margin-block: calc(-1 * var(--spacing-sm));
+}
+.k-row:has(> .k-switch:not(:disabled)) {
+  cursor: pointer;
+}
+:is(button, a).k-row:is([aria-pressed="true"], [aria-selected="true"]) {
+  --k-fill: var(--primary-soft);
+}
+:is(button, a).k-row:not(:has(> :is(b, .k-badge, .k-check))) {
+  padding-inline-end: calc(var(--density-list-card-padding) + var(--icon-size-control) + var(--spacing-sm));
+}
+.k-row:is(:disabled, [aria-disabled="true"]),
+.k-row:is(:disabled, [aria-disabled="true"]) > svg {
+  color: var(--text-secondary);
+}
+:is(button, a).k-row:is(:disabled, [aria-disabled="true"])::after {
+  display: none;
+}
+:is(button, a).k-row::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background-color: color-mix(in srgb, var(--primary) calc(var(--motion-hover-lift-tint) * 100%), transparent);
+  box-shadow: var(--theme-shadow-card);
+  opacity: 0;
+  pointer-events: none;
+}
+:is(button, a).k-row::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--density-list-card-padding);
+  margin-block: auto;
+  width: var(--icon-size-control);
+  height: var(--icon-size-control);
+  background-color: var(--text-secondary);
+  mask: var(--k-chevron) center / contain no-repeat;
+  pointer-events: none;
+}
+:is(button, a).k-row:has(> :is(b, .k-badge, .k-check))::after {
+  opacity: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(button, a).k-row:hover:not(:disabled, [aria-disabled="true"])::before {
+    opacity: 1;
+  }
+}
+
+/* A control beside the heading is its last child. */
+.k-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-md);
+  margin: var(--spacing-lg) 0 var(--spacing-sm);
+  color: var(--text-strong);
+}
+.k-title {
+  min-height: var(--control-size-minimum-target);
+  margin: 0 0 var(--spacing-lg);
+  color: var(--text-strong);
+}
+
+/* The row over a page's title: its first child goes back and says where to, and any other stands at the far end. */
+.k-back {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-md);
+  margin-block-end: var(--spacing-sm);
+}
+.k-back > :first-child {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--control-size-minimum-target);
+  min-height: var(--control-size-minimum-target);
+  /* the chevron's box starts on the page's gutter */
+  margin-inline-start: calc((var(--icon-size-header-back) - var(--control-size-minimum-target)) / 2);
+  padding-inline: calc((var(--control-size-minimum-target) - var(--icon-size-header-back)) / 2);
+  border-radius: var(--radius-full);
+  color: var(--accent-text);
+}
+.k-back > :first-child::before {
+  content: "";
+  flex: none;
+  width: var(--icon-size-header-back);
+  height: var(--icon-size-header-back);
+  background-color: currentColor;
+  mask: var(--k-chevron) center / contain no-repeat;
+  rotate: 180deg;
+}
+
+/* ---------- What the app says ---------- */
+
+/* `data-tone="error|warning|success"`, an icon, the text. An error is `role="alert"`, the others `role="status"`. */
+.k-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-md);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  background-color: var(--surface-alt);
+}
+.k-notice > :not(svg, button) {
+  flex: 1;
+  min-width: 0;
+}
+:is(.k-notice, .k-badge, .k-undo)[data-tone="error"] {
+  --k-tone: var(--error);
+  --k-tone-text: var(--error-text);
+}
+:is(.k-notice, .k-badge, .k-undo)[data-tone="warning"] {
+  --k-tone: var(--warning);
+  --k-tone-text: var(--warning-text);
+}
+:is(.k-notice, .k-badge, .k-undo)[data-tone="success"] {
+  --k-tone: var(--success);
+  --k-tone-text: var(--success-text);
+}
+.k-notice[data-tone] {
+  color: var(--k-tone-text);
+  background-color: color-mix(in srgb, var(--k-tone) var(--alpha-notice-tint), transparent);
+}
+/* on the solid surface under its tint, so neither the ground nor a row's hover moves what it says */
+.k-badge[data-tone] {
+  color: var(--k-tone-text);
+  background-color: color-mix(in srgb, var(--k-tone) var(--alpha-notice-tint), var(--surface));
+}
+.k-badge[data-tone="success"] {
+  color: var(--secondary-text);
+  background-color: var(--secondary-soft);
+}
+.k-notice[data-tone] > svg {
+  color: var(--k-tone);
+}
+
+/* `<div class="k-undo"><span>Silindi<small>ayrıntı</small></span><button class="k-button">Geri al</button></div>`. Its mark is
+   a tick. A bar with a `data-tone` brings an `<svg>` instead, first, and work still running (`aria-busy="true"`) turns a
+   spinner until the member takes that off, or puts the error's tone, icon and way to retry in its place.
+   The member places `k-undos`, the pile they stand in, newest last: three show, and a pointer or the keyboard opens them.
+   `--k-left` is how long this bar waits. The line keeps that time and stops under a pointer, so the bar leaves on the
+   line's `animationend` (`k-drain`). Where motion is off no line is drawn: the member keeps the time, and says the
+   seconds in a `<small>` before the button. */
+.k-undos {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+}
+.k-undos > .k-undo {
+  grid-area: 1 / 1;
+}
+.k-undos > :nth-last-child(2) {
+  --k-i: 1;
+}
+.k-undos > :nth-last-child(n + 3) {
+  --k-i: 2;
+}
+/* unseen, and its time still runs */
+.k-undos > :nth-last-child(n + 4) {
+  visibility: hidden;
+}
+.k-undo {
+  position: relative;
+  z-index: calc(var(--undo-bar-stack-max) - var(--k-i));
+  display: flex;
+  align-items: center;
+  gap: 0 var(--spacing-sm);
+  width: 100%;
+  max-width: var(--dialog-max-width);
+  min-height: var(--undo-bar-min-height);
+  padding: var(--offset-tight) var(--pill-button-pad-x) var(--offset-tight) calc((var(--undo-bar-min-height) - var(--undo-bar-mark)) / 2);
+  border-radius: var(--undo-bar-radius);
+  overflow: hidden;
+  font-weight: var(--weight-medium);
+  transform: translateY(calc(var(--k-i) * -1 * var(--undo-bar-stack-offset))) scale(calc(1 - var(--k-i) * var(--undo-bar-stack-shrink)));
+  --k-i: 0;
+}
+.k-undo:has(> button) {
+  padding-inline-end: var(--offset-tight);
+}
+.k-undo > span {
+  flex: 1;
+  min-width: 0;
+  padding-block: var(--spacing-xs);
+}
+.k-undo > button {
+  flex: none;
+}
+.k-undo small {
+  flex: none;
+  color: var(--text-secondary);
+}
+.k-undo > span > small {
+  display: block;
+}
+/* two actions and a sentence do not share a line */
+.k-undo:has(> button ~ button) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.k-undo:has(> button ~ button) > span {
+  flex-basis: calc(100% - var(--undo-bar-mark) - var(--spacing-sm));
+}
+.k-undo:not([data-tone])::before {
+  content: "";
+  flex: none;
+}
+/* a tick in a disc of its own tint: one ink, seen through a mask of two strengths */
+.k-undo:not([data-tone], [aria-busy="true"])::before {
+  width: var(--undo-bar-mark);
+  height: var(--undo-bar-mark);
+  border-radius: 50%;
+  background-color: var(--accent-text);
+  mask:
+    var(--k-tick) center / var(--undo-bar-mark-icon) no-repeat,
+    linear-gradient(color-mix(in srgb, black var(--alpha-notice-tint), transparent) 0 0);
+}
+.k-undo[aria-busy="true"]::before {
+  width: var(--undo-bar-spinner);
+  height: var(--undo-bar-spinner);
+  margin: calc((var(--undo-bar-mark) - var(--undo-bar-spinner)) / 2);
+  border-width: var(--border-width-selected);
+  color: var(--text-secondary);
+}
+.k-undo[data-tone] > svg {
+  box-sizing: border-box;
+  width: var(--undo-bar-mark);
+  height: var(--undo-bar-mark);
+  padding: calc((var(--undo-bar-mark) - var(--undo-bar-action-icon)) / 2);
+  border-radius: 50%;
+  color: var(--k-tone-text);
+  background-color: color-mix(in srgb, var(--k-tone) var(--alpha-notice-tint), transparent);
+  stroke-width: var(--icon-stroke-mark);
+}
+/* covered, only its edge shows: its words would run through the front bar's */
+.k-undos:not(:hover, :focus-within) > :not(:last-child) > *,
+.k-undos:not(:hover, :focus-within) > :not(:last-child)::before,
+.k-undos:not(:hover, :focus-within) > :not(:last-child)::after {
+  opacity: 0;
+}
+/* `--undo-bar-stack-open` is measured on a bar of one line */
+.k-undos:is(:hover, :focus-within) > .k-undo {
+  transform: translateY(calc(var(--k-i) * -1 * (100% + var(--undo-bar-stack-open) - var(--undo-bar-min-height))));
+}
+/* holds the pointer in the gaps between the opened bars */
+.k-undos:is(:hover, :focus-within):has(> :nth-child(2))::before {
+  content: "";
+  position: absolute;
+  inset: calc((var(--undo-bar-stack-max) - 1) * -1 * (100% + var(--undo-bar-stack-open) - var(--undo-bar-min-height))) 0 0;
+}
+
+/* The member places it, and moves `transform-origin` when it does not open from its right top corner. */
+.k-menu {
+  display: grid;
+  min-width: var(--menu-min-width);
+  padding: var(--menu-padding);
+  border-radius: var(--menu-radius);
+  transform-origin: 100% 0;
+}
+.k-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  min-height: var(--menu-item-height);
+  padding-inline: var(--spacing-md);
+  border-radius: var(--menu-item-radius);
+}
+.k-menu-item > svg {
+  color: var(--text-secondary);
+}
+.k-menu-item.k-danger {
+  color: var(--error-text);
+  --k-fill: transparent;
+}
+.k-menu-item.k-danger > svg {
+  color: var(--error);
+}
+.k-menu-item:is(:disabled, [aria-disabled="true"]),
+.k-menu-item:is(:disabled, [aria-disabled="true"]) > svg {
+  color: var(--text-muted);
+}
+.k-menu-item[aria-checked="true"]::after {
+  content: "";
+  width: var(--icon-size-control);
+  height: var(--icon-size-control);
+  margin-inline-start: auto;
+  background-color: var(--accent-text);
+  mask: var(--k-tick) center / contain no-repeat;
+}
+
+/* Each is a `<dialog>` opened with `showModal()`: a heading, a `<p>`, what it holds, and its buttons in a `<footer>`,
+   where a round delete, first, stands apart. The sheet's `::before` is the grab handle; from a tablet's width up it is a
+   box in the middle and has none. */
+.k-sheet {
+  width: min(var(--dialog-max-width), 100% - 2 * var(--sheet-inset));
+  max-width: none;
+  margin: auto auto var(--sheet-inset);
+  padding: var(--sheet-padding);
+  border-radius: var(--sheet-radius);
+}
+.k-sheet::before {
+  content: "";
+  display: block;
+  width: var(--sheet-grab-width);
+  height: var(--sheet-grab-height);
+  margin: 0 auto var(--spacing-sm);
+  border-radius: var(--sheet-grab-radius);
+  background-color: var(--text-secondary);
+  opacity: var(--sheet-grab-opacity);
+}
+/* `SHEET_WIDTH` in responsive.ts, which a media query cannot read */
+@media (min-width: 640px) {
+  .k-sheet {
+    margin: auto;
+    padding-block-start: var(--sheet-padding-1);
+  }
+  .k-sheet::before {
+    display: none;
+  }
+}
+.k-alert {
+  width: min(var(--alert-box-width), 100% - 2 * var(--sheet-inset));
+  margin: auto;
+  padding: var(--alert-box-padding);
+  border-radius: var(--alert-box-radius);
+}
+:is(.k-sheet, .k-alert)::backdrop {
+  background-color: var(--scrim);
+}
+:is(.k-sheet, .k-alert) > :is(h1, h2, h3) {
+  align-content: center;
+  min-height: var(--control-size-compact);
+  margin: 0 0 var(--spacing-sm);
+}
+:is(.k-sheet, .k-alert, .k-empty) > p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+:is(.k-sheet, .k-alert) > footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--spacing-sm);
+  margin-block-start: var(--spacing-lg);
+}
+:is(.k-sheet, .k-alert) > footer > .k-icon-button:first-child {
+  margin-inline-end: auto;
+}
+
+/* ---------- Waiting, empty, done ---------- */
+
+/* One card of three `<i>`, `aria-hidden`: a tile and two lines. Nothing shows for `--motion-reveal`, so a quick wait
+   never flashes; that delay is no motion and holds where motion is off. */
+.k-skeleton {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: center;
+  column-gap: var(--spacing-md);
+  row-gap: var(--spacing-xs);
+  animation: k-wait var(--motion-reveal) step-end;
+}
+.k-skeleton + .k-skeleton {
+  margin-block-start: var(--density-list-row-gap);
+}
+.k-skeleton > i {
+  width: var(--motion-skeleton-lines-0);
+  height: var(--type-body-font-size);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-alt);
+}
+.k-skeleton > :first-child {
+  grid-row: span 2;
+  width: var(--control-size-compact);
+  height: var(--control-size-compact);
+  border-radius: var(--radius-md);
+}
+.k-skeleton > :nth-child(3) {
+  width: var(--motion-skeleton-lines-1);
+  height: var(--type-small-font-size);
+}
+@keyframes k-wait {
+  from,
+  to {
+    visibility: hidden;
+  }
+}
+
+/* `<div class="k-empty"><span><svg/></span><h2/><p/><button/></div>`: the picture breathes, and nothing else moves. */
+.k-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-xxl);
+  text-align: center;
+  color: var(--text);
+}
+.k-empty > :is(h1, h2, h3) {
+  margin: 0;
+}
+.k-empty > span:first-child {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: var(--empty-state-breath-ring);
+  height: var(--empty-state-breath-ring);
+  margin-block: var(--spacing-lg);
+}
+.k-empty > span:first-child::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc((var(--empty-state-breath-ring) - var(--empty-state-breath-glow-size)) / 2);
+  border-radius: 50%;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--primary) var(--empty-state-breath-glow-alpha), transparent), transparent var(--motion-touch-light-reach));
+  opacity: var(--empty-state-breath-glow-opacity-0);
+  transform: scale(var(--empty-state-breath-glow-0));
+  pointer-events: none;
+}
+.k-empty > span:first-child::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: var(--border-width-selected) solid color-mix(in srgb, var(--primary) var(--alpha-control-edge), transparent);
+  border-radius: 50%;
+}
+/* Solid in either setting: a pane this small over its own glow would only show the glow. */
+.k-empty > span:first-child > svg {
+  box-sizing: border-box;
+  width: var(--empty-state-breath-tile);
+  height: var(--empty-state-breath-tile);
+  padding: calc((var(--empty-state-breath-tile) - var(--empty-state-breath-tile-icon)) / 2);
+  border-radius: var(--empty-state-breath-tile-radius);
+  color: var(--accent-text);
+  background-color: var(--glass-solid);
+  box-shadow: var(--glass-rim);
+  stroke-width: var(--icon-stroke-quiet);
+}
+.k-empty > button {
+  margin-block-start: var(--spacing-md);
+}
+
+/* `role="progressbar"`; `--k-value` is the share, 0 to 1. A budget says what it has reached in `data-level`, "warn"
+   from 0.8 and "over" from 1. */
+.k-progress {
+  height: var(--progress-bar-height);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  background-color: var(--surface-alt);
+}
+.k-progress::before {
+  content: "";
+  display: block;
+  height: 100%;
+  transform: scaleX(clamp(0, var(--k-value), 1));
+  transform-origin: 0 50%;
+  background-color: light-dark(var(--secondary-strong), var(--secondary));
+}
+.k-progress.k-budget {
+  height: var(--progress-bar-budget);
+  background-color: var(--surface-strong);
+}
+.k-budget::before {
+  background-color: var(--primary);
+}
+.k-budget[data-level="warn"]::before {
+  background-color: var(--warning);
+}
+.k-budget[data-level="over"]::before {
+  background-color: var(--error);
+}
+
+/* `<svg class="k-success" viewBox="0 0 76 76"><circle/><path/></svg>`: the ring and the tick, their shape from here.
+   Eight more `<circle>` after them, `--k-i` 0 to 7, are the specks that fly off. */
+.k-success {
+  display: block;
+  width: var(--success-mark-box);
+  height: var(--success-mark-box);
+  overflow: visible;
+  fill: none;
+  stroke: var(--primary);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.k-success > circle {
+  cx: 50%;
+  cy: 50%;
+  r: var(--success-mark-r);
+  stroke-width: var(--success-mark-ring-stroke);
+  transform-origin: 50% 50%;
+  transform: rotate(-90deg);
+}
+.k-success > path {
+  d: var(--success-mark-path);
+  stroke-width: var(--success-mark-stroke);
+}
+.k-success > path ~ circle {
+  r: calc(var(--success-mark-dot) / 2);
+  stroke: none;
+  fill: var(--success);
+  opacity: 0;
+}
+.k-success > path ~ circle:nth-of-type(odd) {
+  fill: var(--primary);
+}
+
+/* A disc of light where a press landed: the member appends `<i class="k-light">` to the control with `--k-x` and
+   `--k-y`, the point inside it, and removes it once its `getAnimations({ subtree: true })` have finished. */
+.k-light {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+.k-light::before {
+  content: "";
+  position: absolute;
+  inset-block-start: var(--k-y);
+  inset-inline-start: var(--k-x);
+  width: var(--motion-touch-light-size);
+  height: var(--motion-touch-light-size);
+  margin: calc(var(--motion-touch-light-size) / -2);
+  border-radius: 50%;
+  background-image: radial-gradient(circle, var(--touch-light), transparent var(--motion-touch-light-reach));
+  opacity: 0;
+  animation: k-fade var(--motion-touch-light-still-duration) linear;
+  --k-glow: var(--motion-touch-light-still-opacity);
+}
+@keyframes k-fade {
+  from {
+    opacity: var(--k-glow);
+  }
+}
+
+/* A member hides a part with `hidden`, which any `display` above would undo. */
+[class^="k-"][hidden],
+[class*=" k-"][hidden] {
+  display: none;
+}
+
+/* ---------- Glass: only where something may show through ---------- */
+
+@container style(--k-flat: 0) {
+  .k-pane,
+  .k-skeleton {
+    background-color: var(--glass-pane);
+    backdrop-filter: var(--glass-frost);
+  }
+  .k-option {
+    backdrop-filter: var(--glass-frost);
+    --k-fill: var(--glass-pane);
+  }
+  .k-bar {
+    background-color: var(--glass-bar-tint);
+    backdrop-filter: var(--nav-glass-blur);
+  }
+  .k-thick,
+  .k-undo,
+  .k-menu,
+  .k-sheet,
+  .k-alert {
+    background-color: var(--glass-thick);
+    backdrop-filter: var(--glass-overlay-frost);
+  }
+  .k-segmented::before {
+    background-color: var(--segmented-knob);
+  }
+}
+@container style(--k-flat: 1) {
+  .k-light {
+    display: none;
+  }
+}
+/* On a pane that is glass already, a card is a fill. */
+:is(.k-pane, .k-thick, .k-sheet, .k-alert) :is(.k-pane, .k-option) {
+  backdrop-filter: none;
+  --k-fill: var(--surface-alt);
+  --k-rim: 0 0 transparent;
+}
+:is(.k-pane, .k-thick, .k-sheet, .k-alert) .k-pane {
+  background-color: var(--surface-alt);
+  box-shadow: none;
+}
+
+/* ---------- Motion: only where it is allowed, so what stands above is the still page ---------- */
+
+@container style(--k-still: 0) {
+  .k-button,
+  .k-icon-button,
+  .k-hold,
+  .k-chip,
+  .k-option,
+  .k-tile,
+  .k-menu-item,
+  .k-segmented > *,
+  .k-back > :first-child,
+  :is(button, a).k-row {
+    transition:
+      transform var(--motion-spring-window-press) var(--motion-spring-press),
+      translate var(--motion-hover-lift-duration) var(--motion-hover-lift-ease),
+      background-color var(--motion-hover) var(--motion-web-ease);
+  }
+  :is(.k-button, .k-icon-button, .k-hold, .k-chip, .k-option, .k-tile, .k-menu-item, :is(button, a).k-row):active:not(:disabled, [aria-disabled="true"]),
+  .k-segmented > :active:not(:disabled, [aria-disabled="true"]),
+  .k-back > :first-child:active {
+    opacity: 1;
+    transform: scale(var(--k-press));
+  }
+
+  /* The label comes back slower than it leaves: the wait is over. */
+  .k-button[aria-busy] > * {
+    transition:
+      translate var(--button-work-label-back) var(--motion-spring-entrance),
+      opacity var(--button-work-label-back) var(--motion-web-ease);
+  }
+  .k-button:is([aria-busy="true"], [data-done]) > * {
+    translate: 0 calc(-1 * var(--button-work-travel));
+    transition-duration: var(--motion-standard);
+    transition-timing-function: var(--motion-hover-lift-ease);
+  }
+  .k-spinner,
+  .k-undo[aria-busy="true"]::before {
+    animation: k-turn var(--button-work-turn) linear infinite;
+  }
+  .k-button[aria-busy="true"]:not([data-done])::after {
+    animation:
+      k-turn var(--button-work-turn) linear infinite,
+      k-enter var(--motion-spring-window-entrance) var(--motion-spring-entrance);
+    --k-rise: var(--button-work-travel);
+    --k-grow: 1;
+  }
+  .k-button[data-done]::after {
+    animation: k-enter var(--motion-spring-window-entrance) var(--motion-spring-entrance);
+    --k-rise: var(--button-work-travel);
+    --k-grow: var(--button-work-enter-scale);
+  }
+  .k-hold::before {
+    transition: transform var(--motion-standard) var(--motion-web-ease);
+  }
+  .k-hold[data-held]::before {
+    transform: none;
+    transition: transform var(--motion-hold-to-delete) linear;
+  }
+
+  .k-field > span {
+    transition: transform var(--field-float-duration) var(--field-float-ease);
+  }
+  .k-field::before,
+  .k-field::after {
+    transition:
+      scale var(--motion-spring-window-entrance) var(--motion-spring-entrance),
+      opacity var(--motion-standard) var(--motion-web-ease);
+  }
+  .k-field:not([data-valid])::before,
+  .k-field:not([data-valid])::after {
+    scale: var(--field-tick-from);
+  }
+  :is(.k-field, .k-code):has(> [aria-invalid="true"]) {
+    animation: k-shake var(--motion-settle) ease-in-out;
+  }
+  .k-strength > i::before {
+    transition: transform var(--strength-meter-duration) var(--motion-web-ease);
+  }
+  .k-code::after {
+    transition:
+      transform var(--motion-spring-window-entrance) var(--motion-spring-entrance),
+      opacity var(--motion-standard) var(--motion-web-ease);
+  }
+  .k-code > i:not(:empty) {
+    animation: k-land var(--code-box-pop-ms) var(--motion-spring-entrance);
+  }
+
+  .k-segmented::before,
+  .k-progress::before {
+    transition: transform var(--motion-spring-window-entrance) var(--motion-spring-entrance);
+  }
+  .k-switch {
+    transition: background-color var(--motion-hover) var(--motion-web-ease);
+  }
+  .k-switch::after {
+    transition:
+      translate var(--motion-spring-window-entrance) var(--motion-spring-entrance),
+      scale var(--motion-spring-window-press) var(--motion-spring-press);
+  }
+  .k-switch:active:not(:disabled, [aria-disabled="true"])::after {
+    scale: var(--toggle-size-held);
+  }
+  .k-check:is(:checked, [aria-checked="true"]),
+  :is([aria-checked="true"], [aria-pressed="true"], [aria-selected="true"]) .k-check,
+  .k-undo:not([data-tone], [aria-busy="true"])::before,
+  .k-undo[data-tone] > svg {
+    animation: k-enter var(--motion-spring-window-entrance) var(--motion-spring-entrance);
+    --k-rise: 0;
+    --k-grow: var(--k-pop);
+  }
+  .k-option::after {
+    transition: opacity var(--motion-standard) var(--motion-web-ease);
+  }
+
+  :is(button, a).k-row > :is(b, .k-badge) {
+    transition: transform var(--motion-hover-lift-duration) var(--motion-hover-lift-ease);
+  }
+  :is(button, a).k-row::before {
+    transition: opacity var(--motion-hover-lift-fade) var(--motion-hover-lift-ease);
+  }
+  :is(button, a).k-row:has(> :is(b, .k-badge))::after {
+    transform: translateX(calc(-1 * var(--motion-hover-lift-chevron)));
+    transition:
+      transform var(--motion-hover-lift-duration) var(--motion-hover-lift-ease),
+      opacity var(--motion-hover-lift-fade) var(--motion-hover-lift-ease);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :is(button, a).k-row:hover:not(:disabled, [aria-disabled="true"]) {
+      z-index: 1;
+      translate: 0 calc(-1 * var(--motion-hover-lift-rise));
+    }
+    :is(button, a).k-row:hover:not(:disabled, [aria-disabled="true"]) > :is(b, .k-badge) {
+      transform: translateX(calc(-1 * var(--motion-hover-lift-value)));
+    }
+    :is(button, a).k-row:hover:not(:disabled, [aria-disabled="true"], :has(> .k-check))::after {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  .k-undo {
+    transition: transform var(--motion-spring-window-entrance) var(--motion-spring-entrance);
+    animation: k-enter var(--undo-bar-stack-enter-ms) var(--motion-spring-entrance);
+    --k-rise: var(--undo-bar-stack-enter);
+    --k-grow: 1;
+  }
+  .k-undo > :not(button),
+  .k-undo::before {
+    transition: opacity var(--motion-standard) var(--motion-web-ease);
+  }
+  .k-undo:not([aria-busy="true"])::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: var(--undo-bar-line);
+    background-color: var(--primary);
+    transform-origin: 0 50%;
+    animation: k-drain var(--k-left) linear forwards;
+  }
+  :is(.k-undos, .k-undo):is(:hover, :focus-within) .k-undo::after,
+  .k-undo:is(:hover, :focus-within)::after {
+    animation-play-state: paused;
+  }
+  .k-menu {
+    animation: k-enter var(--motion-spring-window-entrance) var(--motion-spring-entrance);
+    --k-rise: 0;
+    --k-grow: var(--menu-from);
+  }
+  .k-sheet,
+  .k-alert {
+    animation: k-enter var(--motion-spring-window-entrance) var(--motion-spring-entrance);
+    --k-rise: var(--motion-travel-rise);
+    --k-grow: 1;
+  }
+  .k-sheet {
+    --k-rise: var(--motion-travel-sheet);
+  }
+  :is(.k-undo, .k-menu, .k-sheet, .k-alert, .k-row)[data-leaving] {
+    pointer-events: none;
+    animation: k-leave var(--motion-sheet-exit) var(--motion-web-ease) forwards;
+  }
+  :is(.k-sheet, .k-alert)::backdrop {
+    animation: k-enter var(--motion-sheet-enter) var(--motion-web-ease);
+    --k-rise: 0;
+    --k-grow: 1;
+  }
+  :is(.k-sheet, .k-alert)[data-leaving]::backdrop {
+    animation: k-leave var(--motion-sheet-exit) var(--motion-web-ease) forwards;
+  }
+  .k-undo[data-leaving] {
+    animation-duration: var(--motion-feedback);
+    --k-rise: var(--motion-travel-bar);
+  }
+  .k-menu[data-leaving] {
+    animation-duration: var(--menu-exit-ms);
+    --k-grow: var(--menu-exit-scale);
+  }
+  .k-row[data-leaving] {
+    animation-duration: var(--motion-standard);
+    --k-rise: 0;
+    --k-grow: var(--hold-button-leave-scale);
+  }
+
+  .k-skeleton::after {
+    content: "";
+    position: absolute;
+    inset-block: var(--k-sheen-reach);
+    inset-inline-start: 0;
+    width: var(--motion-skeleton-sheen-width);
+    background-image: linear-gradient(90deg, transparent, var(--skeleton-sheen), transparent);
+    animation: k-sheen var(--motion-skeleton-sheen-duration) linear infinite;
+  }
+  .k-empty > span:first-child::before {
+    animation: k-glow var(--empty-state-breath-period) ease-in-out infinite alternate;
+  }
+  .k-empty > span:first-child::after,
+  .k-empty > span:first-child > svg {
+    animation: k-breathe var(--empty-state-breath-period) ease-in-out infinite alternate;
+    --k-rise: 0;
+  }
+  .k-empty > span:first-child > svg {
+    --k-rise: calc(-1 * var(--empty-state-breath-lift));
+  }
+
+  /* The strokes are the recorded exception to transform and opacity: a line being drawn is neither. */
+  .k-success {
+    animation: k-swell calc(var(--motion-feedback) + var(--motion-settle)) var(--motion-web-ease) calc(var(--success-mark-ring-ms) + var(--success-mark-tick-ms));
+  }
+  .k-success > circle {
+    stroke-dasharray: var(--success-mark-ring);
+    animation: k-draw var(--success-mark-ring-ms) var(--motion-hover-lift-ease) both;
+    --k-length: var(--success-mark-ring);
+  }
+  .k-success > path {
+    stroke-dasharray: var(--success-mark-tick);
+    animation: k-draw var(--success-mark-tick-ms) var(--motion-hover-lift-ease) var(--success-mark-ring-ms) both;
+    --k-length: var(--success-mark-tick);
+  }
+  .k-success > path ~ circle {
+    stroke-dasharray: none;
+    animation: k-fly var(--success-mark-particle-ms) var(--motion-web-ease) calc(var(--success-mark-ring-ms) + var(--success-mark-tick-ms));
+  }
+
+  .k-light::before {
+    animation: k-open var(--motion-touch-light-duration) var(--motion-web-ease);
+    --k-glow: var(--motion-touch-light-opacity);
+  }
+}
+
+@keyframes k-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+@keyframes k-enter {
+  from {
+    opacity: 0;
+    translate: 0 var(--k-rise);
+    scale: var(--k-grow);
+  }
+}
+@keyframes k-leave {
+  to {
+    opacity: 0;
+    translate: 0 var(--k-rise);
+    scale: var(--k-grow);
+  }
+}
+/* the offsets of `motion.shake`, a sixth of the time each */
+@keyframes k-shake {
+  17% {
+    translate: var(--motion-shake-0) 0;
+  }
+  33% {
+    translate: var(--motion-shake-1) 0;
+  }
+  50% {
+    translate: var(--motion-shake-2) 0;
+  }
+  67% {
+    translate: var(--motion-shake-3) 0;
+  }
+  83% {
+    translate: var(--motion-shake-4) 0;
+  }
+  to {
+    translate: var(--motion-shake-5) 0;
+  }
+}
+@keyframes k-land {
+  from {
+    opacity: var(--code-box-pop-opacity);
+    scale: var(--code-box-pop);
+  }
+}
+@keyframes k-drain {
+  to {
+    transform: scaleX(0);
+  }
+}
+@keyframes k-sheen {
+  from {
+    transform: translateX(var(--k-sheen-from)) rotate(var(--motion-skeleton-sheen-angle));
+  }
+  to {
+    transform: translateX(var(--k-sheen-to)) rotate(var(--motion-skeleton-sheen-angle));
+  }
+}
+@keyframes k-glow {
+  to {
+    opacity: var(--empty-state-breath-glow-opacity-1);
+    transform: scale(var(--empty-state-breath-glow-1));
+  }
+}
+@keyframes k-breathe {
+  to {
+    transform: translateY(var(--k-rise)) scale(var(--empty-state-breath-scale));
+  }
+}
+@keyframes k-draw {
+  from {
+    stroke-dashoffset: var(--k-length);
+    opacity: 0;
+  }
+  /* the stroke shows with its first length: a round cap draws a dot where a stroke of none begins */
+  1% {
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+/* up for `motion.feedback`, home for `motion.settle` */
+@keyframes k-swell {
+  22% {
+    transform: scale(var(--success-mark-pulse));
+  }
+}
+@keyframes k-fly {
+  from {
+    opacity: 1;
+    transform: rotate(calc(var(--k-i) * 45deg - 90deg)) translateX(var(--success-mark-from));
+  }
+  to {
+    opacity: 0;
+    transform: rotate(calc(var(--k-i) * 45deg - 90deg)) translateX(var(--success-mark-to)) scale(var(--success-mark-shrink));
+  }
+}
+@keyframes k-open {
+  from {
+    opacity: var(--k-glow);
+    transform: scale(var(--motion-touch-light-from));
+  }
+  to {
+    transform: scale(var(--motion-touch-light-to));
+  }
+}

@@ -1,5 +1,5 @@
 // What floats above the page: the list of people to choose from, and the note after a change with the way back.
-import { $, make } from './dom.mjs';
+import { $, button, icon, make, put } from './dom.mjs';
 
 const low = s => s.toLocaleLowerCase('tr').trim();
 
@@ -22,7 +22,7 @@ export const closeMenu = () => closing?.(null);
 // Resolves to { who, name }, { name }, { nobody: true } or null.
 export function pick(anchor, { title, hint, addAs, people, known = [], nobody = null, start = '' }) {
   closeMenu();
-  const box = $('menu'), [head, input, list] = box.children;
+  const box = $('menu'), [head, { firstChild: input }, list] = box.children;
   head.textContent = title;
   input.value = start;
   input.placeholder = hint;
@@ -44,7 +44,7 @@ export function pick(anchor, { title, hint, addAs, people, known = [], nobody = 
     if (typed && !rows.some(r => low(r.text) === low(typed))) rows.push({ value: { name: typed }, text: addAs.replace('{name}', typed), add: typed });
     rows.forEach((r, i) => {
       r.node = make(
-        'div', { role: 'option', id: `person-${i}`, className: 'option' }, face(r.value.nobody ? '' : r.add ?? r.text, r.me),
+        'div', { role: 'option', id: `person-${i}`, className: 'k-menu-item' }, face(r.value.nobody ? '' : r.add ?? r.text, r.me),
         make('span', { textContent: r.text }),
       );
     });
@@ -81,18 +81,34 @@ export function pick(anchor, { title, hint, addAs, people, known = [], nobody = 
   });
 }
 
+const root = document.documentElement, hold = name => parseFloat(getComputedStyle(root).getPropertyValue(`--motion-${name}-hold`));
 let timer = 0, over = null, next = null; // next: a note that waits for the way back to leave
 // buttons: [[label, action], ...]. Stays while the pointer or the keyboard is on it. left: what is still to be done once the note
-// leaves without one of its buttons. Only another such note takes its place; any other waits behind it.
-export function toast(text, buttons = [], left = null) {
-  if (over && !left) { next = [text, buttons]; return; }
+// leaves without one of its buttons. Only another such note takes its place; any other waits behind it. tone: 'error' or 'warning', for what went wrong.
+export function toast(text, buttons = [], left = null, tone = null) {
+  if (over && !left) { next = [text, buttons, null, tone]; return; }
   const waiting = next;
   next = null;
   endToast();
   next = waiting;
-  const box = $('toast'), wait = () => { clearTimeout(timer); timer = setTimeout(endToast, buttons.length ? 6000 : 3600); };
-  const button = ([textContent, act]) => make('button', { className: 'button', textContent, onclick: () => { over = null; endToast(); act(); } });
-  box.replaceChildren(make('span', { textContent: text }), ...buttons.map(button));
+  const box = $('toast'), stay = hold(buttons.length ? 'undo' : 'notice'), count = buttons.length && root.hasAttribute('data-still') ? make('small', { ariaHidden: 'true' }) : null;
+  const act = ([label, then]) => button(label, () => { over = null; endToast(); then(); });
+  const bar = make('div', { className: 'k-undo', data: tone ? { tone } : {} }, tone && icon('alert'), make('span', { textContent: text }), count, ...buttons.map(act));
+  bar.style.setProperty('--k-left', `${stay}ms`);
+  // the line that runs out starts anew with the time it stands for; without motion the seconds are said instead
+  const wait = () => {
+    for (const a of bar.getAnimations({ subtree: true })) if (a.animationName === 'k-drain') a.currentTime = 0;
+    let ms = stay;
+    const tick = () => {
+      if (ms <= 0) return endToast();
+      if (count) put(count, String(Math.ceil(ms / 1000)));
+      ms -= 1000;
+      timer = setTimeout(tick, Math.min(1000, ms + 1000));
+    };
+    clearTimeout(timer);
+    tick();
+  };
+  box.replaceChildren(bar);
   box.hidden = false;
   box.onpointerenter = box.onfocusin = () => clearTimeout(timer);
   box.onpointerleave = box.onfocusout = wait;
@@ -100,7 +116,18 @@ export function toast(text, buttons = [], left = null) {
   wait();
 }
 export function endToast() {
-  clearTimeout(timer); $('toast').hidden = true;
+  const box = $('toast');
+  clearTimeout(timer);
+  if (!box.hidden) {
+    // what is seen leaving is a picture of the note: the note itself is gone at once
+    const ghost = box.cloneNode(true);
+    ghost.removeAttribute('id');
+    ghost.inert = true;
+    ghost.dataset.leaving = '';
+    box.hidden = true;
+    box.after(ghost);
+    Promise.allSettled(ghost.getAnimations().map(a => a.finished)).then(() => ghost.remove());
+  }
   const act = over, then = next;
   over = next = null;
   act?.();

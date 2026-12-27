@@ -91,7 +91,7 @@ Adı "not al"dan gelir. Hesap, abonelik ya da toplantıya katılan bir bot gerek
 | **Ekiple paylaşmak** | **Özet → gönder simgesi** | E-posta ya da Teams mesajı metni hazırlanır, gönderimi kullanıcı yapar |
 | **Eski bir kaydı yazıya dökmek** | **Dosyadan ekle** ya da pencereye bırakma | Video ya da ses dosyası kopyalanır, aslı değişmez |
 | **Yanlış yazılan bir adı düzeltmek** | Kelimeye tıklayıp **Hep böyle yaz** | Düzeltme sonraki toplantılara da uygulanır |
-| **Sık geçen terimleri tanıtmak** | **Ayarlar → Özel kelimeler** | Model bu listeyi konuşmayı dinlemeden önce okur |
+| **Sık geçen terimleri tanıtmak** | **Ayarlar → Transcript → Özel kelimeler** | Model bu listeyi konuşmayı dinlemeden önce okur |
 | **Hızlı erişim** | Bildirim alanındaki simge | Kaydı başlatma, bitirme, mikrofonu kapatma, son kaydı açma |
 | **Dosyalara ulaşmak** | Kayıt klasörü | `kayıt.mp4`, `transcript.md`, `özet.md`, yazışma varsa `chat.md` |
 
@@ -194,7 +194,7 @@ Toplantı kaydetme ve metni başka bir servisle paylaşma kuralları şirkete g�
 
 - **Logo:** ses dalgasının iki çubuğu N harfini kurar, aralarından bir yaprak çıkar. Çubuklar konuşan iki tarafı, yaprak konuşmadan büyüyen notu anlatır.
 - **Cam:** paneller arkalarındaki ışığı kırar, arka plan yavaşça hareket eder. Kayıt sürerken ya da pencere arkadayken daha az kare çizer, ikisi birden olunca durur.
-- **Palet:** mürekkep, kiremit ve adaçayı. Açık ve koyu tema sistemi izler ya da Ayarlar'dan seçilir.
+- **Palet:** adaçayı, amber ya da petrol, Ayarlar'dan seçilir. Açık ve koyu tema sistemi izler ya da Ayarlar'dan seçilir.
 - **Hareket kapatılabilir,** arayüz Türkçe ve İngilizcedir.
 
 ---
@@ -248,7 +248,7 @@ npm run models -- --check
 | Yer | Sorumluluk |
 |---|---|
 | `src/main/` | Ana süreç. `main.mjs` toplantıyı görünce sorar, kaydı başlatıp bitirir. `live.mjs` taslağı, `jobs.mjs` toplantı sonrası işleri yürütür. `library.mjs` kayıt klasörlerini, `record.mjs` ile `corrections.mjs` düzeltmeleri tutar |
-| `src/window/` | Pencereler. `recorder.mjs` ve `encoder-worker.mjs` görüntü ile sesi MP4'e yazar, `page.mjs` kaydın sayfasını, `backdrop.mjs` ve `glass.mjs` arka plan ile camı çizer |
+| `src/window/` | Pencereler. `recorder.mjs` ve `encoder-worker.mjs` görüntü ile sesi MP4'e yazar, `page.mjs` kaydın sayfasını, `calendar.mjs` tarih seçiciyi, `glass.mjs` camı çizer. Arka plan ve ortak parçalar `src/kit/ui/` altındadır |
 | `src/shared/` | Ana sürecin ve pencerelerin ortak kullandıkları: metinler, kalite seçenekleri, logo |
 | `src/transcribe/` | Modeller ve ayrı süreçleri. `transcribe.mjs` sesi pencerelere bölüp yazdırır, `people.mjs` konuşanları ayırır, `phrases.mjs` ikisini cümlelere dönüştürür, `notes.mjs` ile `gemma.mjs` özeti çıkarır |
 | `src/meeting/` | Teams ve Zoom'dan okunanlar. `tracker.mjs` ile `detector.ps1` süren toplantıyı ve penceresini bulur, `teams.mjs` sohbeti yerel cache'ten, `zoom.mjs` açık panelden alır |
