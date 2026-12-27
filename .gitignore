@@ -1,3 +1,12 @@
 node_modules/
 models/
 *.lnk
+
+# How this repository is worked on, rather than what it builds: the private mirror carries these.
+/.claude/
+/AGENTS.md
+/CLAUDE.md
+/docs/
+
+# The private mirror lives in its own git directory beside this one.
+/.private.git/

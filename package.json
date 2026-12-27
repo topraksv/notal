@@ -20,6 +20,11 @@
     "models": "node tools/models.mjs",
     "test": "node --test",
     "lint": "eslint .",
+    "typecheck": "npm run lint",
+    "size:ratchet": "node scripts/check-size-ratchet.mjs",
+    "size:record": "node scripts/check-size-ratchet.mjs --record",
+    "verify": "npm run lint && npm test && npm run size:ratchet",
+    "verify:full": "npm run verify",
     "logo": "electron tools/logo.mjs"
   },
   "dependencies": {
