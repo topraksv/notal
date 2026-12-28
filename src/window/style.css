@@ -395,6 +395,7 @@ button.who:hover { background: var(--surface-strong); color: var(--text); }
 
 /* what floats: people to choose from, the draft, the calendar, the note after a change */
 .float, #toast { --blur: 26px; --tint: var(--thick); animation: k-enter var(--enter); --k-rise: 0px; --k-grow: .96; }
+.float { --k-grow: var(--menu-from); }
 .float.glass { position: fixed; z-index: 7; }
 #menu.float { width: 270px; border-radius: var(--radius-lg); padding: 10px; }
 #menu.float p { font-size: var(--type-small-font-size); font-weight: 600; color: var(--text-secondary); padding: 0 6px 7px; }
