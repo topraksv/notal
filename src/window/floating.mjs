@@ -94,7 +94,7 @@ export function toast(text, buttons = [], left = null, tone = null) {
   next = null;
   endToast();
   next = waiting;
-  const box = $('toast'), stay = hold(buttons.length ? 'undo' : 'notice'), count = buttons.length && root.hasAttribute('data-still') ? make('small', { ariaHidden: 'true' }) : null;
+  const box = $('toast'), stay = hold(buttons.length || tone === 'error' ? 'undo' : 'notice'), count = buttons.length && root.hasAttribute('data-still') ? make('small', { ariaHidden: 'true' }) : null;
   const act = ([label, then]) => button(label, () => { over = null; endToast(); then(); });
   const bar = make('div', { className: 'k-undo', data: tone ? { tone } : {} }, tone && icon('alert'), make('span', { textContent: text }), count, ...buttons.map(act));
   bar.style.setProperty('--k-left', `${stay}ms`);
@@ -136,8 +136,10 @@ export function endToast() {
   act?.();
   if (then) toast(...then);
 }
-// Moving on to another recording takes a note away, but not one whose way back is still open.
-export const hideToast = () => { next = null; if (!over) endToast(); };
+// Moving on to another recording takes a note away, but not one whose way back is still open, nor a fault that waits behind it unseen.
+export const hideToast = () => { if (next?.[3] !== 'error') next = null; if (!over) endToast(); };
+// The way back without a walk to its button: the note is the last stop for Tab and may be gone by then.
+export const takeBack = () => Boolean(over) && ($('toast').querySelector('button').click(), true);
 
 // Turns a text on the page into a field and back. save(text) only when it changed; next(back) for the Tab key.
 export function write(el, { save, next = null, empty = false, at = null }) {

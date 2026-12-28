@@ -663,6 +663,16 @@
   color: var(--text-secondary);
   --k-edge: calc((var(--segmented-min-height) - var(--segmented-knob-height)) / 2);
 }
+/* The options overlap by their clear border, and the later one took the earlier one's presses. */
+.k-segmented > :not(:focus-visible) {
+  clip-path: inset(0 var(--k-clip-right, var(--k-edge)) 0 var(--k-clip-left, var(--k-edge)));
+}
+.k-segmented > :first-child {
+  --k-clip-left: 0px;
+}
+.k-segmented > :last-child {
+  --k-clip-right: 0px;
+}
 .k-segmented > :is([aria-checked="true"], [aria-selected="true"], [aria-pressed="true"], :active) {
   color: var(--text);
 }
@@ -1270,11 +1280,15 @@
 .k-undos:is(:hover, :focus-within) > .k-undo {
   transform: translateY(calc(var(--k-i) * -1 * (100% + var(--undo-bar-stack-open) - var(--undo-bar-min-height))));
 }
-/* holds the pointer in the gaps between the opened bars */
+/* holds the pointer in the gaps between the opened bars, and no higher: what lies above them takes its own presses */
 .k-undos:is(:hover, :focus-within):has(> :nth-child(2))::before {
   content: "";
   position: absolute;
-  inset: calc((var(--undo-bar-stack-max) - 1) * -1 * (100% + var(--undo-bar-stack-open) - var(--undo-bar-min-height))) 0 0;
+  inset: calc(var(--k-gaps) * -1 * (100% + var(--undo-bar-stack-open) - var(--undo-bar-min-height))) 0 0;
+  --k-gaps: 1;
+}
+.k-undos:is(:hover, :focus-within):has(> :nth-child(3))::before {
+  --k-gaps: calc(var(--undo-bar-stack-max) - 1);
 }
 
 /* The member places it, and moves `transform-origin` when it does not open from its right top corner. */

@@ -99,10 +99,13 @@ function item(r) {
     'button', { className: 'item', data: { id: r.id }, onclick: () => select(r.id) },
     make('b', { textContent: r.name, title: r.name }), make('span', { className: r.job ? 'job' : r.error ? 'failed' : '', textContent: about }),
     running ? meter(along(r.job)) : null,
-  ), make('button', { className: 'k-icon-button bin', title: t.bin, ariaLabel: t.bin, tabIndex: -1, onclick: e => { if (e.detail < 2) bin(r); } }, icon('bin')));
+  ), make('button', { className: 'k-icon-button bin', title: t.bin, ariaLabel: t.bin, tabIndex: -1, onclick: e => press(e, r) }, icon('bin')));
 }
 
 // A deleted recording leaves the list at once and goes to the Recycle Bin when the note with the way back is gone.
+let still = false; // a mouse that deleted and has not moved: the next row's bin has slid under it. A finger or a pen is put down anew each time.
+$('list').onpointermove = () => { still = false; };
+const press = ({ detail, pointerType }, r) => { const mouse = pointerType === 'mouse'; if (detail < 2 && !(mouse && still)) { still ||= mouse; bin(r); } };
 const going = new Set(); // { id, start }: the id is the folder's name, which a new title or a finished transcript changes
 function bin(r) {
   const it = { id: r.id, start: r.start }, was = open === r.id, at = state.recordings.findIndex(x => x.id === r.id);
@@ -113,7 +116,12 @@ function bin(r) {
   render(full);
   [...$('list').querySelectorAll('.item')].at(Math.min(at, state.recordings.length - 1))?.focus();
   leave(rows.find(e => e.dataset.id === it.id), tops);
-  const back = () => { going.delete(it); if (was && open === null) open = it.id; render(full); };
+  const back = () => {
+    going.delete(it);
+    if (was && open === null) open = it.id;
+    render(full);
+    if (document.activeElement === document.body) [...$('list').querySelectorAll('.item')].find(b => b.dataset.id === it.id)?.focus();
+  };
   toast(t.binned.replace('{name}', () => r.name), [[t.undo, back]], async () => {
     const gone = await api.remove(it.id).catch(() => false);
     going.delete(it);
@@ -310,12 +318,12 @@ async function begin({ opening, shown, settings, phase }) {
   try { await intro($('brand')); } finally { root.classList.remove('opening'); $('brand').style.visibility = ''; }
 }
 
-// Every choice shows all it offers. The size of the picture stands on the first page, where it is chosen.
+// Every choice shows all it offers. The first page hides its quality while it records, so the settings have it too.
 const save = key => value => api.set({ [key]: value }),
   sizes4 = Object.keys(QUALITIES),
   row = values => values.map(value => ({ value }));
 const picks = {
-  quality: choices($('choice'), row(sizes4), save('quality')),
+  choice: choices($('choice'), row(sizes4), save('quality')), quality: choices($('quality'), row(sizes4), save('quality')),
   fps: choices($('fps'), row(FPS), save('fps')), keepVideo: choices($('keepVideo'), row(KEEP), save('keepVideo')),
   speech: choices($('speech'), TONGUES, save('speech')), lang: choices($('lang'), TONGUES, save('lang')),
   theme: choices(
@@ -328,19 +336,19 @@ const picks = {
 };
 const terms = words($('terms'), save('terms'));
 function choiceView(settings, display) {
-  const names = {
-    quality: [t.quality, sizes4.map(id => QUALITIES[id].name)], fps: [t.fps, FPS.map(String)],
+  const quality = [t.quality, sizes4.map(id => QUALITIES[id].name)], names = {
+    choice: quality, quality, fps: [t.fps, FPS.map(String)],
     keepVideo: [t.keepVideo, KEEP.map(n => (n ? `${n} ${t.days}` : t.forever))], speech: [t.speech, TONGUE_NAMES], lang: [t.lang, TONGUE_NAMES],
     theme: [t.theme, [t.themeAuto, t.themeLight, t.themeDark]], palette: [t.palette, [t.paletteSage, t.paletteClay, t.paletteOcean]],
   };
-  for (const [id, pick] of Object.entries(picks)) { pick.name(...names[id]); pick.show(settings[id]); }
+  for (const [id, pick] of Object.entries(picks)) { pick.name(...names[id]); pick.show(settings[id === 'choice' ? 'quality' : id]); }
   if (!$('terms').contains(document.activeElement)) terms.show(settings.terms, { label: t.terms, hint: t.termsHint, del: t.removeWord });
   const wanted = QUALITIES[settings.quality], real = box(settings.quality, display);
   const each = t.perHour.replace('{n}', perHour(settings).toLocaleString(locale(), { maximumFractionDigits: 1 }));
   const size = real.height < wanted.height
     ? t.qualityLimit.replace('{screen}', `${display.width} × ${display.height}`).replace('{name}', wanted.name)
     : `${real.width} × ${real.height}, ${settings.fps} ${t.frames}, ${each}`;
-  put($('choice-note'), size);
+  for (const id of ['choice-note', 'quality-note']) put($(id), size);
 }
 
 // Who writes the summary: this computer, the user's own Claude, or both.

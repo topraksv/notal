@@ -301,7 +301,7 @@ input[type=range]:active::-webkit-slider-thumb { transform: scale(1.25); }
   position: sticky; top: -46px; z-index: 2; display: flex; justify-content: space-between; align-items: center; margin: -28px -34px 0; padding: 52px 34px 12px;
   pointer-events: none;
 }
-.bar > * { pointer-events: auto; }
+.bar > * { pointer-events: auto; app-region: no-drag; } /* a wide window pins the bar 6px into the strip the window is moved by */
 .bar::before {
   content: ''; position: absolute; inset: 0 12px 0 0; z-index: -1; opacity: 0; transition: opacity var(--fade); backdrop-filter: blur(14px);
   background: color-mix(in srgb, var(--background) 45%, transparent); mask: linear-gradient(#000 calc(100% - 12px), transparent);

@@ -4,7 +4,7 @@ import { KINDS, along, clock, dayText, localeOf, short, spelling } from '../shar
 import { calendar } from './calendar.mjs';
 import { TONGUES, TONGUE_NAMES, choices, words as chips } from './choices.mjs';
 import { $, button, icon, make, meter, put, share } from './dom.mjs';
-import { closeMenu, face, hideToast, pick, place, toast, write } from './floating.mjs';
+import { closeMenu, face, hideToast, pick, place, takeBack, toast, write } from './floating.mjs';
 
 // items: [{ key, data, build, update }]. A node stays as long as its data stays; update(node, data) changes it where it is, or says false when it cannot.
 function patch(parent, items) {
@@ -376,11 +376,10 @@ export function page(app) {
     e.preventDefault();
   };
   document.addEventListener('keydown', e => {
-    if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === 'z' && id && data?.undo
-      && !e.target.isContentEditable && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName) && !document.querySelector('dialog[open]')) {
-      e.preventDefault();
-      undo();
-    }
+    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z'
+      || e.target.isContentEditable || /^(INPUT|TEXTAREA)$/.test(e.target.tagName) || document.querySelector('dialog[open]')) return;
+    if (e.ctrlKey && id && data?.undo) undo(); else if (!takeBack()) return;
+    e.preventDefault();
   });
 
   // The line that is being spoken. Two nodes change, however long the meeting is.
@@ -487,8 +486,8 @@ export function page(app) {
   }
   $('claude-yes').onclick = async () => {
     $('claude-yes').disabled = $('claude-yes').ariaBusy = true;
-    const r = await api.claudeConnect();
-    $('claude-yes').ariaBusy = false;
+    let r;
+    try { r = await api.claudeConnect(); } finally { $('claude-yes').ariaBusy = false; }
     if (linked) return;
     say(r === 'open' ? t().claudeWait : r === 'missing' ? t().claudeMissing : t().claudeFailed, r === 'open' ? 'waiting' : 'bad');
     $('claude-hand').hidden = r === 'failed';

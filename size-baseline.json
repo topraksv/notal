@@ -1,6 +1,6 @@
 {
-  "src": 358368,
-  "srcLines": 7266,
+  "src": 359224,
+  "srcLines": 7275,
   "tests": 70615,
   "testsLines": 1316,
   "raised": [
@@ -35,6 +35,14 @@
       "tests": 70615,
       "testsLines": 1316,
       "reason": "Tema dairesi kit'in reveal-dom.js dosyasından, boş durumların resmi"
+    },
+    {
+      "on": "2026-12-28",
+      "src": 359224,
+      "srcLines": 7275,
+      "tests": 70615,
+      "testsLines": 1316,
+      "reason": "Kalite Ayarlar'da da seçiliyor, silme Ctrl+Z ile geri alınıyor, silmeden sonra kıpırdamayan farenin ikinci tıklaması komşu kaydı silmiyor"
     }
   ]
 }
