@@ -2,8 +2,8 @@
    which turns calm behind it. Inside glass there are only thin fills, never a second pane.
    Colours, type steps, radii and motion are the family's (../kit/ui/tokens.css), the controls its parts (../kit/ui/parts.css). */
 
-/* The parts at a mouse's measure. A finger's sizes would push the third sentence off a 440 px window, so the sizes the parts read are told anew here, and
-   nothing else about them is. */
+/* The parts at a mouse's measure. A finger's sizes would push the third sentence off a 440 px window, so the sizes the parts read are told anew here,
+   nothing else. */
 :root {
   --control-size-minimum-target: 30px; --control-size-compact: 30px; --control-size-check: 22px; --icon-size-control: 20px; --icon-size-compact: 12px;
   --icon-stroke-regular: 1.5; --pill-button-radius: 15px; --pill-button-pad-x: 15px; --k-dense-height: 34px; --field-radius: var(--radius-md);
@@ -23,8 +23,8 @@
   --segmented-padding: 4px; --segmented-radius: 20px; --segmented-min-height: 32px; --segmented-knob-height: 32px; --segmented-knob-radius: 16px;
   --surface-alt: transparent; --segmented-track-dark: transparent; box-shadow: none;
 }
-/* notal's glass under the light knob is darker than the kit's bar, and the kit's ring misses 3:1 against it. */
-:root[data-scheme=light] .glass > .k-segmented::before { --control-border: rgb(20 34 50 / .66); }
+/* By day notal's glass is darker than the kit's bar, by night its lower rim shines: the kit's ring misses 3:1 on both. */
+.glass > .k-segmented::before { --control-border: light-dark(rgb(20 34 50 / .66), rgb(255 255 255 / .55)); }
 .glass > .k-segmented > * { --spacing-xs: 17px; }
 .k-chip { --chip-pad-x: 13px 0 5px; }
 .k-menu-item { --spacing-md: 9px; }
@@ -91,7 +91,7 @@ body > svg { position: absolute; width: 0; height: 0; }
 }
 .glass:hover::after { opacity: 1; }
 
-/* This font leaves more room above the letters than below, so centred text sits low. Cut to the letters, 10px high, it is centred by what one sees, also when the button itself lies between two pixels. */
+/* This font leaves more room above the letters than below, so centred text sits low. Cut to the letters, 10px high, it is centred to the eye, also when the button lies between two pixels. */
 :is(.k-button, .k-segmented > *) > span { display: block; text-box: trim-both cap alphabetic; padding-top: calc(10px - 1cap); }
 .k-icon-button > svg { grid-area: 1 / 1; }
 
@@ -599,7 +599,7 @@ body.tray:is([data-phase=recording], [data-phase=saving]) { --corner: color-mix(
   body { --card: var(--glass-solid); --thick: var(--glass-bar); }
   .glass { --card: light-dark(var(--glass-solid), var(--surface-alt)); background: var(--glass-bar); backdrop-filter: none; box-shadow: var(--glass-rim); }
   .player .glass { background: rgb(20 26 32); }
-  .glass::before, .glass::after { display: none; }
+  .glass::before, .glass::after, #glow { display: none; }
   .bar::before { background: var(--background); backdrop-filter: none; }
   .start { background-image: none; box-shadow: none; }
   body:is(.ask, .tray), body.tray:is([data-phase=recording], [data-phase=saving]) { background: var(--background); }
