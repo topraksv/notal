@@ -65,6 +65,7 @@
   --glass-bar-tint: light-dark(rgb(255 255 255 / 0.3), rgb(30 38 46 / 0.38));
   --glass-thick: light-dark(rgb(246 248 249 / 0.74), rgb(24 30 37 / 0.72));
   --segmented-knob: light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.12));
+  --toggle-thumb: #FFFFFF;
   --segmented-knob-solid: light-dark(#FFFFFD, #454D55);
   --skeleton-sheen: light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.1));
   --touch-light: light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.62));

@@ -739,9 +739,9 @@
   inset-inline-start: var(--toggle-size-padding);
   width: var(--toggle-size-thumb-width);
   height: var(--toggle-size-thumb-height);
-  border: var(--k-hairline) solid var(--border);
+  border: var(--border-width-outline) solid var(--control-border);
   border-radius: var(--toggle-size-thumb-radius);
-  background-color: var(--text-secondary);
+  background-color: var(--toggle-thumb);
   box-shadow: var(--theme-shadow-toggle-thumb);
 }
 .k-switch:is(:checked, [aria-checked="true"])::after {
@@ -751,13 +751,13 @@
   background-color: var(--primary);
   box-shadow: none;
 }
+.k-switch:is(:checked, [aria-checked="true"]):not(:disabled, [aria-disabled="true"])::after {
+  border-color: var(--on-primary);
+}
 .k-switch:is(:checked, [aria-checked="true"]):not(:disabled, [aria-disabled="true"])::before {
   inset-inline: var(--toggle-size-glyph-inset) auto;
   background-color: var(--on-primary);
   mask: var(--k-tick) center / contain no-repeat;
-}
-.k-switch:is(:checked, [aria-checked="true"]):not(:disabled, [aria-disabled="true"])::after {
-  background-color: var(--on-primary);
 }
 .k-switch:is(:disabled, [aria-disabled="true"])::before {
   display: none;
