@@ -648,10 +648,11 @@
   width: calc((100% - 2 * var(--segmented-padding)) / var(--k-n));
   height: var(--segmented-knob-height);
   border-radius: var(--segmented-knob-radius);
+  box-sizing: border-box;
+  /* A border as the switch's knob has: an inset ring lay over the rim's white top line and read 2.6:1 there. */
+  border: var(--border-width-outline) solid var(--control-border);
   background-color: var(--segmented-knob-solid);
-  box-shadow:
-    inset 0 0 0 var(--border-width-outline) var(--control-border),
-    var(--glass-rim);
+  box-shadow: var(--glass-rim);
   transform: translateX(calc(var(--k-i) * 100%));
 }
 .k-segmented > * {
@@ -1971,9 +1972,8 @@
   }
 }
 
-/* A change of look opens as a circle from the control that asked for it: the member sets `--k-from-x`, `--k-from-y`
-   and `--k-reach` on the root, then changes its attributes inside `document.startViewTransition`. With motion off it
-   starts no transition. */
+/* A change of look opens as a circle from the control that asked for it: `openFrom` in reveal-dom.js sets the three
+   lengths and starts the transition. */
 ::view-transition-old(root) {
   animation: none;
   z-index: 0;

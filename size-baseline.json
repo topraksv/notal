@@ -1,6 +1,6 @@
 {
-  "src": 357327,
-  "srcLines": 7242,
+  "src": 358368,
+  "srcLines": 7266,
   "tests": 70615,
   "testsLines": 1316,
   "raised": [
@@ -27,6 +27,14 @@
       "tests": 70615,
       "testsLines": 1316,
       "reason": "Yeni tasarımın önerileri: basışın ışığı ve dalgası, yükselen satırlar, artıdan doğan satır, bağlan düğmesinde halka ve onay, silinen satırın çıkışı; açık camda topuz halkası"
+    },
+    {
+      "on": "2026-12-28",
+      "src": 358368,
+      "srcLines": 7266,
+      "tests": 70615,
+      "testsLines": 1316,
+      "reason": "Tema dairesi kit'in reveal-dom.js dosyasından, boş durumların resmi"
     }
   ]
 }

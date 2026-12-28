@@ -3,6 +3,7 @@ import { FPS, KEEP, QUALITIES, box, perHour } from '../shared/quality.mjs';
 import { jobText as textOf, phaseText, strings } from '../shared/strings.mjs';
 import { along, localeOf, short } from '../shared/words.mjs';
 import { groundOnPage } from '../kit/ui/ground-dom.js';
+import { openFrom } from '../kit/ui/reveal-dom.js';
 import { TONGUES, TONGUE_NAMES, choices, swatch, words } from './choices.mjs';
 import { $, icon, make, meter, put, share, wear } from './dom.mjs';
 import { endToast, toast } from './floating.mjs';
@@ -67,10 +68,7 @@ function paint(from) {
   painted = scheme + palette; // the attributes change a moment later, so they cannot tell
   const flip = () => { Object.assign(root.dataset, { scheme, palette }); labelTheme(); colours = null; pace(); };
   if (!root.dataset.scheme || !motion || !visible) return flip();
-  const b = (from ?? $('theme-switch')).getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2;
-  for (const [k, v] of Object.entries({ 'from-x': x, 'from-y': y, reach: Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) }))
-    root.style.setProperty(`--k-${k}`, `${v}px`);
-  document.startViewTransition(flip).ready.catch(() => {}); // a second switch cuts the first one short
+  openFrom(from ?? $('theme-switch'), flip);
 }
 function labelTheme() { const b = $('theme-switch'); b.title = root.dataset.scheme === 'dark' ? t.toLight : t.toDark; b.ariaLabel = b.title; }
 prefersDark.onchange = () => { if (state) paint(); };

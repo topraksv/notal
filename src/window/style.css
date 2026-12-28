@@ -13,6 +13,8 @@
   --option-tile-radius: var(--radius-md); --option-tile-tick: 16px; --menu-item-height: 34px; --undo-bar-min-height: 46px; --undo-bar-radius: 23px;
   --progress-bar-height: 4px; --type-button-font-size: var(--type-button-compact-font-size);
   --type-button-line-height: var(--type-button-compact-line-height); --type-body-font-size: 15px; --type-body-line-height: 24px;
+  --empty-state-breath-ring: 72px; --empty-state-breath-tile: 44px; --empty-state-breath-tile-radius: 14px; --empty-state-breath-tile-icon: 20px;
+  --empty-state-breath-glow-size: 130px; --empty-state-breath-lift: 3px;
 }
 .k-button { --spacing-md: 6px; }
 .k-icon-button { --control-size-minimum-target: 34px; --control-size-compact: 34px; --k-fill: transparent; --control-border: transparent; }

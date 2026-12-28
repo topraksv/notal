@@ -295,9 +295,11 @@ export function page(app) {
     if (job) return wait(make('p', { id: 'wait', textContent: app.jobText(job) }), job.step === 'queued' ? null : meter(along(job), 'bar', 'wait'));
     if (error) return wait(p(error === 'memory' ? t().failedMemory : t().failed), retry);
     if (todo) return wait(p(t().stopped), retry);
-    if (lines && !lines.length) return wait(p(t().noSpeech));
-    if (tab !== 'summary' || !lines) return wait(p(tab === 'summary' ? t().noSummary : t().noTranscript));
-    return wait(p(t().noSummary), button(t().makeSummary, () => api.again({ id, steps: 'summary' })), button(t().withClaude, askClaude, 'k-primary'));
+    const empty = (name, ...all) => wait(make('span', {}, icon(name)), ...all);
+    if (lines && !lines.length) return empty('mute', p(t().noSpeech));
+    if (tab !== 'summary') return empty('mic', p(t().noTranscript));
+    if (!lines) return empty('spark', p(t().noSummary));
+    return empty('spark', p(t().noSummary), button(t().makeSummary, () => api.again({ id, steps: 'summary' })), button(t().withClaude, askClaude, 'k-primary'));
   }
 
   // Everyone heard on the recording.
