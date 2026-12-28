@@ -15,12 +15,14 @@
   --type-button-line-height: var(--type-button-compact-line-height); --type-body-font-size: 15px; --type-body-line-height: 24px;
 }
 .k-button { --spacing-md: 6px; }
-.k-icon-button { --control-size-minimum-target: 34px; --control-size-compact: 34px; --k-fill: transparent; --k-hairline: 0px; }
+.k-icon-button { --control-size-minimum-target: 34px; --control-size-compact: 34px; --k-fill: transparent; --control-border: transparent; }
 .k-segmented > * { --spacing-xs: 13px; }
 .glass > .k-segmented {
   --segmented-padding: 4px; --segmented-radius: 20px; --segmented-min-height: 32px; --segmented-knob-height: 32px; --segmented-knob-radius: 16px;
-  --surface-alt: transparent; --segmented-track-dark: transparent; --control-border: transparent;
+  --surface-alt: transparent; --segmented-track-dark: transparent; box-shadow: none;
 }
+/* notal's glass under the light knob is darker than the kit's bar, and the kit's ring misses 3:1 against it. */
+:root[data-scheme=light] .glass > .k-segmented::before { --control-border: rgb(20 34 50 / .66); }
 .glass > .k-segmented > * { --spacing-xs: 17px; }
 .k-chip { --chip-pad-x: 13px 0 5px; }
 .k-menu-item { --spacing-md: 9px; }
@@ -58,7 +60,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 ::-webkit-scrollbar-button { display: none; }
 #detail::-webkit-scrollbar-track { margin: 44px 0 12px; }
 
-body > svg { position: absolute; }
+body > svg { position: absolute; width: 0; height: 0; }
 #backdrop { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; display: block; }
 
 /* The material. --lens bends what is behind the rim (glass.mjs), ::before is the light that runs along the edge, ::after the light under the pointer. */
@@ -115,21 +117,29 @@ aside h2 {
   font: 600 var(--type-small-font-size) 'Segoe UI Variable Text', 'Segoe UI', sans-serif; letter-spacing: 0; color: var(--text-secondary);
   padding: 16px 10px 6px;
 }
-#list { flex: 1; overflow: hidden auto; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 2px; margin: 0 -6px; padding: 0 6px; }
+#list { position: relative; flex: 1; overflow: hidden auto; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 2px; margin: -2px -6px 0; padding: 2px 6px 0; }
 #list .foot { padding-inline: 11px; }
 aside footer { display: flex; justify-content: space-between; padding: 8px 0 0; }
 .item {
   width: 100%; text-align: left; padding: 7px 11px 8px; border-radius: var(--radius-md); app-region: no-drag;
-  transition: background var(--hover), transform var(--press); min-width: 0;
+  transition: background var(--hover), transform var(--press), translate var(--motion-hover-lift-duration) var(--motion-hover-lift-ease); min-width: 0;
 }
 .item:hover { background: var(--surface-alt); }
+/* A row that rises must not slip away from the pointer at its lower edge: a recording's slot stays there, the state row has no slot and keeps a strip. */
+@container style(--k-still: 0) {
+  @media (hover: hover) and (pointer: fine) {
+    .item.now:hover, .slot:hover > .item { translate: 0 calc(-1 * var(--motion-hover-lift-rise)); }
+    .item.now:hover::after { content: ''; position: absolute; inset: 100% 0 calc(-1 * var(--motion-hover-lift-rise)); }
+    .slot:hover > .bin { translate: 0 calc(-50% - var(--motion-hover-lift-rise)); }
+  }
+}
 .item:active { transform: scale(var(--motion-press-scale)); }
 .item[aria-current=true] { background: var(--surface-strong); box-shadow: inset 0 .5px 0 var(--shine-2); }
 .item b { display: block; color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item span { font-size: var(--type-small-font-size); color: var(--text-secondary); }
 .item .job { display: block; }
 .item .failed { color: var(--warning-text); }
-.item.now { display: flex; gap: 11px; align-items: center; }
+.item.now { position: relative; display: flex; gap: 11px; align-items: center; }
 .item.now .lines { min-width: 0; }
 .item.now .lines > span {
   display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: color-mix(in oklab, var(--text-secondary) 75%, var(--text));
@@ -143,6 +153,12 @@ aside footer { display: flex; justify-content: space-between; padding: 8px 0 0; 
 .slot:is(:hover, :focus-within) .bin { opacity: 1; }
 .slot:is(:hover, :focus-within) .item { padding-right: 42px; }
 @keyframes arrive { from { opacity: 0; transform: translateY(-8px); } }
+.slot[data-leaving] {
+  --k-rise: 0px; --k-grow: var(--hold-button-leave-scale); position: absolute; inset-inline: 6px;
+  animation: k-leave var(--motion-standard) var(--motion-web-ease) forwards;
+}
+.slot.slid { animation: slide var(--enter); }
+@keyframes slide { from { transform: translateY(var(--by)); } }
 .bead { width: 10px; height: 10px; border-radius: 50%; background: var(--text-secondary); flex: none; }
 [data-phase=live] .bead { background: var(--warning); }
 [data-phase=recording] .bead { background: var(--red); }
@@ -311,6 +327,8 @@ input[type=range]:active::-webkit-slider-thumb { transform: scale(1.25); }
   box-shadow: inset 0 0 0 .5px var(--border), inset 0 1px 0 var(--shine-2);
 }
 .cards li { display: flex; gap: 11px; align-items: flex-start; padding: 11px 15px; }
+/* It grows out of the plus on the button under the list. */
+.cards .born { --k-rise: 0px; --k-grow: var(--menu-from); animation: k-enter var(--enter); transform-origin: 19px 100%; }
 .cards li + li { border-top: .5px solid var(--border); }
 .cards li > div { flex: 1; min-width: 0; }
 .cards .face { width: 26px; height: 26px; font-size: var(--type-small-font-size); margin-top: 1px; }
@@ -493,9 +511,6 @@ dialog h3 { font: 600 var(--type-label-font-size) 'Segoe UI Variable Text', 'Seg
 :root[data-scheme=dark] { --is-dark: 1; }
 #theme-switch .sun { opacity: var(--is-dark); transform: rotate(calc((1 - var(--is-dark)) * -90deg)) scale(calc(.5 + var(--is-dark) * .5)); }
 #theme-switch .moon { opacity: calc(1 - var(--is-dark)); transform: rotate(calc(var(--is-dark) * 90deg)) scale(calc(1 - var(--is-dark) * .5)); }
-::view-transition-old(root) { animation: none; z-index: 0; }
-::view-transition-new(root) { animation: reveal var(--motion-theme-circle) var(--motion-hover-lift-ease); z-index: 1; }
-@keyframes reveal { from { clip-path: circle(0 at var(--x) var(--y)); } to { clip-path: circle(var(--r) at var(--x) var(--y)); } }
 
 /* the question in the corner: Windows blurs the desktop behind it */
 :root:has(body:is(.ask, .tray)) { background: none; }

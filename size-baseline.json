@@ -1,6 +1,6 @@
 {
-  "src": 355757,
-  "srcLines": 7210,
+  "src": 357327,
+  "srcLines": 7242,
   "tests": 70615,
   "testsLines": 1316,
   "raised": [
@@ -19,6 +19,14 @@
       "tests": 70615,
       "testsLines": 1316,
       "reason": "Yeni tasarım dili: yüzen panel açan düğmenin köşesinden büyür (Ö25)"
+    },
+    {
+      "on": "2026-12-28",
+      "src": 357327,
+      "srcLines": 7242,
+      "tests": 70615,
+      "testsLines": 1316,
+      "reason": "Yeni tasarımın önerileri: basışın ışığı ve dalgası, yükselen satırlar, artıdan doğan satır, bağlan düğmesinde halka ve onay, silinen satırın çıkışı; açık camda topuz halkası"
     }
   ]
 }

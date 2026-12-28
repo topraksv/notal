@@ -202,7 +202,7 @@ export function page(app) {
   };
   function addItem(kind, ul) {
     if (!editable()) return;
-    const p = make('p', { className: 'say' }), li = make('li', {}, make('span', { className: 'dot' }), make('div', {}, p));
+    const p = make('p', { className: 'say' }), li = make('li', { className: 'born' }, make('span', { className: 'dot' }), make('div', {}, p));
     ul.append(li);
     writing = true;
     li.scrollIntoView({ block: 'nearest' });
@@ -480,11 +480,13 @@ export function page(app) {
     say(outdated ? t().claudeOld : '');
     $('claude-hand').hidden = true;
     $('claude-yes').disabled = false;
+    delete $('claude-yes').dataset.done;
     if (!setUp.open) setUp.showModal();
   }
   $('claude-yes').onclick = async () => {
-    $('claude-yes').disabled = true;
+    $('claude-yes').disabled = $('claude-yes').ariaBusy = true;
     const r = await api.claudeConnect();
+    $('claude-yes').ariaBusy = false;
     if (linked) return;
     say(r === 'open' ? t().claudeWait : r === 'missing' ? t().claudeMissing : t().claudeFailed, r === 'open' ? 'waiting' : 'bad');
     $('claude-hand').hidden = r === 'failed';
@@ -515,6 +517,7 @@ export function page(app) {
       outdated = old;
       if (now && setUp.open) {
         say(t().claudeDone, 'good');
+        $('claude-yes').dataset.done = '';
         $('claude-hand').hidden = true;
         setTimeout(() => { if (setUp.open) app.close(setUp); if (then) openClaude(then); then = null; }, 1400);
       }

@@ -32,7 +32,7 @@
   --k-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
   --k-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E");
 
-  --k-x: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E");
+  --k-cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E");
 
   --k-press: var(--motion-press-scale);
 
@@ -43,6 +43,9 @@
   --k-left: var(--motion-undo-hold);
   --k-x: 50%;
   --k-y: 50%;
+  --k-from-x: 50%;
+  --k-from-y: 50%;
+  --k-reach: 150%;
 }
 :root[data-still] {
   --k-still: 1;
@@ -344,7 +347,7 @@
   width: var(--control-size-minimum-target);
   height: var(--control-size-minimum-target);
   color: var(--text-secondary);
-  box-shadow: inset 0 0 0 var(--k-hairline) var(--control-border);
+  box-shadow: inset 0 0 0 var(--border-width-outline) var(--control-border);
   --k-fill: var(--surface-alt);
   --k-press: var(--motion-press-round);
 }
@@ -425,7 +428,7 @@
   width: var(--icon-size-control);
   height: var(--icon-size-control);
   background-color: var(--text-secondary);
-  mask: var(--k-x) center / contain no-repeat;
+  mask: var(--k-cross) center / contain no-repeat;
 }
 :is(.k-field, .k-search) > input:disabled {
   color: var(--text-secondary);
@@ -646,7 +649,9 @@
   height: var(--segmented-knob-height);
   border-radius: var(--segmented-knob-radius);
   background-color: var(--segmented-knob-solid);
-  box-shadow: var(--glass-rim);
+  box-shadow:
+    inset 0 0 0 var(--border-width-outline) var(--control-border),
+    var(--glass-rim);
   transform: translateX(calc(var(--k-i) * 100%));
 }
 .k-segmented > * {
@@ -699,7 +704,7 @@
   font-weight: var(--type-body-font-weight);
 }
 
-/* `data-tone="error|warning|success"`, the last in the palette's quiet second; without one it only names or counts. */
+/* `data-tone="error|warning|success"`; without one it only names or counts. */
 .k-badge {
   display: inline-block;
   padding: var(--offset-tuck) var(--spacing-sm);
@@ -1150,10 +1155,6 @@
 .k-badge[data-tone] {
   color: var(--k-tone-text);
   background-color: color-mix(in srgb, var(--k-tone) var(--alpha-notice-tint), var(--surface));
-}
-.k-badge[data-tone="success"] {
-  color: var(--secondary-text);
-  background-color: var(--secondary-soft);
 }
 .k-notice[data-tone] > svg {
   color: var(--k-tone);
@@ -1967,5 +1968,25 @@
   }
   to {
     transform: scale(var(--motion-touch-light-to));
+  }
+}
+
+/* A change of look opens as a circle from the control that asked for it: the member sets `--k-from-x`, `--k-from-y`
+   and `--k-reach` on the root, then changes its attributes inside `document.startViewTransition`. With motion off it
+   starts no transition. */
+::view-transition-old(root) {
+  animation: none;
+  z-index: 0;
+}
+::view-transition-new(root) {
+  animation: k-reveal var(--motion-theme-circle) var(--motion-hover-lift-ease);
+  z-index: 1;
+}
+@keyframes k-reveal {
+  from {
+    clip-path: circle(0 at var(--k-from-x) var(--k-from-y));
+  }
+  to {
+    clip-path: circle(var(--k-reach) at var(--k-from-x) var(--k-from-y));
   }
 }

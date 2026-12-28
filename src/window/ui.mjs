@@ -41,6 +41,19 @@ onfocus = onblur = pace;
 const moves = new ResizeObserver(pace);
 for (const e of $('home').children) moves.observe(e);
 $('home').onscroll = $('home').ontransitionend = pace;
+// A press is answered where it landed: a main button's by the ground, any other's by light on the button. Glass is lit by the pointer already.
+addEventListener('pointerdown', ({ target, clientX: x, clientY: y }) => {
+  const b = target.closest('.k-button:enabled');
+  if (!b || !state?.settings.motion) return;
+  const r = b.getBoundingClientRect();
+  if (b.matches('.k-primary')) return ground.press(x, y, Math.min(r.width, r.height) / 2);
+  if (b.closest('.glass')) return;
+  const light = make('i', { className: 'k-light' });
+  light.style.setProperty('--k-x', `${x - r.x}px`);
+  light.style.setProperty('--k-y', `${y - r.y}px`);
+  b.append(light);
+  Promise.allSettled(light.getAnimations({ subtree: true }).map(a => a.finished)).then(() => light.remove());
+});
 
 // ---- scheme and palette ----
 
@@ -55,8 +68,8 @@ function paint(from) {
   const flip = () => { Object.assign(root.dataset, { scheme, palette }); labelTheme(); colours = null; pace(); };
   if (!root.dataset.scheme || !motion || !visible) return flip();
   const b = (from ?? $('theme-switch')).getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2;
-  for (const [k, v] of Object.entries({ x, y, r: Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) }))
-    root.style.setProperty(`--${k}`, `${v}px`);
+  for (const [k, v] of Object.entries({ 'from-x': x, 'from-y': y, reach: Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) }))
+    root.style.setProperty(`--k-${k}`, `${v}px`);
   document.startViewTransition(flip).ready.catch(() => {}); // a second switch cuts the first one short
 }
 function labelTheme() { const b = $('theme-switch'); b.title = root.dataset.scheme === 'dark' ? t.toLight : t.toDark; b.ariaLabel = b.title; }
@@ -97,15 +110,31 @@ function bin(r) {
   const it = { id: r.id, start: r.start }, was = open === r.id, at = state.recordings.findIndex(x => x.id === r.id);
   if (playing === r.video) release(); // paused behind the start page too
   if (was) open = null;
+  const rows = [...$('list').children], tops = new Map(rows.map(e => [e.dataset.id, e.getBoundingClientRect().y]));
   going.add(it);
   render(full);
   [...$('list').querySelectorAll('.item')].at(Math.min(at, state.recordings.length - 1))?.focus();
+  leave(rows.find(e => e.dataset.id === it.id), tops);
   const back = () => { going.delete(it); if (was && open === null) open = it.id; render(full); };
   toast(t.binned.replace('{name}', () => r.name), [[t.undo, back]], async () => {
     const gone = await api.remove(it.id).catch(() => false);
     going.delete(it);
     if (!gone) { render(full); toast(t.binFailed, [], null, 'error'); }
   });
+}
+// The list is already drawn without the row: what is seen leaving is its old node laid over the others, and they slide from where they stood.
+function leave(row, tops) {
+  if (!row || !state.settings.motion) return;
+  const list = $('list');
+  for (const e of list.children) {
+    const by = tops.get(e.dataset.id) - e.getBoundingClientRect().y;
+    if (by) { e.style.setProperty('--by', `${by}px`); e.classList.add('slid'); }
+  }
+  row.style.top = `${tops.get(row.dataset.id) - list.getBoundingClientRect().y + list.scrollTop}px`;
+  row.dataset.leaving = '';
+  row.inert = true;
+  list.append(row);
+  Promise.allSettled(row.getAnimations().map(a => a.finished)).then(() => row.remove());
 }
 function renderList() {
   const key = JSON.stringify([
@@ -124,7 +153,7 @@ function renderList() {
 $('list').onkeydown = e => {
   const line = e.target.closest('.slot');
   if (e.key === 'Delete' && e.target.matches('.item')) return e.repeat || line.querySelector('.bin').click();
-  const to = { ArrowDown: line?.nextElementSibling, ArrowUp: line?.previousElementSibling }[e.key]?.querySelector('.item');
+  const to = { ArrowDown: line?.nextElementSibling, ArrowUp: line?.previousElementSibling }[e.key]?.querySelector(':not([inert]) > .item');
   if (!to) return;
   e.preventDefault();
   e.target.tabIndex = -1;
