@@ -36,8 +36,11 @@ ground.hold(() => {
 const pace = () => ground.update(true);
 $('brand').innerHTML = lockup();
 const sides = $('brand').querySelectorAll('.sides rect');
-addEventListener('focus', pace);
-addEventListener('blur', pace);
+onfocus = onblur = pace;
+// A still ground has to be told that the button moved.
+const moves = new ResizeObserver(pace);
+for (const e of $('home').children) moves.observe(e);
+$('home').onscroll = $('home').ontransitionend = pace;
 
 // ---- scheme and palette ----
 
@@ -144,12 +147,13 @@ setInterval(() => {
 function select(id) { if (open === id) return; open = id; render(full); $('detail').scrollTop = 0; restart($('detail')); }
 const restart = e => { e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; };
 
+const chosen = () => state.recordings.find(r => r.id === open);
 const texts = page({
-  t: () => t, jobText, settings: () => state.settings, row: () => state.recordings.find(r => r.id === open) ?? {}, busy: inRecording,
+  t: () => t, jobText, settings: () => state.settings, row: () => chosen() ?? {}, busy: inRecording,
   close: d => close(d),
 });
 function renderDetail() {
-  const r = state.recordings.find(x => x.id === open), { job } = r, title = $('d-name');
+  const r = chosen(), { job } = r, title = $('d-name');
   if (document.activeElement !== title && title.textContent !== r.name) title.textContent = r.name;
   title.title = job ? '' : t.renameHint;
   if (job) title.removeAttribute('contenteditable'); else if (!title.isContentEditable) title.contentEditable = 'plaintext-only';
@@ -158,7 +162,7 @@ function renderDetail() {
     r.app && { zoom: 'Zoom', teams: 'Teams' }[r.app], !r.video && t.noVideo, r.video && r.videoEnd !== null && t.videoEnded.replace('{t}', short(r.videoEnd)),
   ].filter(Boolean).join(' · ');
   $('stage').hidden = !r.video;
-  if (playing !== r.video) { playing = r.video; if (r.video) $('video').src = r.video; else { $('video').removeAttribute('src'); $('video').load(); } }
+  if (playing !== r.video) { if (r.video) $('video').src = playing = r.video; else release(); }
   texts.show(r);
 }
 
@@ -175,10 +179,10 @@ sizes.observe($('detail'));
 $('detail').onscroll = e => $('detail').classList.toggle('scrolled', e.target.scrollTop > (edge ??= document.querySelector('.text').offsetTop + 10));
 $('d-name').onkeydown = e => {
   if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
-  if (e.key === 'Escape') { e.target.textContent = state.recordings.find(r => r.id === open)?.name ?? ''; e.target.blur(); }
+  if (e.key === 'Escape') { e.target.textContent = chosen()?.name ?? ''; e.target.blur(); }
 };
 $('d-name').onblur = e => {
-  const r = state.recordings.find(x => x.id === open), name = e.target.textContent.replace(/\s+/g, ' ').trim();
+  const r = chosen(), name = e.target.textContent.replace(/\s+/g, ' ').trim();
   getSelection().removeAllRanges();
   if (!r || !name || name === r.name) { e.target.textContent = r?.name ?? ''; return; }
   release();
@@ -343,12 +347,11 @@ const close = d => {
   d.classList.add('closing');
   setTimeout(() => { d.close(); d.classList.remove('closing'); }, 150);
 };
-const closeSheet = () => close(sheet);
 const openSheet = () => { if (!sheet.open) sheet.showModal(); api.claudeLook(); };
 $('settings-open').onclick = openSheet;
 $('claude-open').onclick = () => texts.connect();
 $('claude').addEventListener('change', e => { if (e.target.checked && !state.linked) texts.connect(); });
-$('settings-close').onclick = closeSheet;
+$('settings-close').onclick = () => close(sheet);
 for (const d of [sheet, $('redo-ask'), $('claude-ask')]) {
   d.onclick = e => { if (e.target === d) close(d); };
   d.oncancel = e => { e.preventDefault(); close(d); };
@@ -363,7 +366,7 @@ api.on('listen', v => { listening = v; });
 api.on('go', ({ settings, id, mic }) => {
   if (mic !== undefined) return setMic(mic);
   if (settings) return openSheet();
-  if (state?.recordings.some(r => r.id === id)) { closeSheet(); select(id); }
+  if (state?.recordings.some(r => r.id === id)) { close(sheet); select(id); }
 });
 
 // ---- adding a file ----
