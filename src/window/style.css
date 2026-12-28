@@ -24,7 +24,6 @@
 .glass > .k-segmented > * { --spacing-xs: 17px; }
 .k-chip { --chip-pad-x: 13px 0 5px; }
 .k-menu-item { --spacing-md: 9px; }
-.k-progress { --secondary: var(--primary); }
 .k-undo { --dialog-max-width: 100%; }
 .glass > .k-undo { --glass-thick: transparent; --glass-solid: transparent; --glass-rim: 0 0 transparent; --glass-overlay-frost: none; --undo-bar-stack-enter: 0px; }
 :is(.glass, .group) .k-option { --glass-frost: none; --k-fill: var(--surface-alt); --k-rim: 0 0 transparent; }

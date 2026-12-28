@@ -285,7 +285,8 @@
   color: var(--accent-text);
   --k-fill: transparent;
 }
-.k-danger {
+.k-danger,
+.k-hold {
   color: var(--error-text);
   --k-fill: color-mix(in srgb, var(--error) var(--alpha-notice-tint), transparent);
 }
@@ -375,6 +376,10 @@
 .k-hold {
   overflow: hidden;
 }
+/* red words do not read under the red fill */
+.k-hold[data-held] {
+  color: var(--text);
+}
 .k-hold::before {
   content: "";
   position: absolute;
@@ -411,7 +416,7 @@
   text-overflow: ellipsis;
 }
 :is(.k-field, .k-search) > input::placeholder {
-  color: var(--text-secondary);
+  color: var(--text-muted);
   opacity: 1;
 }
 /* The browser's own clear mark is its own blue. */
@@ -830,15 +835,19 @@
   mask: var(--k-tick) center / contain no-repeat;
   opacity: 0;
 }
-.k-option:is([aria-checked="true"], [aria-pressed="true"]) {
+.k-option:is([aria-checked="true"], [aria-pressed="true"]):not(:disabled, [aria-disabled="true"]) {
   border-color: var(--primary);
   box-shadow: inset 0 0 0 calc(var(--option-tile-ring) - var(--border-width-outline)) var(--primary), var(--k-rim);
+  --k-fill: color-mix(in srgb, var(--primary) var(--alpha-selected-tint), transparent);
 }
 .k-option:is([aria-checked="true"], [aria-pressed="true"])::after {
   opacity: 1;
 }
 :is(.k-option, .k-tile):is(:disabled, [aria-disabled="true"]) {
   color: var(--text-secondary);
+}
+.k-option:is(:disabled, [aria-disabled="true"])::after {
+  background-color: var(--text-secondary);
 }
 
 /* `<button class="k-tile" role="radio"><span class="k-swatch"><i></i>…four</span>Koyu</button>`: a small screen in the look
@@ -1473,14 +1482,11 @@
   height: 100%;
   transform: scaleX(clamp(0, var(--k-value), 1));
   transform-origin: 0 50%;
-  background-color: light-dark(var(--secondary-strong), var(--secondary));
+  background-color: var(--primary);
 }
 .k-progress.k-budget {
   height: var(--progress-bar-budget);
   background-color: var(--surface-strong);
-}
-.k-budget::before {
-  background-color: var(--primary);
 }
 .k-budget[data-level="warn"]::before {
   background-color: var(--warning);
