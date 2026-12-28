@@ -51,6 +51,10 @@
   --type-keypad-font-weight: 500;
   --type-keypad-line-height: 32px;
   --type-keypad-font-variant: tabular-nums;
+  --type-figure-font-size: 24px;
+  --type-figure-font-weight: 600;
+  --type-figure-line-height: 32px;
+  --type-figure-font-variant: tabular-nums;
   --type-amount-font-size: 34px;
   --type-amount-font-weight: 600;
   --type-amount-line-height: 38px;
