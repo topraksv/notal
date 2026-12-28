@@ -2,6 +2,36 @@
 
 Her sürümde neyin değiştiği, en yeni üstte. Sürüm numarası `package.json` içindeki `version`'dır. 1.0'a kadar yeni yetenekler ortadaki sayıyı, düzeltmeler sondaki sayıyı artırır.
 
+## 0.3.0
+
+Üç renk paleti geliyor ve cam yüzeyler istenirse düz çiziliyor. Kayıtlar tek tıkla siliniyor, 6 saniye içinde geri alınabiliyor. Aksiyon tarihleri Notal'ın kendi takviminden seçiliyor.
+
+### Güncelleme
+
+1. Notal bildirim alanından kapatılır.
+2. Proje klasöründe `git pull` çalıştırılır. Bu sürümde paketler ve modeller değişmedi, `npm ci` ve `npm run models` gerekmez.
+3. Notal yeniden açılır. Claude bağlıysa yeniden bağlamak gerekmez.
+
+Eski kayıtlar ve ayarlar olduğu gibi açılır.
+
+### Görünüm
+
+- Ayarlar'da Adaçayı, Amber ve Petrol renk paletleri var. Kayıt sorusu ve bildirim alanı menüsü de seçilen paleti kullanıyor.
+- "Saydamlığı azalt" cam yüzeyleri düz renkle çiziyor.
+- Dil seçiminde bayrak yok, yalnızca dilin adı yazıyor.
+- Bildirim alanı menüsünün içeriği menünün tam genişliğini kullanıyor. Önceden daha dar çiziliyordu.
+
+### Kayıtlar
+
+- Bir kayıt tek tıkla siliniyor, ikinci bir onay istenmiyor. 6 saniye boyunca "Geri al" ya da Ctrl+Z kaydı geri getiriyor, sonra klasör Geri Dönüşüm Kutusu'na gidiyor.
+- İşlenirken adı değişen bir kayıt silinince klasörü de siliniyor. Önceden silindi yazıyor, klasör yerinde kalıyordu.
+
+### Özet
+
+- Bir aksiyonun tarihi Notal'ın kendi takviminden seçiliyor. Takvimde klavyeyle de gezilebiliyor.
+- "Notları paylaş" açıkken Enter'a basınca e-posta seçiliyor: metin panoya kopyalanıyor ve e-posta penceresi açılıyor.
+- Claude'a bağlanırken "Bağla" düğmesi beklediğini ve bağlandığını kendi üstünde gösteriyor.
+
 ## 0.2.0
 
 Transcript iki ayrı dinlemeyle çıkıyor, Claude ikisini karşılaştırıp düzeltebiliyor. Kayıt sırasında bilgisayar daha az yoruluyor.
