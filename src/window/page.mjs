@@ -378,7 +378,8 @@ export function page(app) {
   document.addEventListener('keydown', e => {
     if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z'
       || e.target.isContentEditable || /^(INPUT|TEXTAREA)$/.test(e.target.tagName) || document.querySelector('dialog[open]')) return;
-    if (e.ctrlKey && id && data?.undo) undo(); else if (!takeBack()) return;
+    const edits = e.ctrlKey && id && data?.undo;
+    if (!takeBack(edits)) { if (!edits) return; undo(); }
     e.preventDefault();
   });
 
@@ -487,11 +488,10 @@ export function page(app) {
   $('claude-yes').onclick = async () => {
     $('claude-yes').disabled = $('claude-yes').ariaBusy = true;
     let r;
-    try { r = await api.claudeConnect(); } finally { $('claude-yes').ariaBusy = false; }
+    try { r = await api.claudeConnect(); } finally { $('claude-yes').ariaBusy = false; $('claude-yes').disabled = linked; }
     if (linked) return;
     say(r === 'open' ? t().claudeWait : r === 'missing' ? t().claudeMissing : t().claudeFailed, r === 'open' ? 'waiting' : 'bad');
     $('claude-hand').hidden = r === 'failed';
-    $('claude-yes').disabled = false;
   };
   $('claude-no').onclick = () => { then = null; app.close(setUp); };
 

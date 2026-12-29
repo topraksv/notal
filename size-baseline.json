@@ -1,6 +1,6 @@
 {
-  "src": 359407,
-  "srcLines": 7291,
+  "src": 359548,
+  "srcLines": 7292,
   "tests": 70615,
   "testsLines": 1316,
   "raised": [
@@ -51,6 +51,14 @@
       "tests": 70615,
       "testsLines": 1316,
       "reason": "Yeniden tasarım: son yerleşim okumasının bulguları"
+    },
+    {
+      "on": "2026-12-29",
+      "src": 359548,
+      "srcLines": 7292,
+      "tests": 70615,
+      "testsLines": 1316,
+      "reason": "Redesign review: Ctrl+Z after a delete brings the recording back, and the Claude button wakes after a failure"
     }
   ]
 }

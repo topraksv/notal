@@ -139,7 +139,8 @@ export function endToast() {
 // Moving on to another recording takes a note away, but not one whose way back is still open, nor a fault that waits behind it unseen.
 export const hideToast = () => { if (next?.[3] !== 'error') next = null; if (!over) endToast(); };
 // The way back without a walk to its button: the note is the last stop for Tab and may be gone by then.
-export const takeBack = () => Boolean(over) && ($('toast').querySelector('button').click(), true);
+// edits: this key can undo a change too, and one made after the delete waits behind the note and goes first.
+export const takeBack = edits => Boolean(over) && !(edits && next?.[1].length) && ($('toast').querySelector('button').click(), true);
 
 // Turns a text on the page into a field and back. save(text) only when it changed; next(back) for the Tab key.
 export function write(el, { save, next = null, empty = false, at = null }) {
