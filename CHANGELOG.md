@@ -20,14 +20,25 @@ Eski kayıtlar ve ayarlar olduğu gibi açılır.
 - "Saydamlığı azalt" cam yüzeyleri düz renkle çiziyor.
 - Dil seçiminde bayrak yok, yalnızca dilin adı yazıyor.
 - Bildirim alanı menüsünün içeriği menünün tam genişliğini kullanıyor. Önceden daha dar çiziliyordu.
+- Kenar çubuğundaki uyarı iki satıra kadar yazılıyor. Önceden tek satırda kesiliyordu.
+- Kalan süredeki sayı ile "dk" aynı satırda kalıyor.
 
 ### Kayıtlar
 
 - Bir kayıt tek tıkla siliniyor, ikinci bir onay istenmiyor. 6 saniye boyunca "Geri al" ya da Ctrl+Z kaydı geri getiriyor, sonra klasör Geri Dönüşüm Kutusu'na gidiyor.
+- Bir kayıt silindikten sonraki yarım saniyede gelen ikinci tıklama sayılmıyor, yerine kayan kayıt silinmiyor.
 - İşlenirken adı değişen bir kayıt silinince klasörü de siliniyor. Önceden silindi yazıyor, klasör yerinde kalıyordu.
+
+### Transcript
+
+- Düzeltilen cümlenin yanındaki işaret son kelimenin yanında kalıyor, tek başına alt satıra düşmüyor.
+- İki satırlık bir cümle düzeltilirken her satırın kendi çerçevesi var.
 
 ### Özet
 
+- Özeti olmayan kayıtta iki özet düğmesi yan yana duruyor.
+- Özetin kaynak satırı sütunun kenarlarıyla hizalı.
+- "Notları paylaş" penceresi ve cümlenin önceki hâlini gösteren pencere sayfanın sütunundan taşmıyor.
 - Bir aksiyonun tarihi Notal'ın kendi takviminden seçiliyor. Takvimde klavyeyle de gezilebiliyor.
 - "Notları paylaş" açıkken Enter'a basınca e-posta seçiliyor: metin panoya kopyalanıyor ve e-posta penceresi açılıyor.
 - Claude'a bağlanırken "Bağla" düğmesi beklediğini ve bağlandığını kendi üstünde gösteriyor.

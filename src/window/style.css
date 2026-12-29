@@ -144,7 +144,8 @@ aside footer { display: flex; justify-content: space-between; padding: 8px 0 0; 
 .item.now { position: relative; display: flex; gap: 11px; align-items: center; }
 .item.now .lines { min-width: 0; }
 .item.now .lines > span {
-  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: color-mix(in oklab, var(--text-secondary) 75%, var(--text));
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+  color: color-mix(in oklab, var(--text-secondary) 75%, var(--text));
 }
 #now-sub:empty { display: none; }
 .slot { position: relative; min-width: 0; }
@@ -364,7 +365,7 @@ li:hover .del, li:focus-within .del { opacity: 1; }
 .strip b { font-weight: 600; }
 :is(.strip, .check) .k-button { flex: none; }
 .check .k-button { font-size: var(--type-small-font-size); font-weight: 400; }
-.check { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 0 2px; }
+.foot.check { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 7px 0 0; }
 .steps { margin: 0; padding: 0 4px 0 24px; display: grid; gap: 14px; font-size: var(--type-body-font-size); line-height: 22px; }
 .steps li::marker { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 #claude-state { min-height: 21px; padding: 14px 4px 0; font-weight: 600; }
@@ -392,20 +393,28 @@ li:hover .del, li:focus-within .del { opacity: 1; }
 .who.me { color: var(--accent-text); }
 button.who:hover { background: var(--surface-strong); color: var(--text); }
 .s { border-radius: 5px; }
-.s.fixed { text-decoration: underline dotted color-mix(in srgb, var(--accent-text) 75%, transparent) 1.5px; text-underline-offset: 4px; }
-.was { width: 20px; height: 20px; margin: -2px 0 -2px 3px; border-radius: 10px; vertical-align: middle; color: var(--accent-text); }
+.s.fixed { text-decoration: underline dotted color-mix(in srgb, var(--accent-text) 75%, transparent) 1.5px; text-underline-offset: 4px; margin-right: 23px; }
+/* A line may always break before a button, a word joiner included. So the mark stands on the room kept after the last word, which cannot leave that word. */
+.was { position: absolute; width: 20px; height: 20px; margin: 3.5px 0 0 -20px; border-radius: 10px; color: var(--accent-text); }
 .was svg { width: 13px; height: 13px; display: block; margin: auto; }
 .was:hover { background: var(--surface-strong); }
 .line:not(.chat) .s:hover { background: var(--surface-alt); }
 .writing {
   cursor: text !important; outline: 2px solid var(--focus) !important; outline-offset: 3px; border-radius: 4px; background: var(--card) !important;
 }
+/* A sentence over two lines gets a box for each. The outline goes round both as one stepped shape; it is only kept for contrast themes, which draw no shadows. */
+.s.writing {
+  outline-color: transparent !important; box-shadow: 0 0 0 2px var(--focus); -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  padding-inline: 3px; margin-inline: -3px;
+}
+.s.fixed.writing { margin-right: 20px; }
 #pencil {
   --control-size-minimum-target: 30px; --control-size-compact: 30px; --icon-size-control: 17px; --k-fill: var(--glass-bar); position: fixed; z-index: 3;
   box-shadow: 0 0 0 .5px var(--border), 0 2px 8px -2px var(--shadow-strong);
 }
 .wait { --spacing-xxl: 0px; --progress-bar-height: 5px; min-height: 170px; align-content: center; }
 .wait .k-progress { width: 230px; }
+.wait .actions { flex-wrap: wrap; justify-content: center; }
 @container (max-width: 520px) { #tabs > * { --spacing-xs: 12px; min-width: 0; } .bar { gap: 8px; } }
 @media (max-width: 860px) { :root { --side: 236px; } }
 @container (min-width: 1000px) {

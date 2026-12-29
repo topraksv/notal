@@ -29,9 +29,10 @@ export function page(app) {
   // the video is gone: what was said there is still to be read
   const toLine = s => {
     show('transcript');
-    const line = [...sheet.querySelectorAll('.line')].findLast(l => l.line?.start <= s + 0.1);
+    const line = nodes('.line').findLast(l => l.line?.start <= s + 0.1);
     if (line) { line.scrollIntoView({ block: 'center' }); focusLine(line); }
   };
+  const nodes = which => [...sheet.querySelectorAll(which)];
   const { settings } = app, tabs = ['transcript', 'summary', 'chat'];
   const editable = () => { const { job } = app.row(); return !job || ['second', 'summary', 'keep'].includes(job.step); };
   const people = () => data.people.map(p => ({ ...p, me: p.who === 'me' }));
@@ -80,11 +81,11 @@ export function page(app) {
     writing = true;
     write(span, {
       at, empty: true, next: up => {
-        const all = [...sheet.querySelectorAll('.s')],
+        const all = nodes('.s'),
           to = all.indexOf(span) + (up ? -1 : 1),
           { at: when } = all[to]?.closest('.line')?.dataset ?? {},
           k = all[to]?.dataset.i;
-        return () => setTimeout(() => editSentence([...sheet.querySelectorAll('.line')].find(l => l.dataset.at === when)
+        return () => setTimeout(() => editSentence(nodes('.line').find(l => l.dataset.at === when)
           ?.querySelector(`[data-i="${k}"]`)), 120);
       },
       save: async text => {
@@ -140,6 +141,7 @@ export function page(app) {
       }, 'k-primary')),
     );
   }
+  const head = (title, note) => make('div', {}, make('b', { textContent: title }), make('small', { textContent: note }));
   // Above the lines: what Claude changed, or the offer to have it done.
   function drawFixes(row, lines) {
     const box = $('fixes'), n = data.fixed, offer = !n && !row.fixed;
@@ -147,7 +149,7 @@ export function page(app) {
     if (box.hidden) return;
     const [title, note] = n ? [fill(t().fixed, { n }), t().fixedNote] : data.once ? [t().once, t().onceNote] : [t().fixOffer, t().fixOfferNote];
     box.replaceChildren(
-      make('div', {}, make('b', { textContent: title }), make('small', { textContent: note })),
+      head(title, note),
       n ? button(t().unfix, () => change({ unfix: true }, t().unfixed))
       : data.once ? button(t().listen, () => api.again({ id, steps: 'second' })) : button(t().withClaude, askClaude),
     );
@@ -183,7 +185,7 @@ export function page(app) {
       closePop();
       if (due === i.due) return anchor.focus();
       await change({ notes: { id: i.id, due } }, t().changed);
-      [...sheet.querySelectorAll('li')].find(li => li.item?.id === i.id)?.querySelector('.due').focus({ preventScroll: true });
+      nodes('li').find(li => li.item?.id === i.id)?.querySelector('.due').focus({ preventScroll: true });
     } }));
   }
   async function setOwner(li) {
@@ -220,8 +222,7 @@ export function page(app) {
       add('l-topics', n.topics, list => make('ul', { className: 'cards topics' }, ...list.map(topic)));
     };
     if (n.stale) add('stale', t().stale, () => make(
-      'div', { className: 'strip' },
-      make('div', {}, make('b', { textContent: t().stale }), make('small', { textContent: t().refreshNote })), button(t().refresh, again),
+      'div', { className: 'strip' }, head(t().stale, t().refreshNote), button(t().refresh, again),
     ));
     add('overview', n.overview, () => make('p', {
       className: 'say over', tabIndex: 0, textContent: n.overview, title: t().overviewHint, data: { empty: t().overviewEmpty },
@@ -232,8 +233,7 @@ export function page(app) {
     ));
     // the model on this computer looks for no decisions and no tasks, so an empty list would say something that nobody knows
     if (!claude && !n.items.length) add('claude', t().noItems, () => make(
-      'div', { className: 'strip' }, make('div', {}, make('b', { textContent: t().noItems }), make('small', { textContent: t().noItemsNote })),
-      button(t().withClaude, askClaude),
+      'div', { className: 'strip' }, head(t().noItems, t().noItemsNote), button(t().withClaude, askClaude),
     ));
     if (!claude) addTopics();
     for (const kind of KINDS) {
@@ -291,15 +291,15 @@ export function page(app) {
 
   function waiting({ job, error, todo }, lines) {
     const p = textContent => make('p', { textContent });
-    const retry = button(t().retry, () => api.retry(id)), wait = (...all) => make('div', { className: 'k-empty wait' }, ...all);
+    const wait = (...all) => make('div', { className: 'k-empty wait' }, ...all);
     if (job) return wait(make('p', { id: 'wait', textContent: app.jobText(job) }), job.step === 'queued' ? null : meter(along(job), 'bar', 'wait'));
-    if (error) return wait(p(error === 'memory' ? t().failedMemory : t().failed), retry);
-    if (todo) return wait(p(t().stopped), retry);
+    if (error || todo) return wait(p(error === 'memory' ? t().failedMemory : error ? t().failed : t().stopped), button(t().retry, () => api.retry(id)));
     const empty = (name, ...all) => wait(make('span', {}, icon(name)), ...all);
     if (lines && !lines.length) return empty('mute', p(t().noSpeech));
     if (tab !== 'summary') return empty('mic', p(t().noTranscript));
-    if (!lines) return empty('spark', p(t().noSummary));
-    return empty('spark', p(t().noSummary), button(t().makeSummary, () => api.again({ id, steps: 'summary' })), button(t().withClaude, askClaude, 'k-primary'));
+    return empty('spark', p(t().noSummary), lines && make(
+      'div', { className: 'actions' }, button(t().makeSummary, () => api.again({ id, steps: 'summary' })), button(t().withClaude, askClaude, 'k-primary'),
+    ));
   }
 
   // Everyone heard on the recording.
@@ -437,7 +437,7 @@ export function page(app) {
     holder = anchor;
     box.ariaLabel = label;
     box.replaceChildren(...content);
-    place(box, anchor);
+    place(box, anchor, anchor.matches('.due') ? undefined : sheet);
     (box.querySelector('[tabindex="0"]') ?? box.querySelector('.k-button'))?.focus({ preventScroll: true });
     document.addEventListener('pointerdown', leave, true);
     document.addEventListener('keydown', escape, true);
@@ -452,7 +452,7 @@ export function page(app) {
         make('p', { textContent: to === 'mail' ? t().draftMail : t().draftTeams, role: 'status' }),
         make('footer', {}, button(t().copyAgain, () => api.draft({ id, to: 'again', owner })), button(t().close, closePop, 'k-primary')),
       );
-      place(box, $('draft'));
+      place(box, $('draft'), sheet);
     };
     const who = choices(list, names.map((_, value) => ({ value })), () => {}, { className: 'k-option', onEnter: () => send('mail') });
     who.name(t().draft, [t().draftAll, ...owners.map(o => fill(t().draftOne, { name: o.name, n: o.count }))]);

@@ -8,12 +8,12 @@ export const face = (name, me) => make('span', {
   textContent: name ? /\d+$/.exec(name)?.[0] ?? name.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toLocaleUpperCase('tr') : '?',
 });
 
-// Next to what was clicked, and always inside the window.
-export function place(box, anchor) {
+// Next to what was clicked, inside both the window and its column.
+export function place(box, anchor, column = document.body) {
   const a = anchor.getBoundingClientRect(), gap = 6;
   box.hidden = false;
   const { offsetWidth: w, offsetHeight: h } = box, below = a.bottom + gap + h < innerHeight - 10;
-  const left = Math.max(10, Math.min(innerWidth - w - 10, a.left));
+  const left = Math.max(10, Math.min(innerWidth - w - 10, column.getBoundingClientRect().right - w, a.left));
   box.style.left = `${left}px`; box.style.top = `${Math.max(48, below ? a.bottom + gap : a.top - gap - h)}px`;
   // It grows out of the button that opened it, so which row a menu belongs to stays in sight.
   box.style.transformOrigin = `${Math.max(0, Math.min(w, a.left + a.width / 2 - left))}px ${below ? '0' : '100%'}`;

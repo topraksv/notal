@@ -103,10 +103,18 @@ function item(r) {
 }
 
 // A deleted recording leaves the list at once and goes to the Recycle Bin when the note with the way back is gone.
-let still = false; // a mouse that deleted and has not moved: the next row's bin has slid under it. A finger or a pen is put down anew each time.
+// The next row's bin slides under the pointer: no click counts within half a second, nor one from a mouse that has not moved.
+let still = false, last = 0;
 $('list').onpointermove = () => { still = false; };
-const press = ({ detail, pointerType }, r) => { const mouse = pointerType === 'mouse'; if (detail < 2 && !(mouse && still)) { still ||= mouse; bin(r); } };
+const press = ({ detail, pointerType, timeStamp }, r) => {
+  const mouse = pointerType === 'mouse';
+  if (detail > 1 || mouse && still || pointerType && timeStamp - last < 500) return;
+  still ||= mouse;
+  last = timeStamp;
+  bin(r);
+};
 const going = new Set(); // { id, start }: the id is the folder's name, which a new title or a finished transcript changes
+const items = () => [...$('list').querySelectorAll('.item')];
 function bin(r) {
   const it = { id: r.id, start: r.start }, was = open === r.id, at = state.recordings.findIndex(x => x.id === r.id);
   if (playing === r.video) release(); // paused behind the start page too
@@ -114,13 +122,13 @@ function bin(r) {
   const rows = [...$('list').children], tops = new Map(rows.map(e => [e.dataset.id, e.getBoundingClientRect().y]));
   going.add(it);
   render(full);
-  [...$('list').querySelectorAll('.item')].at(Math.min(at, state.recordings.length - 1))?.focus();
+  items().at(Math.min(at, state.recordings.length - 1))?.focus();
   leave(rows.find(e => e.dataset.id === it.id), tops);
   const back = () => {
     going.delete(it);
     if (was && open === null) open = it.id;
     render(full);
-    if (document.activeElement === document.body) [...$('list').querySelectorAll('.item')].find(b => b.dataset.id === it.id)?.focus();
+    if (document.activeElement === document.body) items().find(b => b.dataset.id === it.id)?.focus();
   };
   toast(t.binned.replace('{name}', () => r.name), [[t.undo, back]], async () => {
     const gone = await api.remove(it.id).catch(() => false);
@@ -153,7 +161,7 @@ function renderList() {
     known = new Set(state.recordings.map(r => r.id));
   }
   // one stop for Tab, the arrows go through the list
-  const all = [...$('list').querySelectorAll('.item')], stop = all.find(b => b === document.activeElement) ?? all.find(b => b.dataset.id === open) ?? all[0];
+  const all = items(), stop = all.find(b => b === document.activeElement) ?? all.find(b => b.dataset.id === open) ?? all[0];
   for (const b of all) { b.setAttribute('aria-current', b.dataset.id === open); b.tabIndex = b === stop ? 0 : -1; }
 }
 $('list').onkeydown = e => {
