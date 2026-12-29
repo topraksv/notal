@@ -22,6 +22,9 @@ Eski kayıtlar ve ayarlar olduğu gibi açılır.
 - Bildirim alanı menüsünün içeriği menünün tam genişliğini kullanıyor. Önceden daha dar çiziliyordu.
 - Kenar çubuğundaki uyarı iki satıra kadar yazılıyor. Önceden tek satırda kesiliyordu.
 - Kalan süredeki sayı ile "dk" aynı satırda kalıyor.
+- Canlı yazı açıkken çıkan bir uyarı pencerenin altında kesilmiyor, hata uyarıların önünde yazıyor.
+- Uyarı dururken bir kayıt açılınca liste yerinde kalıyor. Önceden bir satır aşağı kayıyordu.
+- Seçilen yazı işletim sisteminin mavisi yerine seçili paletin rengiyle boyanıyor.
 
 ### Kayıtlar
 

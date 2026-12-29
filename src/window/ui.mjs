@@ -187,8 +187,15 @@ setInterval(() => {
 
 // ---- one recording ----
 
-function select(id) { if (open === id) return; open = id; render(full); $('detail').scrollTop = 0; restart($('detail')); }
-const restart = e => { e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; };
+function select(id) {
+  if (open === id) return;
+  const list = $('list'), top = list.offsetTop;
+  open = id;
+  render(full);
+  $('detail').scrollTop = 0;
+  const pushed = list.offsetTop - top;
+  if (pushed) { list.scrollTop += pushed; items().find(b => b.dataset.id === id)?.scrollIntoView({ block: 'nearest' }); }
+}
 
 const chosen = () => state.recordings.find(r => r.id === open);
 const texts = page({
@@ -302,6 +309,7 @@ function laterView() {
 // What was just said. The words that may still change are paler.
 let reading = false; // scrolled back: new words do not pull the text away
 $('spoken').onscroll = ({ target: b }) => { reading = b.scrollHeight - b.scrollTop - b.clientHeight > 30; };
+new ResizeObserver(() => { if (!reading) $('spoken').scrollTop = $('spoken').scrollHeight; }).observe($('spoken')); // a warning makes the box smaller
 function spokenView(lines) {
   const box = $('spoken');
   if (!lines.length) reading = false;
@@ -372,7 +380,7 @@ function waysView({ settings, linked, outdated }) {
 
 // ---- settings ----
 
-$('now').onclick = () => { open = null; if (state) render(full); };
+$('now').onclick = () => select(null);
 for (const id of SWITCHES) $(id).onchange = e => api.set({ [id]: e.target.checked });
 $('pick').onclick = () => { endToast(); api.pickFolder(); }; // a delete still waiting belongs to the folder of now
 $('open').onclick = api.openFolder;

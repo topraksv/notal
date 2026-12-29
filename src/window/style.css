@@ -55,6 +55,7 @@ button, input { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; padding: 0; }
 :is(.record, #add):disabled { opacity: .45; cursor: default; }
 :focus-visible { outline: var(--border-width-selected) solid var(--focus); outline-offset: 2px; }
+::selection { background: var(--primary); color: var(--on-primary); }
 svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 ::-webkit-scrollbar { width: 12px; }
 ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 6px; background: var(--surface-strong) content-box; }
@@ -119,14 +120,21 @@ aside h2 {
   font: 600 var(--type-small-font-size) 'Segoe UI Variable Text', 'Segoe UI', sans-serif; letter-spacing: 0; color: var(--text-secondary);
   padding: 16px 10px 6px;
 }
-#list { position: relative; flex: 1; overflow: hidden auto; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 2px; margin: -2px -6px 0; padding: 2px 6px 0; }
+/* The bar stands in the pane's own padding, so a row ends where the boxes do. A ring around the row would be cut there: it goes inside. */
+#list {
+  position: relative; flex: 1; overflow: hidden auto; scrollbar-gutter: stable; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start;
+  gap: 2px; margin: -2px -10px 0 0; padding-top: 2px; scroll-padding-top: 2px;
+}
+#list::-webkit-scrollbar { width: 10px; }
+#list::-webkit-scrollbar-thumb { border-width: 3px 2px; }
+#list .item:focus-visible { outline-offset: -2px; }
 #list .foot { padding-inline: 11px; }
 aside footer { display: flex; justify-content: space-between; padding: 8px 0 0; }
 .item {
   width: 100%; text-align: left; padding: 7px 11px 8px; border-radius: var(--radius-md); app-region: no-drag;
   transition: background var(--hover), transform var(--press), translate var(--motion-hover-lift-duration) var(--motion-hover-lift-ease); min-width: 0;
 }
-.item:hover { background: var(--surface-alt); }
+.item:hover, :where(.slot:hover) > .item { background: var(--surface-alt); }
 /* A row that rises must not slip away from the pointer at its lower edge: a recording's slot stays there, the state row has no slot and keeps a strip. */
 @container style(--k-still: 0) {
   @media (hover: hover) and (pointer: fine) {
@@ -157,7 +165,7 @@ aside footer { display: flex; justify-content: space-between; padding: 8px 0 0; 
 .slot:is(:hover, :focus-within) .item { padding-right: 42px; }
 @keyframes arrive { from { opacity: 0; transform: translateY(-8px); } }
 .slot[data-leaving] {
-  --k-rise: 0px; --k-grow: var(--hold-button-leave-scale); position: absolute; inset-inline: 6px;
+  --k-rise: 0px; --k-grow: var(--hold-button-leave-scale); position: absolute; inset-inline: 0;
   animation: k-leave var(--motion-standard) var(--motion-web-ease) forwards;
 }
 .slot.slid { animation: slide var(--enter); }
@@ -195,6 +203,11 @@ main { min-width: 0; height: 100%; overflow: hidden; }
   font-size: var(--type-body-font-size); line-height: 22px; overflow: hidden auto; mask: linear-gradient(transparent, #000 34px);
 }
 #home:has(.spoken:not([hidden])) .live { grid-template-rows: 88px 50px; }
+/* the start page with the live words and a warning of two lines is 769 high: the words give way while one stands */
+@media (max-height: 768px) {
+  #home:has(#tips > :not([hidden])) .spoken { height: 84px; }
+  #tips { margin-bottom: -10px; }
+}
 @media (max-height: 600px) {
   .spoken { height: 84px; }
   #home:has(.spoken:not([hidden])) .live { grid-template-rows: 0px 50px; }
@@ -473,7 +486,7 @@ dialog.small { width: min(460px, 92vw); padding: 20px; }
 dialog h2 { font-size: var(--type-section-title-font-size); line-height: var(--type-section-title-line-height); }
 dialog.small h2 { padding: 0 4px 14px; }
 dialog header { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px 12px 24px; }
-.scroll { overflow: hidden auto; padding: 0 20px 22px; }
+.scroll { overflow: hidden auto; scrollbar-gutter: stable; padding: 0 8px 22px 20px; }
 dialog h3 { font: 600 var(--type-label-font-size) 'Segoe UI Variable Text', 'Segoe UI', sans-serif; letter-spacing: 0; padding: 14px 4px 7px; }
 .group { background: var(--card); border-radius: var(--radius-lg); box-shadow: inset 0 0 0 .5px var(--border); }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 44px; padding: 7px 14px; }

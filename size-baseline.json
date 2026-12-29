@@ -1,6 +1,6 @@
 {
-  "src": 359224,
-  "srcLines": 7275,
+  "src": 359407,
+  "srcLines": 7291,
   "tests": 70615,
   "testsLines": 1316,
   "raised": [
@@ -43,6 +43,14 @@
       "tests": 70615,
       "testsLines": 1316,
       "reason": "Kalite Ayarlar'da da seçiliyor, silme Ctrl+Z ile geri alınıyor, silmeden sonra kıpırdamayan farenin ikinci tıklaması komşu kaydı silmiyor"
+    },
+    {
+      "on": "2026-12-29",
+      "src": 359407,
+      "srcLines": 7291,
+      "tests": 70615,
+      "testsLines": 1316,
+      "reason": "Yeniden tasarım: son yerleşim okumasının bulguları"
     }
   ]
 }
