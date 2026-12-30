@@ -25,6 +25,7 @@ Notal artık Mac'te de çalışıyor ve işareti yeniden çizildi.
 ### Kayıt ve paylaşma
 
 - "Kopyala" ve "Notları paylaş" metni yeniden panoya koyuyor. Önceden panoya hiçbir şey gelmiyordu.
+- Bazı yeni AMD ve Intel işlemcilerde transcript ilk cümleleri tekrar yazıyordu, artık yazmıyor.
 - Yalnızca özet modeli eksikse transcript ve canlı yazı yine çalışıyor, Notal eksik olanı söylüyor.
 
 ### Görünüm

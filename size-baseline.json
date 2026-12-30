@@ -1,6 +1,6 @@
 {
-  "src": 376684,
-  "srcLines": 7466,
+  "src": 376993,
+  "srcLines": 7469,
   "tests": 78635,
   "testsLines": 1448,
   "raised": [
@@ -83,6 +83,14 @@
       "tests": 78635,
       "testsLines": 1448,
       "reason": "Model denemesi işlemciyi de yazar"
+    },
+    {
+      "on": "2026-12-30",
+      "src": 376993,
+      "srcLines": 7469,
+      "tests": 78635,
+      "testsLines": 1448,
+      "reason": "Transcript, yeni işlemcilerde de tam duyarlıkla yazılır"
     }
   ]
 }

@@ -36,17 +36,21 @@ function offers(xml, wanted) {
     .replace(/<edge from-layer="(\d+)" from-port="\d+" to-layer="(\d+)" to-port="\d+" ?\/>/g, (m, a, b) => (keep.has(a) && keep.has(b) ? m : ''));
 }
 
+// New processors of Intel and AMD count with half the digits (bf16) unless told not to. The decoder then loses its place in the sound and writes the first
+// sentences again. On an ARM processor the default (f16) wrote every sentence once (Apple M4).
+const EXACT = process.arch === 'arm64' ? {} : { INFERENCE_PRECISION_HINT: 'f32' };
+
 export async function openWhisper(dir, { cache, device = hasGraphics() ? 'GPU' : 'CPU' } = {}) {
   const json = f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')),
     settings = json('generation_config.json'),
     spelled = json('tokenizer.json'),
     tokenizer = new Tokenizer(spelled, json('tokenizer_config.json'));
-  const listener = (await load(path.join(dir, 'openvino_encoder_model.xml'), { device, cache })).createInferRequest();
+  const listener = (await load(path.join(dir, 'openvino_encoder_model.xml'), { device, cache, ...(device === 'CPU' && EXACT) })).createInferRequest();
   const HEADS = settings.alignment_heads; // the attention that follows the sound: [layer, head]
   const LAYERS = new Set(HEADS.map(h => h[0])),
     description = fs.readFileSync(path.join(dir, 'openvino_decoder_model.xml'), 'utf8'),
     weights = fs.readFileSync(path.join(dir, 'openvino_decoder_model.bin'));
-  const part = change => load({ description: Buffer.from(change(description, LAYERS)), weights }),
+  const part = change => load({ description: Buffer.from(change(description, LAYERS)), weights }, EXACT),
     decoder = await part(asks),
     offered = (await part(offers)).createInferRequest();
   const never = new Uint8Array(VOCAB);
