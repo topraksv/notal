@@ -1,6 +1,7 @@
 node_modules/
-models/
+/models/
 *.lnk
+/Notal.app/
 
 # How this repository is worked on, rather than what it builds: the private mirror carries these.
 /.claude/

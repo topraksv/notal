@@ -1,6 +1,6 @@
 // Main process: watches for meetings, asks, tells the window to record, writes the files, then hands them to the after-meeting jobs.
 import {
-  app, BrowserWindow, clipboard, desktopCapturer, dialog, ipcMain, nativeTheme, powerMonitor, powerSaveBlocker, screen, session, shell,
+  app, BrowserWindow, clipboard, ClipboardItem, desktopCapturer, dialog, ipcMain, Menu, nativeTheme, powerMonitor, powerSaveBlocker, screen, session, shell, systemPreferences,
 } from 'electron';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -9,13 +9,13 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { teamsMeeting } from '../meeting/teams.mjs';
 import { APPS, MeetingTracker, bestWindow, calendarName, meetingName, meetingOpen, windowScore } from '../meeting/tracker.mjs';
-import { todaysCalendar, watchMeetings } from '../meeting/watcher.mjs';
+import { MAC, todaysCalendar, watchMeetings } from '../meeting/watcher.mjs';
 import { watchZoomChat } from '../meeting/zoom.mjs';
 import { NAME } from '../shared/brand/logo.mjs';
 import { box, perHour, videoBitrate } from '../shared/quality.mjs';
 import { strings } from '../shared/strings.mjs';
 import { prepare, prepared, startEngine } from '../transcribe/engine.mjs';
-import { CAPTIONS, missing } from '../transcribe/models.mjs';
+import { CAPTIONS, SUMMARY, missing } from '../transcribe/models.mjs';
 import { silence } from '../transcribe/patience.mjs';
 import { findClaude, isLinked, isOutdated, launch, makeExtension, requestLink, takeAll, watchFolder } from './claude.mjs';
 import { watchDisk } from './disk.mjs';
@@ -28,6 +28,7 @@ import {
   writeInfo,
 } from './library.mjs';
 import { goLive, headset, spoken } from './live.mjs';
+import { handOver } from './mac.mjs';
 import { change, draftOf, flush, forget, keepMessages, load as readRecord, undo, view, writeTexts } from './record.mjs';
 import { cleanSettings, loadSettings, saveSettings } from './settings.mjs';
 import { keptSound } from './sound.mjs';
@@ -36,7 +37,7 @@ import { makeTray } from './tray.mjs';
 const WINDOW = path.join(import.meta.dirname, '../window'), BRAND = path.join(import.meta.dirname, '../shared/brand');
 // compared as paths: Node and Chromium write some characters differently in a URL
 const ourPage = url => { try { return path.dirname(fileURLToPath(url)) === WINDOW; } catch { return false; } };
-const HIDDEN = '--hidden'; // started with Windows
+const HIDDEN = '--hidden'; // started with Windows; a Mac tells it another way
 const TEST = Boolean(process.env.RECORDING_APP_TEST); // nothing outside the app is opened or changed
 
 app.setName(NAME);
@@ -56,7 +57,7 @@ let asking = null;                    // { app } while the question is open
 const asked = new Set();              // meetings already asked about; one question per meeting
 let rec = null;                       // running recording
 let grant = null;                     // what the next getDisplayMedia call returns
-let last = null, notice = null, quitting = false, opening = !process.argv.includes(HIDDEN); // the logo is drawn once, when the user starts the app
+let last = null, notice = null, quitting = false, opening = false; // the logo is drawn once, when the user starts the app
 let voices = [], voicesFile;            // people known by voice
 let micOn = false;                      // microphone of the running recording
 let battery = { level: 1, charging: true }, asleep = null; // asleep: the recording that ended because the computer went to sleep
@@ -202,8 +203,8 @@ function createMain() {
     width: Math.min(1080, room.width), height: Math.min(720, room.height), minWidth: 720, minHeight: 440, title: NAME, icon: path.join(BRAND, 'notal.ico'),
     backgroundColor: BACKGROUND[nativeTheme.shouldUseDarkColors ? 'dark' : 'light'], backgroundMaterial: 'none', titleBarStyle: 'hidden', titleBarOverlay: overlay(),
   });
-  if (!process.argv.includes(HIDDEN)) main.once('ready-to-show', () => main.show());
-  nativeTheme.on('updated', () => main.setTitleBarOverlay(overlay()));
+  if (opening) main.once('ready-to-show', () => main.show());
+  if (!MAC) nativeTheme.on('updated', () => main.setTitleBarOverlay(overlay())); // a Mac draws its buttons itself
   // nothing is drawn for a window nobody sees
   for (const event of ['show', 'restore', 'focus', 'hide', 'minimize'])
     main.on(event, () => main.webContents.send('visible', main.isVisible() && !main.isMinimized()));
@@ -246,6 +247,7 @@ async function openAsk(appId) {
     alwaysOnTop: true, title: NAME, icon: path.join(BRAND, 'notal.ico'),
   });
   prompt.setAlwaysOnTop(true, 'screen-saver'); // above a full-screen meeting
+  if (MAC) prompt.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   prompt.on('closed', () => { prompt = null; asking = null; pushState(); });
   prompt.webContents.once('did-finish-load', async () => {
     prompt.webContents.send('ask', { app: APPS[appId] ?? null, name, sources, ...worn() });
@@ -302,12 +304,12 @@ function startRecording({ app: appId, name, edited, source }) {
     return pushState();
   }
   // read while it is on the screen: Zoom keeps no chat of its own
-  if (appId === 'zoom') rec.chat = watchZoomChat({ me: t().me, note, documents: app.getPath('documents') });
+  if (appId === 'zoom' && !MAC) rec.chat = watchZoomChat({ me: t().me, note, documents: app.getPath('documents') });
   if (rec.sound) {
     const mine = rec, { sound, dir } = rec, hint = headset(), { pcm, language } = jobs.hearing(dir), screen = spoken(),
       show = () => { if (rec === mine) main.webContents.send('spoken', screen.lines()); };
     // The captions know Turkish only, and nobody needs them while the window is away.
-    if (language === 'tr' && !missing().length) rec.captions = goLive({
+    if (language === 'tr' && !missing(CAPTIONS).length) rec.captions = goLive({
       samples: () => Math.floor(sound.bytesWritten / 4), log: note,
       wanted: () => (battery.charging || battery.level > 0.25) && main.isVisible() && !main.isMinimized(),
       start: options => startEngine('captions', { pcm }, { ...options, onLog: note }),
@@ -328,6 +330,7 @@ function startRecording({ app: appId, name, edited, source }) {
   });
   if (appId && !edited) todaysCalendar().then(list => { calendar = list; });
   last = notice = null;
+  if (!maySee()) tell(t().errScreen);
   micOn = settings.mic;
   note(`record ${appId} source=${source === 'auto' ? 'auto' : 'chosen'}`);
   watcher.keepTimer(true);
@@ -341,8 +344,8 @@ function startRecording({ app: appId, name, edited, source }) {
   pushState();
 }
 
-// A meeting window too small for the chosen quality is maximized once.
-const grows = w => Boolean(settings.enlarge && w && !w.min && w.h < box(settings.quality, display()).height * 0.92 && meetingOpen([w], rec.app));
+// A meeting window too small for the chosen quality is maximized once. A Mac lets no app do that to another.
+const grows = w => Boolean(!MAC && settings.enlarge && w && !w.min && w.h < box(settings.quality, display()).height * 0.92 && meetingOpen([w], rec.app));
 
 function stopRecording() {
   if (!rec || rec.stopping) return;
@@ -416,7 +419,7 @@ async function finish(error) {
     note(`recording: ${error}`);
     notice = t().errRecord;
     if (!quitting) main.show();
-  } else if (![t().diskFull, t().errDetector, t().errModels].includes(notice)) notice = null;
+  } else if (![t().diskFull, t().errDetector, t().errModels, t().errSummary].includes(notice)) notice = null;
   pushState();
   if (quitting) return app.quit();
   const next = active.find(a => tracker.isLive(a) && !asked.has(a)); // a second meeting began during this one
@@ -468,8 +471,12 @@ function wake() {
   }, 3000);
 }
 
+// A Mac asks the user whether notal may record the screen; until then there is no screen and no window to record.
+const maySee = () => !MAC || systemPreferences.getMediaAccessStatus('screen') === 'granted';
+
 async function lineUp(kind, screens) {
-  if (kind === 'sound') return { video: screens[0], audio: 'loopback' };
+  if (!maySee()) return null;
+  if (kind === 'sound') return screens[0] ? { video: screens[0], audio: 'loopback' } : null;
   if (rec.app && rec.source.startsWith('window:') && !windows.some(w => rec.source === `window:${w.hwnd}:0`)) rec.source = 'auto'; // the chosen window is gone
   // closed: go on with the screen
   if (rec.source.startsWith('window:') && !rec.app && !(await list('window')).some(s => s.id === rec.source)) {
@@ -487,7 +494,7 @@ async function lineUp(kind, screens) {
 const started = Date.now();
 let building = null, built = false;
 function buildModels() {
-  const idle = !rec && !liveApp() && !asking && !jobs.now, room = os.freemem() / 2 ** 30;
+  const idle = !rec && !liveApp() && !asking && !jobs.now, room = process.availableMemory() / 2 ** 30;
   if (building) { // the building itself takes memory: only a real shortage ends it, and then for good
     if (idle && room > 1) return;
     if (idle) { built = true; note('models: short of memory'); }
@@ -585,6 +592,7 @@ async function resume() {
 let startBlocked = false; // Windows itself can forbid it, in the task manager
 function applyAutoStart(asked) {
   if (TEST) return;
+  if (MAC) return asked && app.setLoginItemSettings({ openAtLogin: settings.autoStart });
   const entry = { path: process.execPath, args: [app.getAppPath(), HIDDEN] };
   const blocked = () => settings.autoStart && app.getLoginItemSettings(entry).launchItems?.some(i => i.name === NAME && !i.enabled) === true;
   startBlocked = blocked();
@@ -634,6 +642,7 @@ const onRecording = (channel, fn) => ipcMain.handle(channel, from(() => main, ({
   return dir ? fn(dir, rest) : null;
 }));
 const seen = dir => ({ ...view(dir), known: names() });
+const copy = ({ text, html }) => clipboard.write([new ClipboardItem({ 'text/plain': String(text), ...(html ? { 'text/html': String(html) } : {}) })]);
 
 function wire() {
   onMain('ready', () => { isReady(); pushState(); opening = false; });
@@ -650,7 +659,7 @@ function wire() {
   });
   onMain('folder:open', openFolder);
   onMain('show', withRecording(dir => shell.showItemInFolder(fileOf(dir, has(dir, 'video') ? 'video' : 'transcript'))));
-  onMain('copy', ({ text, html }) => clipboard.write({ text: String(text), ...(html ? { html: String(html) } : {}) }));
+  onMain('copy', copy);
   onMain('retry', withRecording(dir => { writeInfo(dir, { error: null, tries: 0 }); jobs.add(dir); pushState(); }));
   ipcMain.handle('texts', from(() => main, withRecording(seen)));
   // The user's hand: corrections of the transcript and of the summary, each of which can be taken back.
@@ -706,10 +715,10 @@ function wire() {
     return gone;
   });
   // A message to send by hand: the text is on the clipboard, the program it goes to opens. Nothing is sent from here.
-  onRecording('draft', (dir, { owner, to }) => {
+  onRecording('draft', async (dir, { owner, to }) => {
     const d = draftOf(dir, settings.lang, owner ? String(owner) : null, to === 'copy');
     if (!d) return false;
-    clipboard.write({ text: d.text, html: d.html });
+    await copy(d);
     if (['mail', 'teams'].includes(to) && !TEST)
       shell.openExternal(to === 'teams' ? 'msteams:' : `mailto:?subject=${encodeURIComponent(d.subject)}`).catch(() => {});
     return true;
@@ -765,7 +774,7 @@ function wire() {
   // the window shows the silence itself, for as long as it lasts
   onMain('rec:warn', kind => {
     if (!rec) return;
-    if (kind !== 'silent') return tell({ mic: t().errMic, system: t().errSystem }[kind] ?? t().errRecord);
+    if (kind !== 'silent') return tell({ mic: t().errMic, system: maySee() ? t().errSystem : t().errScreen }[kind] ?? t().errRecord);
     aside(t().silent);
   });
   ipcMain.handle('rec:source', from(() => main, async kind => {
@@ -788,14 +797,16 @@ function wire() {
   // Recordings stay on this computer: the app has no reason to reach the network, so nothing in it can.
   session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (_, cb) => cb({ cancel: true }));
   const allowed = (wc, permission) => wc === main?.webContents && ['media', 'display-capture', 'fullscreen'].includes(permission);
-  session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(allowed(wc, permission)));
+  session.defaultSession.setPermissionRequestHandler(async (wc, permission, cb) => {
+    cb(allowed(wc, permission) && (!MAC || permission !== 'media' || await systemPreferences.askForMediaAccess('microphone')));
+  });
   session.defaultSession.setPermissionCheckHandler(allowed);
   app.on('web-contents-created', (_, wc) => { wc.on('will-navigate', e => e.preventDefault()); wc.setWindowOpenHandler(() => ({ action: 'deny' })); });
 }
 
-if (!app.requestSingleInstanceLock()) app.quit();
+if (!TEST && handOver() || !app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', () => { if (main) showMain(); });
+  for (const event of ['second-instance', 'activate']) app.on(event, () => { if (main) showMain(); }); // activate: its icon in the Dock of a Mac
   app.on('window-all-closed', () => {});
   app.on('before-quit', e => { if (rec) { e.preventDefault(); quitting = true; stopRecording(); } else { quitting = true; jobs?.quit(); } });
   app.on('will-quit', () => { flush(); watcher?.stop(); rec?.captions?.cancel(); });
@@ -805,10 +816,13 @@ else {
     voicesFile = path.join(app.getPath('userData'), 'sesler.json');
     voices = loadVoices(voicesFile);
     settings = loadSettings(settingsFile, { folder: path.join(app.getPath('videos'), 'Toplantı Kayıtları') });
+    // without its model, the largest one, everything else still works
+    const summarizes = !missing(SUMMARY).length;
     jobs = new Jobs({
-      settings: () => settings, busy: () => Boolean(rec), calm: () => Boolean(liveApp()), voices: () => voices, first: () => !prepared(),
+      settings: () => ({ ...settings, summary: settings.summary && summarizes }), busy: () => Boolean(rec), calm: () => Boolean(liveApp()), voices: () => voices, first: () => !prepared(),
       names: () => ({ me: t().me, others: t().others, speaker: t().speaker, room: t().inRoom }),
       engine: startEngine, sound, log: note,
+      ...(TEST ? { free: () => Infinity } : {}), // GitHub's Mac has 7 GB in all: there the summary may be slow, but it is not refused
       onChange: jobsChanged, onDone: offerClaude, onNamed: named, onLost: () => setTimeout(resume, 2000),
       learn: print => keepVoices(remember(voices, '', print)),
     });
@@ -817,10 +831,14 @@ else {
     });
     applyTheme();
     wire();
+    opening = !process.argv.includes(HIDDEN) && !(MAC && app.getLoginItemSettings().wasOpenedAtLogin);
+    // the usual menu of a Mac can load the window anew, in the middle of a recording
+    if (MAC) Menu.setApplicationMenu(Menu.buildFromTemplate(['appMenu', 'editMenu', 'windowMenu'].map(role => ({ role }))));
     createMain();
     tray.draw();
     applyAutoStart();
-    if (missing().some(f => !f.name.startsWith(CAPTIONS))) { notice = t().errModels; pushState(); }
+    const transcribes = !missing().some(f => ![CAPTIONS, SUMMARY].some(m => f.name.startsWith(m)));
+    if (!transcribes || !summarizes && settings.summary) { notice = transcribes ? t().errSummary : t().errModels; pushState(); }
     watcher = watchMeetings({ onReport, onError: () => { notice = t().errDetector; pushState(); } });
     setInterval(tick, 1000);
     powerMonitor.on('suspend', sleep);

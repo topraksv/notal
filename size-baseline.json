@@ -1,8 +1,8 @@
 {
-  "src": 359548,
-  "srcLines": 7292,
-  "tests": 70615,
-  "testsLines": 1316,
+  "src": 376684,
+  "srcLines": 7466,
+  "tests": 78417,
+  "testsLines": 1446,
   "raised": [
     {
       "on": "2026-12-27",
@@ -59,6 +59,22 @@
       "tests": 70615,
       "testsLines": 1316,
       "reason": "Redesign review: Ctrl+Z after a delete brings the recording back, and the Claude button wakes after a failure"
+    },
+    {
+      "on": "2026-12-30",
+      "src": 365790,
+      "srcLines": 7312,
+      "tests": 70615,
+      "testsLines": 1316,
+      "reason": "Yeni işaret: üç boyun çizimi, açılışta cam, sesle doğan ikinci çubuk çifti"
+    },
+    {
+      "on": "2026-12-30",
+      "src": 376684,
+      "srcLines": 7466,
+      "tests": 78705,
+      "testsLines": 1452,
+      "reason": "Mac: Notal.app, toplantı algılama, izinler, bildirimler ve metinler; iki sistemde gerçek modellerle uçtan uca denetim; Electron 45 panosu"
     }
   ]
 }

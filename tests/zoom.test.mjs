@@ -42,3 +42,8 @@ test('the two PowerShell helpers still start', { skip: process.platform !== 'win
   const windows = run('src/meeting/detector.ps1', '-Once');
   assert.equal(windows.stderr, ''); assert.ok(Array.isArray(JSON.parse(windows.stdout).windows));
 });
+test('the helper for a Mac still starts', { skip: process.platform !== 'darwin' }, () => {
+  const { stdout, stderr, status } = spawnSync('osascript', ['-l', 'JavaScript', 'src/meeting/detector.js', 'once'], { encoding: 'utf8', timeout: 60000 }),
+    { active, windows } = JSON.parse(stdout || '{}');
+  assert.equal(stderr, ''); assert.equal(status, 0); assert.ok(Array.isArray(active) && Array.isArray(windows));
+});

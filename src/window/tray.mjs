@@ -1,12 +1,12 @@
 // The menu at the notification area. The window exists only while it is used; the main process decides where it stands and when it goes.
-import { THEMED, mark } from '../shared/brand/logo.mjs';
+import { THEMED, mark, speak } from '../shared/brand/logo.mjs';
 import { jobText, phaseText, strings } from '../shared/strings.mjs';
 import { along, short } from '../shared/words.mjs';
 import { $, put as write, share, wear } from './dom.mjs';
 
 const { api } = window; let state = null, ticking = null;
-$('mark').innerHTML = mark(THEMED);
-const sides = $('mark').querySelectorAll('.sides rect');
+$('mark').innerHTML = mark({ ...THEMED, size: 40 });
+const sides = $('mark').querySelectorAll('.sides path');
 const put = (id, text) => write($(id), text);
 const bar = () => {
   const { job, lang } = state;
@@ -49,7 +49,7 @@ api.on('menu', s => {
 
 function level(v) {
   $('level').style.transform = `scaleX(${v.toFixed(2)})`;
-  sides.forEach((r, i) => { r.style.transform = v ? `scaleY(${(0.6 + v * 1.5 * (i ? 0.8 : 1)).toFixed(2)})` : ''; });
+  speak(sides, v || null);
 }
 api.on('level', level);
 

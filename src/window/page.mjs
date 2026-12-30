@@ -371,14 +371,14 @@ export function page(app) {
     if (to) { focusLine(to); to.scrollIntoView({ block: 'nearest' }); }
     else if (e.key === 'Enter' || e.key === ' ') jump(box.line.start);
     else if (e.key === 'F2') editSentence(box.querySelector('.s'));
-    else if (e.key.toLowerCase() === 's' && !e.ctrlKey && editable()) sayWho(box.querySelector('.who'), box.line);
+    else if (e.key.toLowerCase() === 's' && !e.ctrlKey && !e.metaKey && editable()) sayWho(box.querySelector('.who'), box.line);
     else return;
     e.preventDefault();
   };
   document.addEventListener('keydown', e => {
     if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z'
       || e.target.isContentEditable || /^(INPUT|TEXTAREA)$/.test(e.target.tagName) || document.querySelector('dialog[open]')) return;
-    const edits = e.ctrlKey && id && data?.undo;
+    const edits = id && data?.undo;
     if (!takeBack(edits)) { if (!edits) return; undo(); }
     e.preventDefault();
   });

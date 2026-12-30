@@ -7,9 +7,17 @@ import { load, tensor } from './runtime.mjs';
 
 const STEP = 0.04, WIDTH = 320; // seconds and numbers per step of the encoder
 const SILENT = Math.log(1e-10); // the filter bank of silence
+// On an ARM processor, Apple's too, the runtime (2026.5.1) gives wrong numbers for these models when a size is left open: the encoder no words at all, the
+// decoder words with holes. So there every size is said. The encoder is built for one length only, the longest a piece can have; such a chip has the time.
+const ARM = process.arch === 'arm64', ONLY = 1000;
+const SIZES = {
+  encoder: { shape: new Map([['x', `[1,${ONLY},80]`], ['x_lens', '[1]']]) },
+  decoder: { shape: new Map([['y', '[1,2]']]), INFERENCE_PRECISION_HINT: 'f32' },
+  joiner: { shape: new Map([['encoder_out', `[1,${WIDTH}]`], ['decoder_out', `[1,${WIDTH}]`]]), INFERENCE_PRECISION_HINT: 'f32' },
+};
 
 export async function openEar(dir, { cache } = {}) {
-  const [encoder, decoder, joiner] = (await Promise.all(['encoder', 'decoder', 'joiner'].map(n => load(path.join(dir, `${n}.onnx`), { threads: 1, cache }))))
+  const [encoder, decoder, joiner] = (await Promise.all(Object.entries(SIZES).map(([n, size]) => load(path.join(dir, `${n}.onnx`), { threads: 1, cache, ...(ARM && size) }))))
     .map(m => m.createInferRequest());
   const pieces = fs.readFileSync(path.join(dir, 'tokens.txt'), 'utf8').trimEnd().split('\n').map(l => l.slice(0, l.lastIndexOf(' ')));
   const said = tensor('i64', [1, 2], BigInt64Array.of(0n, 0n)), moment = tensor('f32', [1, WIDTH], new Float32Array(WIDTH));
@@ -21,12 +29,12 @@ export async function openEar(dir, { cache } = {}) {
     const { frames, data } = captionBank(sound), words = [];
     if (frames < 16) return words;
     // The runtime keeps memory for every length it has seen, so there are only a few: whole seconds, the rest is silence.
-    const long = Math.ceil(frames / 100) * 100, x = inputs[long] ??= tensor('f32', [1, long, 80], new Float32Array(long * 80));
+    const long = ARM ? ONLY : Math.ceil(frames / 100) * 100, x = inputs[long] ??= tensor('f32', [1, long, 80], new Float32Array(long * 80));
     const filled = new Float32Array(long * 80).fill(SILENT);
     filled.set(data);
     x.data = filled;
     const heard = await encoder.inferAsync({ x, x_lens: tensor('i64', [1], BigInt64Array.of(BigInt(frames))) }),
-      steps = Number(heard.encoder_out_lens.data[0]), all = heard.encoder_out.data, last = [-1, 0];
+      steps = Math.min(Number(heard.encoder_out_lens.data[0]), heard.encoder_out.getShape()[1]), all = heard.encoder_out.data, last = [-1, 0];
     let past = after(last);
     for (let t = 0; t < steps; t++) {
       moment.data = all.slice(t * WIDTH, (t + 1) * WIDTH);

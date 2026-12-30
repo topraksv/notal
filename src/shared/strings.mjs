@@ -85,10 +85,13 @@ const tr = {
   startBlocked: 'Windows bunu Görev Yöneticisi’nin Başlangıç uygulamaları sayfasında kapatmış.',
   autoStartNote: 'Notal bilgisayar açılınca bildirim alanında bekler, pencere açmaz.',
   errModels: 'Transcript modelleri eksik. Kurulum tamamlanana kadar transcript çıkmaz.',
+  errSummary: 'Özet modeli eksik. Transcript çıkar, bu bilgisayarda özet yazılmaz.',
   errDetector: 'Toplantı algılama çalışmıyor. Kaydı elle başlatabilirsin.',
   errMic: 'Mikrofon açılamadı, kayıt mikrofonsuz sürüyor. Windows’ta mikrofon izni açıksa düğmeyle yeniden dene.',
   errSystem: 'Bilgisayar sesi alınamadı, kayıt onsuz sürüyor.', errStart: 'Kayıt başlatılamadı. Kayıt klasörüne yazılamıyor, Ayarlar’dan klasörü kontrol et.',
   errRecord: 'Kayıt beklenmedik biçimde durdu. O ana kadarki kısım Kayıtlar’da.', errWindow: 'Seçtiğin pencere kapandı, ekranın tamamı kaydediliyor.',
+  errScreen: 'Mac ekranı kaydetmeye izin vermiyor, görüntü ve bilgisayar sesi alınamıyor. Sistem Ayarları → Gizlilik ve Güvenlik → Ekran ve Sistem Sesi Kaydı’nda Notal’ı aç, sonra Notal’ı kapatıp yeniden başlat.',
+  whyMic: 'Toplantı kaydına senin sesini eklemek için.', whySystem: 'Toplantıda karşı tarafın söylediklerini kaydetmek için.',
 };
 const en = {
   waiting: 'Ready to record', waitingHint: 'Press the button when you join, or in the middle of a meeting. Recording stops by itself when the meeting ends.',
@@ -181,13 +184,35 @@ const en = {
   startBlocked: 'Windows has turned this off on the Startup apps page of Task Manager.',
   autoStartNote: 'Notal waits in the notification area when the computer starts and opens no window.',
   errModels: 'Transcript models are missing. No transcript until setup is complete.',
+  errSummary: 'The summary model is missing. Transcripts are made, but no summary on this computer.',
   errDetector: 'Meeting detection is not working. You can start a recording by hand.',
   errMic: 'Could not open the microphone, so the recording continues without it. If microphone access is on in Windows, try the switch again.',
   errSystem: 'Could not capture computer sound; recording without it.',
   errStart: 'Could not start recording. The recordings folder is not writable, check it in Settings.',
   errRecord: 'The recording stopped unexpectedly. Everything up to that point is in Recordings.',
   errWindow: 'The window you chose was closed; recording the whole screen.',
+  errScreen: 'This Mac does not allow recording the screen, so there is no picture and no computer sound. Turn on Notal in System Settings → Privacy & Security → Screen & System Audio Recording, then quit Notal and start it again.',
+  whyMic: 'To add your own voice to the recording of a meeting.', whySystem: 'To record what the others say in a meeting.',
 };
+// What is called something else on a Mac.
+if (/Mac/.test(globalThis.navigator?.platform)) {
+  Object.assign(tr, {
+    stillHere: 'Notal menü çubuğunda çalışmayı sürdürüyor. Tamamen kapatmak için oradaki simgeye sağ tıklayıp Çıkış’ı seç.',
+    autoStart: 'Mac açılınca arka planda başlat', autoStartNote: 'Notal bilgisayar açılınca menü çubuğunda bekler, pencere açmaz.',
+    keepNote: 'Süresi dolan video Çöp Sepeti’ne taşınır. Transcript ve özet kalır, ama o kayıt yeniden çıkarılamaz.',
+    draftMail: tr.draftMail.replace('Ctrl+V', '⌘V'), draftTeams: tr.draftTeams.replace('Ctrl+V', '⌘V'),
+    errMic: 'Mikrofon açılamadı, kayıt mikrofonsuz sürüyor. Sistem Ayarları → Gizlilik ve Güvenlik → Mikrofon’da Notal açıksa düğmeyle yeniden dene.',
+    errSystem: 'Bilgisayar sesi alınamadı, kayıt onsuz sürüyor. Sistem Ayarları → Gizlilik ve Güvenlik → Ekran ve Sistem Sesi Kaydı’nda Notal açık olmalı.',
+  });
+  Object.assign(en, {
+    stillHere: 'Notal keeps running in the menu bar. To quit, right-click its icon there and choose Quit.',
+    autoStart: 'Start in the background with the Mac', autoStartNote: 'Notal waits in the menu bar when the computer starts and opens no window.',
+    keepNote: 'Videos past this age go to the Trash. Transcript and summary stay, but can no longer be regenerated.',
+    draftMail: en.draftMail.replace('Ctrl+V', '⌘V'), draftTeams: en.draftTeams.replace('Ctrl+V', '⌘V'),
+    errMic: 'Could not open the microphone, so the recording continues without it. If Notal is on in System Settings → Privacy & Security → Microphone, try the switch again.',
+    errSystem: 'Could not capture computer sound; recording without it. Notal has to be on in System Settings → Privacy & Security → Screen & System Audio Recording.',
+  });
+}
 export const strings = lang => (lang === 'en' ? en : tr);
 
 export const phaseText = ({ phase, app }, t) => ({ waiting: t.waiting, live: `${app} ${t.live}`, recording: t.recording, saving: t.saving })[phase];

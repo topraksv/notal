@@ -1,6 +1,5 @@
 // After a meeting: sound to transcript, transcript to summary, sound to a small file. One recording at a time, and nothing heavy while one is being recorded.
 import fs from 'node:fs';
-import os from 'node:os';
 import { setTimeout as wait } from 'node:timers/promises';
 import { along } from '../shared/words.mjs';
 import { ALL, fileOf, has, left, readInfo, readJson, writeInfo, writeJson } from './library.mjs';
@@ -9,7 +8,8 @@ import { forget, load, newNotes, writeTexts } from './record.mjs';
 import { carry, cased, corrected, respell, sameVoices } from './corrections.mjs';
 import { labels } from './known.mjs';
 
-// free memory a model is started with, and below which it is ended before the computer begins to crawl
+// free memory a model is started with, and below which it is ended before the computer begins to crawl. Asked for as available memory everywhere: what a Mac
+// calls free leaves out all it can give back at once, and is hardly ever 3 GB.
 const GB = 2 ** 30, NEED = { transcribe: 3 * GB, second: 2 * GB, summarize: 6 * GB }, FLOOR = GB, PATIENCE = 600;
 
 // Where the bar of a step begins and what it does until the model speaks up for the first time.
@@ -29,7 +29,7 @@ export class Jobs {
   // returns the folder. onLost(): a folder was moved while its job was waiting.
   constructor(o) {
     Object.assign(this, {
-      onNamed: d => d, onDone() {}, learn() {}, log() {}, first: () => false, calm: () => false, free: os.freemem,
+      onNamed: d => d, onDone() {}, learn() {}, log() {}, first: () => false, calm: () => false, free: process.availableMemory,
     }, o, { queue: [], now: null, quitting: false });
   }
 

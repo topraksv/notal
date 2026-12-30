@@ -1,4 +1,4 @@
-import { lockup } from '../shared/brand/logo.mjs';
+import { lockup, speak } from '../shared/brand/logo.mjs';
 import { FPS, KEEP, QUALITIES, box, perHour } from '../shared/quality.mjs';
 import { jobText as textOf, phaseText, strings } from '../shared/strings.mjs';
 import { along, localeOf, short } from '../shared/words.mjs';
@@ -30,13 +30,14 @@ const ground = groundOnPage($('backdrop'), true, () => {
     fps: !visible || !state?.settings.motion || (meeting && !front) ? 0 : !front || busy || open !== null ? 15 : meeting ? 20 : 30,
   };
 });
+$('enlarge').parentElement.hidden = /Mac/.test(navigator.platform); // there no app may size the window of another
 ground.hold(() => {
   const b = $('action').getBoundingClientRect();
   return b.width && !root.classList.contains('opening') ? [b.x + b.width / 2, b.y + b.height / 2, b.width / 2] : null;
 });
 const pace = () => ground.update(true);
 $('brand').innerHTML = lockup();
-const sides = $('brand').querySelectorAll('.sides rect');
+const sides = $('brand').querySelectorAll('.sides path');
 onfocus = onblur = pace;
 // A still ground has to be told that the button moved.
 const moves = new ResizeObserver(pace);
@@ -297,7 +298,7 @@ function render(s) {
   if (open !== null) renderDetail();
   pace();
   if (!before) begin(s);
-  if (!rec) for (const r of sides) r.style.transform = '';
+  if (!rec || !settings.motion) speak(sides);
 }
 
 // The transcript is made after the meeting; what stands on the screen until then is a draft.
@@ -507,7 +508,7 @@ setInterval(() => {
   for (; due > 0; due--) bars.push({ loud: voice, me: l.mic > l.system });
   if (bars.length > 600) bars = bars.slice(-400);
   // the logo speaks along
-  if (visible && state.settings.motion) sides.forEach((r, i) => { r.style.transform = `scaleY(${(0.6 + voice * 1.5 * (i ? 0.8 : 1)).toFixed(2)})`; });
+  if (visible && state.settings.motion) speak(sides, voice);
   if (listening && (told = !told)) api.level(voice);
   if (!showsWave()) return;
   if (!gliding) { gliding = true; requestAnimationFrame(glide); }

@@ -2,6 +2,36 @@
 
 Her sürümde neyin değiştiği, en yeni üstte. Sürüm numarası `package.json` içindeki `version`'dır. 1.0'a kadar yeni yetenekler ortadaki sayıyı, düzeltmeler sondaki sayıyı artırır.
 
+## 0.4.0
+
+Notal artık Mac'te de çalışıyor ve işareti yeniden çizildi.
+
+### Güncelleme
+
+1. Notal bildirim alanından kapatılır.
+2. Proje klasöründe `git pull` çalıştırılır. Bu sürümde paketler ve modeller değişmedi, `npm ci` ve `npm run models` gerekmez.
+3. Notal yeniden açılır. Claude bağlıysa yeniden bağlamak gerekmez.
+
+### Mac
+
+- Toplantı kaydı, canlı yazı, transcript ve ikinci dinleme Mac'te de çalışıyor. Önceden transcript hiç başlamıyordu, canlı yazı boş kalıyordu.
+- Teams ya da Zoom toplantısı başlayınca Notal Mac'te de soruyor, toplantı bitince kayıt kendiliğinden duruyor.
+- İlk açılışta proje klasöründe Notal adlı bir uygulama hazırlanıyor. İzin soruları ve bildirimler artık bu adla geliyor.
+- İzin sorusu cevap beklerken de kayıt başlıyor, görüntü ve bilgisayar sesi cevaptan sonra katılıyor. Ekran izni yoksa Notal nereden açılacağını söylüyor.
+- "Mac açılınca arka planda başlat" ve Claude bağlantısı Mac için de hazır.
+- Pencere kapandıktan sonra Dock'taki simgeye tıklayınca yeniden açılıyor.
+- Teams ve Zoom sohbeti ile takvimdeki toplantı adı Mac'te alınmıyor.
+
+### Kayıt ve paylaşma
+
+- "Kopyala" ve "Notları paylaş" metni yeniden panoya koyuyor. Önceden panoya hiçbir şey gelmiyordu.
+- Yalnızca özet modeli eksikse transcript ve canlı yazı yine çalışıyor, Notal eksik olanı söylüyor.
+
+### Görünüm
+
+- Pencerede, açılışta, kayıt sorusunda, bildirim alanında ve görev çubuğunda yeni işaret var. Yaprağın damarı küçük boylarda da seçiliyor.
+- Kayıt sürerken ses yükselince işaretin iki yanında birer çubuk daha beliriyor.
+
 ## 0.3.0
 
 Üç renk paleti geliyor ve cam yüzeyler istenirse düz çiziliyor. Kayıtlar tek tıkla siliniyor, 6 saniye içinde geri alınabiliyor. Aksiyon tarihleri Notal'ın kendi takviminden seçiliyor.

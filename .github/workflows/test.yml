@@ -5,7 +5,10 @@ on:
 permissions: { contents: read }
 jobs:
   test:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-latest, macos-latest] }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -13,5 +16,4 @@ jobs:
         with: { node-version: 24, cache: npm }
       # neither the models nor the programs of the packages: no test needs them
       - run: npm ci --ignore-scripts
-      - run: npm run lint
-      - run: npm test
+      - run: npm run verify

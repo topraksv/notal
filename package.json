@@ -1,8 +1,8 @@
 {
   "name": "notal",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
-  "description": "Teams ve Zoom toplantısını kaydeden, transcript ve özetini bu bilgisayarda çıkaran masaüstü uygulaması",
+  "description": "Teams ve Zoom toplantısını kaydeden, transcript ve özetini bu bilgisayarda çıkaran Windows ve Mac uygulaması",
   "author": "Ömer Toprak Şavlı",
   "license": "SEE LICENSE IN LICENSE",
   "homepage": "https://github.com/topraksv/notal#readme",
@@ -19,6 +19,7 @@
     "start": "electron .",
     "models": "node tools/models.mjs",
     "test": "node --test",
+    "test:models": "node tests/models/run.mjs",
     "lint": "eslint .",
     "typecheck": "npm run lint",
     "size:ratchet": "node scripts/check-size-ratchet.mjs",

@@ -1,15 +1,13 @@
 // The light model that writes along on the screen while a meeting is recorded. The transcript itself is made after the meeting: a large model next to a
 // running meeting costs pictures, and then the whole screen stutters. This one must never be felt either: it rests when pictures of the recording are lost
 // or nobody can see it, and ends when that happens again or memory is short.
-import os from 'node:os';
-
 const WARMUP = 8000, REST = 60000, GB = 2 ** 30;
 
 // start(options) -> { done, post, stop }. samples(): how much sound is on disk. wanted(): false while nobody looks or the battery is nearly empty. onEnd():
 // it has given up for this recording. every: ms between two looks at the sound. begin, keep: free memory to begin with, and to go on with.
 export function goLive({
   start, samples, wanted = () => true, onState = () => {}, onEnd = () => {}, every = 1500, begin = 3.5 * GB, keep = 3 * GB, now = Date.now,
-  free = os.freemem, log = () => {},
+  free = process.availableMemory, log = () => {},
 }) {
   const born = now();
   let engine = null, failed = false, strained = false, resting = 0, over = false, paused = null;

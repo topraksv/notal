@@ -206,9 +206,10 @@ test('the folder is watched from the first day on, before there is a recording',
   try { const dir = meeting(root); writeJson(dir, 'claude', { overview: 'o', items: [], topics: [] }); await heard; } finally { stop(); }
 });
 
-test('the extension file holds what Claude needs, and the link only names the meeting', { skip: process.platform !== 'win32' }, async () => { // packed and unpacked with Windows' own tar.exe
+test('the extension file holds what Claude needs, and the link only names the meeting', async () => { // packed and unpacked with the system's own tar
   const dir = tmp(), file = await makeExtension(dir, { NOTAL_FOLDER: 'C:\\Kayıtlar', NOTAL_SETTINGS: 'x' }), out = tmp();
-  execFileSync(path.join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-xf', file, '-C', out]);
+  assert.equal(fs.readFileSync(file).toString('latin1', 0, 2), 'PK'); // a zip, whatever its name
+  execFileSync(process.platform === 'win32' ? path.join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar', ['-xf', file, '-C', out]);
   assert.deepEqual(fs.readdirSync(out).sort(), ['found.mjs', 'heard.mjs', 'manifest.json', 'notal.png', 'server.mjs']);
   const r = execFileSync(process.execPath, [path.join(out, 'server.mjs')], { input: '{"jsonrpc":"2.0","id":1,"method":"ping"}\n', encoding: 'utf8' });
   assert.match(r, /"result":\{\}/); // it runs with nothing but its own files
@@ -233,8 +234,8 @@ test('the Claude app is found with the profile the user works with', async () =>
     `"${exe}" --user-data-dir="C:\\a b\\work"`, `"${exe}" "--user-data-dir=C:\\c d"`, `"${exe}" --user-data-dir=C:\\e --x`,
     `"${exe}" --type=gpu-process --user-data-dir="C:\\no"`, `"${exe}"`, 'C:\\x\\claude-code\\claude.exe --user-data-dir=C:\\no', '',
   ]), ['C:\\a b\\work', 'C:\\c d', 'C:\\e', null]);
-  const { LOCALAPPDATA, APPDATA } = process.env;
-  process.env.LOCALAPPDATA = process.env.APPDATA = root; // not the real one of this computer
+  const { LOCALAPPDATA, APPDATA, HOME } = process.env;
+  process.env.LOCALAPPDATA = process.env.APPDATA = process.env.HOME = root; // not the real one of this computer
   assert.equal(isLinked(at), false); put(at, 'something else'); assert.equal(isLinked(at), false);
   const none = { linked: false, outdated: false }, here = { linked: true, outdated: false };
   assert.deepEqual(await findClaude(null, async () => [at]), { at, ...none });
@@ -244,5 +245,5 @@ test('the Claude app is found with the profile the user works with', async () =>
   assert.equal(isLinked(other), true);
   assert.deepEqual(await findClaude(other, async () => [at]), { at: other, ...here });
   assert.deepEqual(await findClaude(null, async () => [at, other]), { at: other, ...here });
-  Object.assign(process.env, { LOCALAPPDATA, APPDATA }); fs.rmSync(root, { recursive: true });
+  Object.assign(process.env, { LOCALAPPDATA, APPDATA, HOME }); fs.rmSync(root, { recursive: true });
 });

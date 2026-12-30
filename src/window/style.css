@@ -111,9 +111,9 @@ aside {
 :is([data-phase=recording], [data-phase=saving]) aside { --tint: color-mix(in srgb, var(--thick) 70%, var(--glass-bar-tint)); }
 .brand { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 8px; margin-bottom: 14px; flex: none; }
 .brand svg { stroke: none; }
-.brand .mark { width: 38px; height: 28px; overflow: visible; }
+.brand .mark { width: 38px; height: 38px; overflow: visible; }
 .brand .word { width: 66px; height: 21px; fill: currentColor; }
-.sides rect { transform-box: fill-box; transform-origin: center; }
+.sides path { transform-box: fill-box; transform-origin: center; }
 .opening .app { visibility: hidden; }
 .brand.opening-logo { position: fixed; z-index: 9; margin: 0; transform-origin: 0 0; pointer-events: none; }
 aside h2 {
@@ -579,12 +579,12 @@ body.tray:is([data-phase=recording], [data-phase=saving]) { --corner: color-mix(
 .menu { padding: 12px 10px 8px; display: grid; gap: 4px; animation: k-enter var(--fade); --k-rise: 8px; --k-grow: 1; transition: opacity var(--fade), translate var(--fade); }
 .gone .menu { opacity: 0; translate: 0 5px; }
 .menu header { display: flex; align-items: center; gap: 10px; padding: 0 6px 6px; }
-.menu header svg { width: 40px; height: 30px; stroke: none; overflow: visible; }
+.menu header svg { width: 40px; height: 40px; margin: -5px 0; stroke: none; overflow: visible; }
 .menu header div { min-width: 0; }
 .menu header b { display: block; font-size: var(--type-body-font-size); line-height: 20px; font-weight: 600; }
 .menu small { display: block; font-size: var(--type-small-font-size); line-height: 16px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu small:empty { display: none; }
-.menu .sides rect { transition: transform var(--motion-feedback) linear; }
+.menu .sides path { transition: transform var(--motion-feedback) linear, opacity var(--motion-feedback) linear; }
 .time { display: flex; align-items: center; gap: 14px; padding: 0 8px 8px; }
 .time #clock { flex: none; line-height: 38px; }
 .level { flex: 1; height: 6px; border-radius: 3px; background: var(--surface-strong); overflow: hidden; }

@@ -90,6 +90,7 @@
   --motion-fade-tail: 50ms;
   --motion-feedback: 120ms;
   --motion-standard: 220ms;
+  --motion-tour: 420ms;
   --motion-toggle: 100ms;
   --motion-tab-indicator: 174ms;
   --motion-sheet-enter: 250ms;

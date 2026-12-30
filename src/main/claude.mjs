@@ -8,7 +8,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { VERSION, cleanFound } from '../claude/found.mjs';
 import { refused } from '../claude/heard.mjs';
-import { POWERSHELL } from '../meeting/watcher.mjs';
+import { MAC, POWERSHELL } from '../meeting/watcher.mjs';
 import { corrected, sideBySide } from './corrections.mjs';
 import { FILES, fileOf, has, inside, listRecordings, readJson, writeInfo, writeJson } from './library.mjs';
 import { change, load, newNotes, writeTexts } from './record.mjs';
@@ -24,7 +24,7 @@ const manifest = env => ({
     { name: 'save_corrections', description: 'Yanlış duyulan cümlelerin doğrusunu Notal’a kaydeder' },
     { name: 'save_notes', description: 'Özeti Notal’a kaydeder' },
   ],
-  compatibility: { platforms: ['win32'] },
+  compatibility: { platforms: ['win32', 'darwin'] },
 });
 
 // The extension as one file to choose in Claude. It carries this computer's paths, so it is made here and not handed around.
@@ -37,8 +37,9 @@ export async function makeExtension(folder, env) {
     fs.writeFileSync(path.join(stage, files[0]), JSON.stringify(manifest(env), null, 2));
     for (const f of parts) fs.copyFileSync(path.join(PARTS, f), path.join(stage, f));
     fs.copyFileSync(ICON, path.join(stage, files.at(-1)));
+    // both systems bring the same tar, which can write a zip
     await promisify(execFile)(
-      path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), ['-a', '-c', '-f', zip, '-C', stage, ...files], { windowsHide: true },
+      MAC ? '/usr/bin/tar' : path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), ['-a', '-c', '-f', zip, '-C', stage, ...files], { windowsHide: true },
     );
     fs.copyFileSync(zip, to);
     return to;
@@ -50,7 +51,7 @@ export async function makeExtension(folder, env) {
 // It can run with several profiles, each with its own account ("--user-data-dir"). A meeting must reach the one the user works with: the one that has the
 // extension, else the one that is open.
 const local = (...p) => path.join(process.env.LOCALAPPDATA ?? '', ...p), alias = () => local('Microsoft', 'WindowsApps', 'claude-desktop.exe');
-const usual = () => [local('Packages', 'Claude_pzs8sxrjxfjjc', 'LocalCache', 'Roaming', 'Claude'), path.join(process.env.APPDATA ?? '', 'Claude')];
+const usual = () => MAC ? [path.join(os.homedir(), 'Library/Application Support/Claude')] : [local('Packages', 'Claude_pzs8sxrjxfjjc', 'LocalCache', 'Roaming', 'Claude'), path.join(process.env.APPDATA ?? '', 'Claude')];
 
 // Which version of the extension is there, or null. at: the folder of a profile, null for the usual one.
 function installed(at) {
@@ -71,6 +72,7 @@ export const profilesIn = lines => [...new Set(lines.filter(l => /\\(WindowsApps
   return m ? m[1] ?? m[2] ?? m[3] : null;
 }))];
 async function open() {
+  if (MAC) return []; // a link reaches whichever Claude is open there, so only the usual profile counts
   const ask = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process -Filter \"Name='Claude.exe' or Name='claude-desktop.exe'\" -Property CommandLine | ForEach-Object { $_.CommandLine }";
   try {
     return profilesIn((await promisify(execFile)(
@@ -87,6 +89,7 @@ export async function findClaude(known = null, running = open) {
 
 // Hands the app a file or a link, as a double click would. False when it is not on this computer.
 export const launch = (at, what) => new Promise(done => {
+  if (MAC) return execFile('/usr/bin/open', ['-b', 'com.anthropic.claudefordesktop', what], e => done(!e));
   const p = spawn(alias(), [...(at ? [`--user-data-dir=${at}`] : []), what], { detached: true, stdio: 'ignore' });
   p.on('error', () => done(false));
   p.on('spawn', () => { p.unref(); done(true); });

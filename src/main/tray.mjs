@@ -1,6 +1,7 @@
 // The icon next to the clock and the menu above it.
-import { Menu, Tray, screen } from 'electron';
+import { Menu, Notification, Tray, screen } from 'electron';
 import path from 'node:path';
+import { MAC } from '../meeting/watcher.mjs';
 import { NAME } from '../shared/brand/logo.mjs';
 
 const WIDTH = 300, GAP = 12;
@@ -10,7 +11,7 @@ const WIDTH = 300, GAP = 12;
 export function makeTray({ page, brand, t, look, state, act, onShown, onBalloon }) {
   const image = name => path.join(brand, `${name}.png`);
   const icon = new Tray(image('tray')).on('click', act.open).on('right-click', open).on('balloon-click', onBalloon);
-  let drawn = null, menu = null, hidden = 0, end = null, fallback = null;
+  let drawn = null, menu = null, hidden = 0, end = null, fallback = null, told = null;
 
   const visible = () => Boolean(menu?.isVisible());
   const show = (open = true) => menu?.webContents.send('menu', { open, ...state() });
@@ -52,7 +53,11 @@ export function makeTray({ page, brand, t, look, state, act, onShown, onBalloon 
     window: () => menu,
     update: () => { if (visible()) show(); },
     level: v => { if (visible()) menu.webContents.send('level', v); },
-    tell: (content, { title = NAME, icon: iconType = 'info' } = {}) => icon.displayBalloon({ title, content, iconType }),
+    tell(content, { title = NAME, icon: iconType = 'info' } = {}) {
+      if (!MAC) return icon.displayBalloon({ title, content, iconType });
+      told = new Notification({ title, body: content }).on('click', onBalloon); // kept: one that is cleared away hears no click
+      told.show();
+    },
     draw() {
       const { phase, app } = look(), key = [phase, app, t().quit].join();
       if (key === drawn) return;

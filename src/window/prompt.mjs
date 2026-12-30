@@ -5,7 +5,7 @@ import { $, wear } from './dom.mjs';
 
 const { api } = window;
 let edited = false;
-$('mark').innerHTML = mark({ ...THEMED, small: true });
+$('mark').innerHTML = mark({ ...THEMED, size: 26 });
 const answer = record => api.answer({ record, edited, name: $('name').value, source: $('source').value ?? '' });
 
 api.on('ask', ({ app, name, sources, ...looks }) => {

@@ -10,7 +10,7 @@
 **Teams ve Zoom toplantılarını kaydeder, kimin ne dediğini yazar,**
 **konuları özetler, istenirse Claude ile düzeltir ve aksiyonları çıkarır.**
 
-*A desktop meeting recorder for Windows. It records Teams and Zoom calls,
+*A desktop meeting recorder for Windows and Mac. It records Teams and Zoom calls,
 writes down who said what and sums up the topics. Speech recognition, speaker
 separation and this summary all run on the user's own computer, in Turkish and
 English. The user's own Claude account can correct the transcript and write the
@@ -20,6 +20,7 @@ decisions and action items.*
 
 [![sürüm](https://img.shields.io/github/package-json/v/topraksv/notal?label=s%C3%BCr%C3%BCm&color=56644F)](CHANGELOG.md)
 [![Windows 11](https://img.shields.io/badge/Windows-11-2A211C)](#kurulum)
+[![macOS](https://img.shields.io/badge/macOS-Apple_silicon-2A211C?logo=apple&logoColor=white)](#mac)
 [![Electron 45](https://img.shields.io/badge/Electron-45-2A211C?logo=electron&logoColor=9FEAF9)](https://www.electronjs.org/)
 [![OpenVINO](https://img.shields.io/badge/OpenVINO-2026-2A211C?logo=intel&logoColor=white)](https://docs.openvino.ai/)
 [![Node 24](https://img.shields.io/badge/Node-24-2A211C?logo=nodedotjs&logoColor=5FA04E)](#kurulum)
@@ -40,7 +41,7 @@ decisions and action items.*
 
 ## Notal ne yapar?
 
-Notal, Windows için bir toplantı kayıt uygulamasıdır. Not alma işini üstlenir, toplantıdakiler konuşmaya odaklanır.
+Notal, Windows ve Mac için bir toplantı kayıt uygulamasıdır. Not alma işini üstlenir, toplantıdakiler konuşmaya odaklanır.
 
 - **Kaydeder.** Teams ya da Zoom toplantısı başlayınca ekranın köşesinde kaydı başlatmayı sorar, toplantı bitince kendiliğinden durur. Görüntü, bilgisayar sesi ve mikrofon tek bir MP4 dosyasında toplanır.
 - **Yazıya döker.** Toplantı sürerken konuşulanlar taslak olarak ekrana gelir, asıl transcript toplantı bitince çıkar. Konuşanlar seslerinden ayrılır, bir kez adlandırılan kişi sonraki toplantılarda tanınır.
@@ -87,15 +88,15 @@ Adı "not al"dan gelir. Hesap, abonelik ya da toplantıya katılan bir bot gerek
 | **Kimin ne dediğini görmek** | **Kayıt → Transcript** | Konuşanın adı, saati ve sözü görünür. Tıklanan satır videoyu o ana götürür |
 | **Kararları ve aksiyonları görmek** | **Kayıt → Özet** | Genel bakış ve konular listelenir. Kararlar, aksiyonlar ve açık konular Claude bağlıysa gelir |
 | **Transcript'i düzelttirmek** | **Kayıt → Transcript → Claude ile düzelt ve özetle** | Değişen cümleler işaretlenir, tek tek ya da topluca geri alınır |
-| **Bir kaydı silmek** | Kayıt listesindeki çöp kutusu | Kayıt listeden hemen çıkar, birkaç saniye **Geri al** denebilir. Sonra klasör Geri Dönüşüm Kutusu'na gider |
+| **Bir kaydı silmek** | Kayıt listesindeki çöp kutusu | Kayıt listeden hemen çıkar, birkaç saniye **Geri al** denebilir. Sonra klasör Geri Dönüşüm Kutusu'na, Mac'te Çöp Sepeti'ne gider |
 | **Ekiple paylaşmak** | **Özet → gönder simgesi** | E-posta ya da Teams mesajı metni hazırlanır, gönderimi kullanıcı yapar |
 | **Eski bir kaydı yazıya dökmek** | **Dosyadan ekle** ya da pencereye bırakma | Video ya da ses dosyası kopyalanır, aslı değişmez |
 | **Yanlış yazılan bir adı düzeltmek** | Kelimeye tıklayıp **Hep böyle yaz** | Düzeltme sonraki toplantılara da uygulanır |
 | **Sık geçen terimleri tanıtmak** | **Ayarlar → Transcript → Özel kelimeler** | Model bu listeyi konuşmayı dinlemeden önce okur |
-| **Hızlı erişim** | Bildirim alanındaki simge | Kaydı başlatma, bitirme, mikrofonu kapatma, son kaydı açma |
+| **Hızlı erişim** | Bildirim alanındaki simge, Mac'te menü çubuğundaki | Kaydı başlatma, bitirme, mikrofonu kapatma, son kaydı açma |
 | **Dosyalara ulaşmak** | Kayıt klasörü | `kayıt.mp4`, `transcript.md`, `özet.md`, yazışma varsa `chat.md` |
 
-Toplantının adı Teams'in yerel kaydından, Outlook takviminden ya da pencere başlığından alınır ve sonradan değiştirilebilir.
+Toplantının adı Teams'in yerel kaydından, Outlook takviminden ya da pencere başlığından alınır ve sonradan değiştirilebilir. Mac'te yalnızca pencere başlığına bakılır.
 
 ---
 
@@ -111,7 +112,7 @@ Toplantılarda çoğu zaman gizli bilgi konuşulur, bu yüzden Notal sesi hiçbi
 | [Zipformer v2, Türkçe](https://huggingface.co/oayk/zipformer-asr-turkish-v2) | Kayıt sürerken taslağı yazar, kayıt bitince sesi ikinci kez dinler | CPU | Apache-2.0 |
 | Gemma 4 E2B (int4) | Genel bakışı ve konuları yazar | GPU | Apache-2.0 |
 
-GPU hızlandırması OpenVINO ile yapılır ve [Intel GPU](https://docs.openvino.ai/2026/openvino-workflow/running-inference/inference-devices-and-modes/gpu-device.html) gerektirir (örnek: Iris Xe, Arc). Intel GPU bulunmayan bilgisayarda bütün modeller CPU'da çalışır, transcript ve özet daha uzun sürer.
+GPU hızlandırması OpenVINO ile yapılır ve [Intel GPU](https://docs.openvino.ai/2026/openvino-workflow/running-inference/inference-devices-and-modes/gpu-device.html) gerektirir (örnek: Iris Xe, Arc). Intel GPU bulunmayan bilgisayarda ve Mac'te bütün modeller CPU'da çalışır, transcript ve özet daha uzun sürer.
 
 - **Görüşmeye yer bırakır.** Kayıt sürerken yalnız en küçük model çalışır, o da CPU'da. Ağır işler toplantı bitince başlar.
 - **Kaldığı yerden sürer.** Her adım diske yazılır. Uygulama kapanırsa yarım kalan iş bir sonraki açılışta devam eder.
@@ -128,7 +129,7 @@ Süreler donanıma göre değişir. Aşağıdaki değerler şu örnek bilgisayar
 | Sesi ikinci kez dinleme | 12 dakikalık seste 43 saniye |
 | Yazıya dökerken bellek kullanımı | Yaklaşık 2,3 GB |
 
-Intel GPU bulunmayan ya da 16 GB RAM'li bir bilgisayarda henüz ölçüm yapılmadı.
+Intel GPU bulunmayan ya da 16 GB RAM'li bir Windows bilgisayarında henüz ölçüm yapılmadı. Mac'te (Apple M4, 16 GB) yalnızca bir dakikalık kurgu bir konuşma denendi: modellerin açılması ve ikinci dinleme dahil 84 saniye sürdü, bütün kelimeler doğru çıktı. Bu ses bilgisayarda üretildi, gerçek bir toplantı daha zordur. İki kişinin okuduğu 35 saniyelik bir kayıtta özet dahil bütün işler 4 dakika sürdü.
 
 ### Doğruluk
 
@@ -203,15 +204,15 @@ Toplantı kaydetme ve metni başka bir servisle paylaşma kuralları şirkete g�
 
 | Gereksinim | |
 |---|---|
-| İşletim sistemi | Windows 11 |
+| İşletim sistemi | Windows 11 ya da macOS (Apple işlemcili bir Mac'te denendi) |
 | Node.js | 24 ya da üstü |
 | RAM | 16 GB ve üstü önerilir. Yazıya dökme 3 GB, yerel özet 6 GB boş bellek ister |
 | GPU | İsteğe bağlı. Intel GPU varsa modeller onunla hızlanır (örnek: Iris Xe) |
 | Disk | Modeller için 5 GB, GPU için derlenen kopyalar için 2 GB |
 
-Notal'ı çalıştırmak için geliştiricinin yazılı izni gerekir, koşullar [Lisans](#lisans--license) bölümündedir.
+Notal'ı çalıştırmak için geliştiricinin yazılı izni gerekir, koşullar [Lisans](#lisans--license) bölümündedir. Komutlar Windows'ta ve Mac'te aynıdır.
 
-```powershell
+```sh
 git clone https://github.com/topraksv/notal.git
 cd notal
 npm ci
@@ -221,43 +222,69 @@ npm start
 
 Electron ilk `npm start` ile iner, bu yüzden ilk açılış daha uzun sürer. Yarıda kesilen model indirmesi aynı komutla kaldığı yerden sürer. Modeller her bilgisayarda GPU için bir kez derlenir, uygulama bunu ilk açılıştan sonra boştayken kendisi yapar.
 
-Toplantı algılama ve Zoom sohbeti PowerShell betikleriyle çalışır. Betik çalıştırmanın kapalı olduğu bilgisayarlarda bu iki özellik devre dışı kalır ve kayıt elle başlatılır. Notal bu ayarı aşmaya çalışmaz.
+Windows'ta toplantı algılama ve Zoom sohbeti PowerShell betikleriyle çalışır. Betik çalıştırmanın kapalı olduğu bilgisayarlarda bu iki özellik devre dışı kalır ve kayıt elle başlatılır. Notal bu ayarı aşmaya çalışmaz.
+
+### Mac
+
+İlk `npm start` proje klasöründe **Notal** adlı bir uygulama hazırlar ve onu açar. Sonraki açılışlarda bu uygulamaya çift tıklamak yeter. Diskte ek yer tutmaz.
+
+macOS her izni ilk kullanımda bir kez sorar. Bu yüzden ilk toplantıdan önce kısa bir deneme kaydı başlatılmalıdır:
+
+1. **Ekran ve Sistem Sesi Kaydı:** görüntü ve toplantı pencerelerinin adları için. Sistem Ayarları → Gizlilik ve Güvenlik bölümünde Notal açılır, ardından Notal kapatılıp yeniden başlatılır.
+2. **Mikrofon** ve **bilgisayar sesi:** iki soruya da izin verilir. Cevap gecikirse kayıt yine başlar: o ana kadar yalnızca mikrofon kaydedilir, görüntü ve bilgisayar sesi cevaptan sonra katılır.
+3. **Bildirimler:** özetin hazır olduğunu ve kayıttaki sorunları haber vermek için.
+4. **İndirilenler klasörü:** yalnız Claude bağlanırken, uzantı dosyasını oraya koymak için.
+
+`npm ci` Electron'un yeni bir sürümünü getirirse uygulama yeniden hazırlanır ve macOS izinleri bir kez daha sorar.
+
+| | Windows | Mac |
+|---|---|---|
+| Kayıt, transcript, özet, düzeltme, paylaşma, Claude bağlantısı | var | var |
+| Teams ve Zoom toplantısını kendiliğinden görme | var | var |
+| Toplantının adı | Teams'in kaydı, Outlook takvimi ya da pencere başlığı | Pencere başlığı |
+| Teams ve Zoom sohbetini kaydın yanına ekleme | var | yok, macOS bunlar için ayrı izinler ister |
+| Toplantı penceresini kayıtta büyütme | var | yok, pencere elle büyütülür |
+| Modellerin çalıştığı birim | Intel GPU varsa GPU | CPU |
+
+Mac'te toplantı algılama Zoom'un yerine geçen bir deneme uygulamasıyla sınandı, gerçek bir Teams ya da Zoom görüşmesinde henüz denenmedi.
 
 ### Güncelleme
 
-Notal bildirim alanından kapatılır, ardından proje klasöründe şu komutlar çalıştırılır:
+Notal bildirim alanından (Mac'te menü çubuğundan) kapatılır, ardından proje klasöründe şu komutlar çalıştırılır:
 
-```powershell
+```sh
 git pull
 npm ci
 npm run models
+npm start
 ```
 
 `npm run models` yalnızca değişen dosyaları indirir. Kayıtlar ve ayarlar başka klasörlerde durur, güncelleme onları değiştirmez.
 
 ### Geliştirme
 
-```powershell
+```sh
 npm test
 npm run lint
 npm run models -- --check
+npm run test:models
 ```
 
-Üçüncü komut model dosyalarını SHA-256 özetleriyle karşılaştırır. İlk ikisi GitHub'a gönderilen her değişiklikte de çalışır.
+İlk ikisi GitHub'a gönderilen her değişiklikte Windows'ta ve Mac'te çalışır. Üçüncü komut model dosyalarını SHA-256 özetleriyle karşılaştırır. Dördüncüsü uygulamayı gerçek modellerle açar, iki kişinin okuduğu kısa bir kaydı ekler ve çıkan transcript ile özeti denetler. GitHub'da elle başlatılan `models` iş akışı bunu iki sistemde de yapar.
 
 | Yer | Sorumluluk |
 |---|---|
-| `src/main/` | Ana süreç. `main.mjs` toplantıyı görünce sorar, kaydı başlatıp bitirir. `live.mjs` taslağı, `jobs.mjs` toplantı sonrası işleri yürütür. `library.mjs` kayıt klasörlerini, `record.mjs` ile `corrections.mjs` düzeltmeleri tutar |
+| `src/main/` | Ana süreç. `main.mjs` toplantıyı görünce sorar, kaydı başlatıp bitirir. `live.mjs` taslağı, `jobs.mjs` toplantı sonrası işleri yürütür. `library.mjs` kayıt klasörlerini, `record.mjs` ile `corrections.mjs` düzeltmeleri tutar. `mac.mjs` Mac'teki uygulamayı hazırlar |
 | `src/window/` | Pencereler. `recorder.mjs` ve `encoder-worker.mjs` görüntü ile sesi MP4'e yazar, `page.mjs` kaydın sayfasını, `calendar.mjs` tarih seçiciyi, `glass.mjs` camı çizer. Arka plan ve ortak parçalar `src/kit/ui/` altındadır |
 | `src/shared/` | Ana sürecin ve pencerelerin ortak kullandıkları: metinler, kalite seçenekleri, logo |
 | `src/transcribe/` | Modeller ve ayrı süreçleri. `transcribe.mjs` sesi pencerelere bölüp yazdırır, `people.mjs` konuşanları ayırır, `phrases.mjs` ikisini cümlelere dönüştürür, `notes.mjs` ile `gemma.mjs` özeti çıkarır |
-| `src/meeting/` | Teams ve Zoom'dan okunanlar. `tracker.mjs` ile `detector.ps1` süren toplantıyı ve penceresini bulur, `teams.mjs` sohbeti yerel cache'ten, `zoom.mjs` açık panelden alır |
+| `src/meeting/` | Teams ve Zoom'dan okunanlar. `tracker.mjs` ile `detector.ps1` (Mac'te `detector.js`) süren toplantıyı ve penceresini bulur, `teams.mjs` sohbeti yerel cache'ten, `zoom.mjs` açık panelden alır |
 | `src/claude/` | Claude masaüstü uygulamasına verilen uzantı. `heard.mjs` bir düzeltmenin sese uyup uymadığını denetler |
 | `tools/` | Model indirme, logo ve ikon üretimi |
 
-Bir toplantı kaçırılırsa sebebi `%APPDATA%\Notal\algilama.log` dosyasında yazar. Her kaydın sonunda yazılan ve kaybolan kare sayısı da oradadır.
+Bir toplantı kaçırılırsa sebebi `%APPDATA%\Notal\algilama.log` dosyasında yazar (Mac'te `~/Library/Application Support/Notal/algilama.log`). Her kaydın sonunda yazılan ve kaybolan kare sayısı da oradadır.
 
-Saniyede 60 kare iki ayara bağlıdır. Windows 11 arkada kalan pencerelerin zamanlayıcısını kabalaştırır, bu yüzden `detector.ps1` kayıt boyunca uygulama için tam zamanlayıcı ister. `main.mjs` içindeki `WebRtcAllowWgcUsingTexture` ise görüntüyü GPU'da tutar. İkincisi Chromium'da deneyseldir, Electron yükseltildiğinde kare hızı yeniden ölçülmelidir.
+Windows'ta saniyede 60 kare iki ayara bağlıdır. Windows 11 arkada kalan pencerelerin zamanlayıcısını kabalaştırır, bu yüzden `detector.ps1` kayıt boyunca uygulama için tam zamanlayıcı ister. `main.mjs` içindeki `WebRtcAllowWgcUsingTexture` ise görüntüyü GPU'da tutar. İkincisi Chromium'da deneyseldir, Electron yükseltildiğinde kare hızı yeniden ölçülmelidir.
 
 ---
 
@@ -265,4 +292,4 @@ Saniyede 60 kare iki ayara bağlıdır. Windows 11 arkada kalan pencerelerin zam
 
 **Proprietary, all rights reserved.** © 2026 Ömer Toprak Şavlı.
 
-Kaynak, şeffaflık ve inceleme için görünürdür, açık kaynak değildir. Yazılı izin olmadan çalıştırma, kopyalama, değiştirme, dağıtma ya da ticari kullanım hakkı vermez. Tam koşullar [LICENSE](LICENSE) içinde. Modeller ve bağımlılıklar kendi lisanslarına tabidir.
+Kaynak, şeffaflık ve inceleme için görünürdür, açık kaynak değildir. Yazılı izin olmadan çalıştırma, kopyalama, değiştirme, dağıtma ya da ticari kullanım hakkı vermez. Tam koşullar [LICENSE](LICENSE) içinde. Modeller ve bağımlılıklar kendi lisanslarına tabidir. Modellerin testindeki ses kaydı (`tests/models/iki ses.m4a`) Google'ın [FLEURS](https://huggingface.co/datasets/google/fleurs) kümesindendir (CC BY 4.0), cümleler kırpılıp art arda dizilmiştir.

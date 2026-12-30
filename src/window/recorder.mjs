@@ -14,6 +14,10 @@ export async function warmUp() {
   } catch { /* no hardware encoder: the recording uses the other one */ }
 }
 
+// The first time a Mac asks the user about the microphone and about the computer's sound, and calls back only with the answer. The meeting does not wait for
+// it: the recording begins, and what is allowed later joins it.
+const soon = opening => Promise.race([opening, new Promise(done => setTimeout(done, 5000))]);
+
 export class Recorder {
   // needSource('picture' | 'sound'): asks the app to line up what the next getDisplayMedia call returns; false when there is nothing to show.
   // onStrain(): pictures are being lost. onBlind(seconds): the picture ended there, on request.
@@ -45,12 +49,11 @@ export class Recorder {
     });
     this.done.catch(() => {}); // also reported by start() and stop()
     const sound = new MediaStreamTrackProcessor({ track: this.mix.stream.getAudioTracks()[0] }).readable;
-    if (this.inputs.system.on) await this.openSound();
-    if (this.inputs.mic.on) await this.openMic();
+    await soon(Promise.all([this.inputs.system.on && this.openSound(), this.inputs.mic.on && this.openMic()]));
     if (this.stopped) return; // the meeting ended while the devices were opening
     this.encoder.postMessage({ start: { width, height, fps, videoBitrate, settle, sampleRate: this.audio.sampleRate, sound } }, [sound]);
     await Promise.race([started, this.done]); this.recording = true;
-    if (this.blind) this.encoder.postMessage({ noPicture: true }); else await this.openPicture();
+    if (this.blind) this.encoder.postMessage({ noPicture: true }); else await soon(this.openPicture());
     this.watchDevices();
     this.tap = new AudioWorkletNode(this.speech, 'tap', { numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' });
     this.tap.port.onmessage = e => this.onSound(e.data); this.sides.connect(this.tap);
@@ -73,9 +76,10 @@ export class Recorder {
       if (stream) {
         this.track?.stop(); this.track = stream.getVideoTracks()[0];
         const frames = new MediaStreamTrackProcessor({ track: this.track, maxBufferSize: 1 }).readable;
+        this.failed = false;
         return void this.encoder.postMessage({ picture: frames, id: this.picture = (this.picture ?? 0) + 1 }, [frames]);
       }
-    } catch (e) { this.onWarning('picture', e.message); }
+    } catch (e) { if (this.failed) this.onWarning('picture', e.message); this.failed = true; } // once is the window that closed with the meeting
     if (!this.stopped) this.retry = setTimeout(() => this.openPicture(), 2000);
   }
 
@@ -84,7 +88,9 @@ export class Recorder {
     try {
       const stream = await this.capture('sound', { video: true, audio: true });
       if (this.stopped) return stream?.getTracks().forEach(t => t.stop());
-      stream.getVideoTracks()[0].stop();
+      stream?.getVideoTracks()[0].stop();
+      // a Mac that does not let its sound be recorded gives a track that has ended already
+      if (stream?.getAudioTracks()[0]?.readyState !== 'live') throw new Error('no sound');
       this.connect('system', new MediaStream(stream.getAudioTracks()));
     } catch (e) { this.onWarning('system', e.message); }
   }

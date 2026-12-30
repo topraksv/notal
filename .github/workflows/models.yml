@@ -1,0 +1,30 @@
+# The real app with all five models, on both systems: `gh workflow run models.yml`. Started by hand, because it fetches 5 GB and takes most of an hour.
+name: models
+on:
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  conversation:
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-latest, macos-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      # with the programs of the packages: the runtime of the models comes with them
+      - run: npm ci
+      - uses: actions/cache/restore@v6
+        id: kept
+        with: &models
+          path: models
+          key: models-${{ hashFiles('src/transcribe/models.mjs') }}
+          enableCrossOsArchive: true
+      - run: npm run models
+      # kept before the test, so that a failed one does not cost the next run 5 GB
+      - uses: actions/cache/save@v6
+        if: steps.kept.outputs.cache-hit != 'true'
+        with: *models
+      - run: npm run test:models

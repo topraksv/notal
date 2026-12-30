@@ -62,4 +62,5 @@ export const files = () => Object.entries(MODELS).flatMap(([id, list]) => {
     url: repo === SPEECH ? `${OWN}/${version}/${name}` : `${HUB}/${repo}/resolve/${version}/${name}`, file: path.join(FOLDER, repo, name), name: `${repo}/${name}`, size, sha,
   }));
 });
-export const missing = () => files().filter(f => { try { return fs.statSync(f.file).size !== f.size; } catch { return true; } });
+// of one model, or of all
+export const missing = (model = '') => files().filter(f => f.name.startsWith(model)).filter(f => { try { return fs.statSync(f.file).size !== f.size; } catch { return true; } });

@@ -3,12 +3,13 @@
 // Any key or click ends the drawing. The animations run on the browser's clock; nothing here draws a frame.
 import { lockup } from '../shared/brand/logo.mjs';
 
-const PEN = 'cubic-bezier(.5, .05, .3, 1)', SPRING = 'cubic-bezier(.3, 1.5, .5, 1)', GLIDE = 'cubic-bezier(.6, 0, .15, 1)';
+// The drawing's own milliseconds, 1540 of them, stretched to the opening's length.
+const PACE = 2060 / 1540, PEN = 'cubic-bezier(.5, .05, .3, 1)', SPRING = 'cubic-bezier(.3, 1.5, .5, 1)', GLIDE = 'cubic-bezier(.6, 0, .15, 1)';
 
 export async function intro(corner) {
   const at = corner.getBoundingClientRect(), stage = document.createElement('div');
   stage.className = 'brand opening-logo';
-  stage.innerHTML = lockup({ pens: true });
+  stage.innerHTML = lockup({ pens: true, glass: getComputedStyle(document.documentElement).getPropertyValue('--k-flat') !== '1' });
   document.body.append(stage);
   Object.assign(stage.style, { left: `${at.left}px`, top: `${at.top}px`, width: `${at.width}px` });
   const mark = stage.querySelector('.mark').getBoundingClientRect(),
@@ -18,12 +19,14 @@ export async function intro(corner) {
   const middle = `translate(${innerWidth / 2 - at.left - (mark.left - at.left + width / 2) * k}px, ${innerHeight / 2 - at.top - (mark.top - at.top + mark.height / 2) * k}px) scale(${k})`;
   stage.style.transform = middle;
 
-  const part = (name, frames, delay, duration, easing = PEN) => [...stage.querySelectorAll(name)].map((e, i) => e.animate(frames, { delay: delay + i * 90, duration, easing, fill: 'both' }));
+  const part = (name, frames, from, duration, easing = PEN, apart = 0) => [...stage.querySelectorAll(name)]
+    .map((e, i) => e.animate(frames, { delay: (from + i * apart) * PACE, duration: duration * PACE, easing, fill: 'both' }));
   const write = [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }];
   const drawing = [
-    ...part('.pen-one', write, 80, 480), ...part('.pen-leaf', write, 460, 680), ...part('.pen-two', write, 1020, 480),
-    ...part('.sides rect', [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], 1320, 420, SPRING),
-    ...part('.pen-name', [{ transform: 'translateX(-440px)' }, { transform: 'none' }], 1240, 820),
+    ...part('.pen-one', write, 0, 420), ...part('.pen-leaf', write, 340, 620), ...part('.pen-two', write, 820, 420),
+    ...part('.shine', [{ opacity: 0 }, { opacity: 1 }], 900, 300, 'ease-out'),
+    ...part('.sides path', [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], 1080, 380, SPRING, 80),
+    ...part('.pen-name', [{ transform: 'translateX(-440px)' }, { transform: 'none' }], 616, 924),
   ];
   const skip = () => drawing.forEach(a => a.finish());
   addEventListener('pointerdown', skip); addEventListener('keydown', skip);
