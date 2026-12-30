@@ -1,6 +1,6 @@
 {
-  "src": 376993,
-  "srcLines": 7469,
+  "src": 378788,
+  "srcLines": 7497,
   "tests": 78635,
   "testsLines": 1448,
   "raised": [
@@ -91,6 +91,14 @@
       "tests": 78635,
       "testsLines": 1448,
       "reason": "Transcript, yeni işlemcilerde de tam duyarlıkla yazılır"
+    },
+    {
+      "on": "2026-12-30",
+      "src": 378792,
+      "srcLines": 7497,
+      "tests": 78635,
+      "testsLines": 1448,
+      "reason": "Sahibin ikinci tur seçimleri: kayıt saati 46, kişi seçicinin boş açılması, sesleri unutmak için basılı tutma, dillerin bayrakları, esneyen gösterge ve çizilen onay"
     }
   ]
 }

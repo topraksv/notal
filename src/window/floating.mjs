@@ -22,12 +22,13 @@ export function place(box, anchor, column = document.body) {
 let closing = null; // ends the open list
 export const closeMenu = () => closing?.(null);
 // people: [{ who, name, me }] of this meeting. known: names from other meetings. nobody: label for "no one".
+// now: who it is today. While nothing is typed that one leads the list, ticked, and choosing it changes nothing.
 // Resolves to { who, name }, { name }, { nobody: true } or null.
-export function pick(anchor, { title, hint, addAs, people, known = [], nobody = null, start = '' }) {
+export function pick(anchor, { title, hint, addAs, people, known = [], nobody = null, now }) {
   closeMenu();
   const box = $('menu'), [head, { firstChild: input }, list] = box.children;
   head.textContent = title;
-  input.value = start;
+  input.value = '';
   input.placeholder = hint;
   input.ariaLabel = title;
   let rows = [], at = -1;
@@ -41,15 +42,20 @@ export function pick(anchor, { title, hint, addAs, people, known = [], nobody = 
   const fill = () => {
     const typed = input.value.trim(), fits = n => low(n).includes(low(typed));
     rows = [];
-    if (nobody && !typed) rows.push({ value: { nobody: true }, text: nobody });
+    if (nobody && !typed) rows.push({ value: { nobody: true }, text: nobody, face: '' });
     for (const p of people) if (fits(p.name)) rows.push({ value: { who: p.who, name: p.name }, text: p.name, me: p.me });
     for (const n of others.filter(fits).slice(0, 5)) rows.push({ value: { name: n }, text: n });
-    if (typed && !rows.some(r => low(r.text) === low(typed))) rows.push({ value: { name: typed }, text: addAs.replace('{name}', typed), add: typed });
+    if (typed && !rows.some(r => low(r.text) === low(typed))) rows.push({ value: { name: typed }, text: addAs.replace('{name}', typed), face: typed });
+    if (!typed) {
+      const same = rows.find(r => r.text === now);
+      rows = [{ text: now, ...same, value: null }, ...rows.filter(r => r !== same)];
+    }
     rows.forEach((r, i) => {
       r.node = make(
-        'div', { role: 'option', id: `person-${i}`, className: 'k-menu-item' }, face(r.value.nobody ? '' : r.add ?? r.text, r.me),
+        'div', { role: 'option', id: `person-${i}`, className: 'k-menu-item' }, face(r.face ?? r.text, r.me),
         make('span', { textContent: r.text }),
       );
+      if (!r.value) r.node.setAttribute('aria-checked', 'true');
     });
     list.replaceChildren(...rows.map(r => r.node));
     const same = rows.findIndex(r => low(r.text) === low(typed));
@@ -79,7 +85,6 @@ export function pick(anchor, { title, hint, addAs, people, known = [], nobody = 
     fill();
     place(box, anchor);
     input.focus({ preventScroll: true });
-    input.select();
     setTimeout(() => { if (closing) document.addEventListener('pointerdown', outside, true); });
   });
 }

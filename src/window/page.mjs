@@ -52,9 +52,13 @@ export function page(app) {
   }
   const fill = (text, values) => Object.entries(values).reduce((s, [k, v]) => s.replace(`{${k}}`, () => v), text);
 
+  // What the empty field says: the name that stands now, or what to do where a voice has only a number yet.
+  const hint = name => (!name || /\d+$/.test(name) || name === t().others ? t().newPerson : name);
+
   async function sayWho(anchor, line, part = null) {
     const chosen = await pick(anchor, {
-      title: part ? `${t().whoSaid} ${t().onlySentence}` : t().whoSaid, hint: t().newPerson, addAs: t().addPerson, people: people(), known: data.known,
+      title: part ? `${t().whoSaid} ${t().onlySentence}` : t().whoSaid, hint: hint(line.name), addAs: t().addPerson, people: people(), known: data.known,
+      now: line.name,
     });
     if (!chosen || chosen.who === line.who) return;
     const who = chosen.who ?? `new${Date.now().toString(36)}`;
@@ -64,11 +68,10 @@ export function page(app) {
   }
   // A name for a voice; the name of someone who is in the meeting already means the two are one person.
   async function whoIs(chip, person) {
-    const number = /\d+$/.test(person.name) || person.name === t().others,
-      chosen = await pick(chip, {
-        title: t().whoIs, hint: t().newPerson, addAs: t().addPerson, people: people().filter(p => p.who !== person.who), known: data.known,
-        start: number ? '' : person.name,
-      });
+    const chosen = await pick(chip, {
+      title: t().whoIs, hint: hint(person.name), addAs: t().addPerson, people: people().filter(p => p.who !== person.who),
+      known: data.known.filter(n => n !== person.name), now: person.name,
+    });
     if (!chosen || chosen.name === person.name) return;
     if (chosen.who) change({ edit: { op: 'same', who: person.who, as: chosen.who } }, fill(t().merged, { a: person.name, b: chosen.name }));
     else change({ edit: { op: 'name', who: person.who, name: chosen.name } }, fill(t().renamed, { b: chosen.name }));
@@ -191,7 +194,8 @@ export function page(app) {
   async function setOwner(li) {
     if (!editable()) return;
     const chosen = await pick(li.querySelector('.by'), {
-      title: t().owner, hint: t().newPerson, addAs: t().addPerson, people: people(), known: data.known, nobody: t().nobody,
+      title: t().owner, hint: hint(li.item.name), addAs: t().addPerson, people: people(), known: data.known, nobody: t().nobody,
+      now: li.item.name ?? t().nobody,
     });
     if (!chosen) return;
     change({ notes: { id: li.item.id, who: chosen.who ?? null, name: chosen.who || chosen.nobody ? null : chosen.name } }, t().changed);

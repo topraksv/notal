@@ -87,10 +87,10 @@ Adı "not al"dan gelir. Hesap, abonelik ya da toplantıya katılan bir bot gerek
 | **Kaydı başlatmak** | Kırmızı düğme ya da köşedeki soru | Notal toplantı başlayınca sorar. Kayıt toplantının ortasında da başlatılabilir |
 | **Kimin ne dediğini görmek** | **Kayıt → Transcript** | Konuşanın adı, saati ve sözü görünür. Tıklanan satır videoyu o ana götürür |
 | **Kararları ve aksiyonları görmek** | **Kayıt → Özet** | Genel bakış ve konular listelenir. Kararlar, aksiyonlar ve açık konular Claude bağlıysa gelir |
-| **Transcript'i düzelttirmek** | **Kayıt → Transcript → Claude ile düzelt ve özetle** | Değişen cümleler işaretlenir, tek tek ya da topluca geri alınır |
-| **Bir kaydı silmek** | Kayıt listesindeki çöp kutusu | Kayıt listeden hemen çıkar, birkaç saniye **Geri al** denebilir. Sonra klasör Geri Dönüşüm Kutusu'na, Mac'te Çöp Sepeti'ne gider |
+| **Transcript'i düzelttirmek** | **Kayıt → Transcript → Claude ile Düzelt ve Özetle** | Değişen cümleler işaretlenir, tek tek ya da topluca geri alınır |
+| **Bir kaydı silmek** | Kayıt listesindeki çöp kutusu | Kayıt listeden hemen çıkar, birkaç saniye **Geri Al** denebilir. Sonra klasör Geri Dönüşüm Kutusu'na, Mac'te Çöp Sepeti'ne gider |
 | **Ekiple paylaşmak** | **Özet → gönder simgesi** | E-posta ya da Teams mesajı metni hazırlanır, gönderimi kullanıcı yapar |
-| **Eski bir kaydı yazıya dökmek** | **Dosyadan ekle** ya da pencereye bırakma | Video ya da ses dosyası kopyalanır, aslı değişmez |
+| **Eski bir kaydı yazıya dökmek** | **Dosyadan Ekle** ya da pencereye bırakma | Video ya da ses dosyası kopyalanır, aslı değişmez |
 | **Yanlış yazılan bir adı düzeltmek** | Kelimeye tıklayıp **Hep böyle yaz** | Düzeltme sonraki toplantılara da uygulanır |
 | **Sık geçen terimleri tanıtmak** | **Ayarlar → Transcript → Özel kelimeler** | Model bu listeyi konuşmayı dinlemeden önce okur |
 | **Hızlı erişim** | Bildirim alanındaki simge, Mac'te menü çubuğundaki | Kaydı başlatma, bitirme, mikrofonu kapatma, son kaydı açma |
@@ -172,7 +172,7 @@ Her kullanıcı kendi Claude hesabını bağlar. Notal hesap bilgisi, şifre ya 
 1. Notal'ın ayarlarında **Claude hesabın** kartı seçilir ve **Bağla** düğmesine basılır.
 2. Claude açılır ve Notal uzantısı için onay ister. Yükleme onaylanınca Notal bağlantıyı kendisi algılar.
 
-Bundan sonra her transcript hazır olduğunda bildirim gelir. **Claude ile düzelt ve özetle** düğmesi Claude'u hazır bir mesajla açar. Kullanıcı mesajı gönderince düzeltmeler ve özet Notal'daki sayfaya kendiliğinden eklenir. Notal'ın yeni bir sürümü uzantıyı da değiştirdiyse **Bağla** düğmesine bir kez daha basılır.
+Bundan sonra her transcript hazır olduğunda bildirim gelir. **Claude ile Düzelt ve Özetle** düğmesi Claude'u hazır bir mesajla açar. Kullanıcı mesajı gönderince düzeltmeler ve özet Notal'daki sayfaya kendiliğinden eklenir. Notal'ın yeni bir sürümü uzantıyı da değiştirdiyse **Bağla** düğmesine bir kez daha basılır.
 
 Yükleme penceresi açılmazsa Claude'da Ayarlar → Uzantılar → gelişmiş ayarlar → **Uzantı yükle…** yolundan İndirilenler klasöründeki `Notal.mcpb` dosyası seçilir. Dosya hazırlandığı bilgisayarın klasör yollarını içerir, bu yüzden her kullanıcı onu kendi Notal'ından hazırlar.
 
@@ -182,7 +182,7 @@ Yükleme penceresi açılmazsa Claude'da Ayarlar → Uzantılar → gelişmiş a
 
 - **Ses ve görüntü bilgisayardan çıkmaz.** Transcript, konuşan ayrımı ve yerel özet internet olmadan da çalışır.
 - **Claude seçilirse** özetlenen toplantının transcript'i ve sohbeti Claude'a gider. Uzantı kayıt klasöründeki bütün toplantıları listeleyebilir ve sorulan toplantıyı açabilir. Listede ad, tarih ve süre görünür. Kişisel planlarda metnin model eğitiminde kullanılması, hesabın gizlilik ayarına bağlıdır.
-- **Tanınan sesler** yalnız uygulamanın kurulu olduğu bilgisayarda saklanır. Ayarlar'daki **Hepsini unut** düğmesi tümünü siler.
+- **Tanınan sesler** yalnız uygulamanın kurulu olduğu bilgisayarda saklanır. Ayarlar'daki **Hepsini Unut** düğmesi tümünü siler.
 - **Modeller sabitlenmiştir.** `npm run models` her dosyayı belli bir sürümden indirir ve SHA-256 özetini karşılaştırır. Konuşma modeli bu deponun [0.1.1 sürümünden](https://github.com/topraksv/notal/releases/tag/v0.1.1), ötekiler Hugging Face'ten gelir.
 - **Arayüz kapalı bir kutudur.** Pencereler sandbox içinde, sıkı bir Content Security Policy ile çalışır ve dışarıdan hiçbir şey yüklemez.
 - **Kendiliğinden ileti göndermez.** E-posta, Teams mesajı ve Claude isteği hazırlanır, gönderimi kullanıcı yapar.

@@ -2,6 +2,31 @@
 
 Her sürümde neyin değiştiği, en yeni üstte. Sürüm numarası `package.json` içindeki `version`'dır. 1.0'a kadar yeni yetenekler ortadaki sayıyı, düzeltmeler sondaki sayıyı artırır.
 
+## 0.5.0
+
+Kayıt saati büyüdü, bayraklar geri geldi.
+
+### Güncelleme
+
+1. Notal bildirim alanından kapatılır.
+2. Proje klasöründe `git pull` çalıştırılır. Bu sürümde paketler ve modeller değişmedi, `npm ci` ve `npm run models` gerekmez.
+3. Notal yeniden açılır. Claude bağlıysa yeniden bağlamak gerekmez.
+
+### Kayıt ve transcript
+
+- Kayıt sayfasındaki saat büyüdü, toplantının yanından bir bakışta okunuyor.
+- "Bu kim?" kutusu boş açılıyor. Şimdiki ad listede ilk sırada ve işaretli, yeni bir ad için eskisini silmek gerekmiyor.
+
+### Ayarlar
+
+- Türkçe ve English'in yanında bayrakları var.
+- "Hepsini Unut" basılı tutunca siliyor, erken bırakınca hiçbir şey silinmiyor.
+
+### Görünüm
+
+- Seçim göstergesi giderken uzuyor, varınca yerine oturuyor. Biten işin onayı çizilerek geliyor.
+- Düğme ve başlıkların yazımı öbür uygulamalarla aynı: "Kaydı Başlat", "Klasörü Aç".
+
 ## 0.4.0
 
 Notal artık Mac'te de çalışıyor ve işareti yeniden çizildi.

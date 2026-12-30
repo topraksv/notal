@@ -287,7 +287,8 @@ function render(s) {
   put($('notice').lastElementChild, s.notice ?? '');
   put($('folder'), settings.folder);
   put($('known'), s.known.length ? s.known.join(', ') : t.voicesNone);
-  $('forget').hidden = !s.known.length;
+  $('forget').parentElement.hidden = !s.known.length;
+  if (!holding) put($('forget-hint'), t.forgetHold);
   for (const id of SWITCHES) $(id).checked = settings[id];
   choiceView(settings, s.display);
   waysView(s);
@@ -385,10 +386,27 @@ $('now').onclick = () => select(null);
 for (const id of SWITCHES) $(id).onchange = e => api.set({ [id]: e.target.checked });
 $('pick').onclick = () => { endToast(); api.pickFolder(); }; // a delete still waiting belongs to the folder of now
 $('open').onclick = api.openFolder;
-let sure = 0;
+// Held until it is full, because a forgotten voice does not come back. Who cannot hold it, with a key or a screen reader, is asked once more.
+const forget = $('forget'), kit = name => parseFloat(getComputedStyle(root).getPropertyValue(name));
+let holding = 0, pressed = 0, sure = 0;
+const letGo = () => { clearTimeout(holding); holding = 0; delete forget.dataset.held; put($('forget-hint'), t.forgetHold); };
+forget.onpointerdown = e => {
+  if (e.button || holding) return;
+  pressed = e.timeStamp;
+  forget.dataset.held = '';
+  const steps = kit('--hold-button-countdown'), fill = left => {
+    if (!left) { letGo(); return forget.checkVisibility() && api.forgetVoices(); } // Escape may have closed the settings under the finger
+    if (root.hasAttribute('data-still')) put($('forget-hint'), t.forgetCount.replace('{n}', left));
+    holding = setTimeout(fill, kit('--motion-hold-to-delete') / steps, left - 1);
+  };
+  fill(steps);
+};
+forget.onpointerup = forget.onpointerleave = forget.onpointercancel = letGo;
 const unsure = () => { clearTimeout(sure); sure = 0; putKey('forget'); };
-const putKey = key => { const e = $('forget').firstChild; e.dataset.t = key; put(e, t[key]); };
-$('forget').onclick = () => {
+const putKey = key => { const e = forget.lastElementChild; e.dataset.t = key; put(e, t[key]); };
+forget.onkeydown = e => { if (e.repeat) e.preventDefault(); }; // a key kept down would answer its own question
+forget.onclick = e => {
+  if (e.pointerType && (e.detail > 1 || e.timeStamp - pressed > 16)) return; // quicker than a hand: a screen reader is
   if (sure) { unsure(); return api.forgetVoices(); }
   putKey('forgetSure');
   sure = setTimeout(unsure, 4000);

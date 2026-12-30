@@ -28,6 +28,14 @@
   --k-sheen-from: -120%; /* the band's own widths, wholly outside either edge: 20-oneri.js:229 */
   --k-sheen-to: 360%;
   --k-sheen-reach: -30%; /* how far the leaning band passes the card above and below: 20-oneri.js:228 */
+  /* theme.ts `stretch`, for a knob that knows its speed as the way made in the last `lag`: its longest, how much of that way it
+     grows by (one place's peak is 0.16), and how it lands (the spring's swing back is small, so it counts many times over). */
+  --k-stretch-lag: 50ms;
+  --k-stretch-max: 0.22;
+  --k-stretch-by: 0.55;
+  --k-stretch-land: 60;
+  --k-stretch-land-across: 0.06;
+  --k-stretch-land-tall: 0.05;
   /* The kit's Check and ChevronRight, at `iconStroke.mark` and `iconStroke.regular`. */
   --k-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
   --k-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E");
@@ -653,7 +661,26 @@
   border: var(--border-width-outline) solid var(--control-border);
   background-color: var(--segmented-knob-solid);
   box-shadow: var(--glass-rim);
-  transform: translateX(calc(var(--k-i) * 100%));
+  translate: calc(var(--k-at) * 100%) 0;
+  --k-head: var(--k-i);
+  /* there is a wall past either end: the spring's swing stays inside the track */
+  --k-at: clamp(0, var(--k-head), var(--k-n) - 1);
+}
+/* Where the knob is on its way, where it was a lag ago, and where it set out: numbers, so that a transition runs them. */
+@property --k-head {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --k-tail {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --k-was {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
 }
 .k-segmented > * {
   min-height: var(--segmented-min-height);
@@ -1673,10 +1700,11 @@
     --k-rise: var(--button-work-travel);
     --k-grow: 1;
   }
+  /* Written as the success mark's is, once the label has left, and it swells once. */
   .k-button[data-done]::after {
-    animation: k-enter var(--motion-spring-window-entrance) var(--motion-spring-entrance);
-    --k-rise: var(--button-work-travel);
-    --k-grow: var(--button-work-enter-scale);
+    animation:
+      k-write var(--success-mark-tick-ms) var(--motion-hover-lift-ease) var(--motion-feedback) backwards,
+      k-swell calc(var(--motion-feedback) + var(--motion-settle)) var(--motion-web-ease) calc(var(--motion-feedback) + var(--success-mark-tick-ms));
   }
   .k-hold::before {
     transition: transform var(--motion-standard) var(--motion-web-ease);
@@ -1714,9 +1742,21 @@
     animation: k-land var(--code-box-pop-ms) var(--motion-spring-entrance);
   }
 
-  .k-segmented::before,
   .k-progress::before {
     transition: transform var(--motion-spring-window-entrance) var(--motion-spring-entrance);
+  }
+  /* The knob's speed stretches it, never past a wall, and it lands a little squashed: `stretch.ts` with no script. */
+  .k-segmented::before {
+    scale: calc(1 + var(--k-long) - var(--k-stretch-land-across) * var(--k-land)) calc(1 - var(--k-long) / 2 + var(--k-stretch-land-tall) * var(--k-land));
+    transition:
+      --k-head var(--motion-spring-window-entrance) var(--motion-spring-entrance),
+      --k-tail var(--motion-spring-window-entrance) var(--motion-spring-entrance) var(--k-stretch-lag),
+      --k-was calc(var(--motion-spring-window-entrance) + var(--k-stretch-lag)) step-end;
+    --k-tail: var(--k-i);
+    --k-was: var(--k-i);
+    --k-way: calc(var(--k-head) - var(--k-tail));
+    --k-long: min(var(--k-stretch-max), max(var(--k-way), -1 * var(--k-way)) * var(--k-stretch-by), 2 * var(--k-at), 2 * (var(--k-n) - 1 - var(--k-at)));
+    --k-land: clamp(0, max(-1, min(1, var(--k-was) - var(--k-i))) * var(--k-way) * var(--k-stretch-land), 1);
   }
   .k-switch {
     transition: background-color var(--motion-hover) var(--motion-web-ease);
@@ -1958,6 +1998,16 @@
   to {
     stroke-dashoffset: 0;
     opacity: 1;
+  }
+}
+/* `--k-tick` drawn from its short end: both its arms lean alike, so an edge that passes it at one speed passes along the stroke
+   at one speed. The insets are where the stroke begins and ends in its box. */
+@keyframes k-write {
+  from {
+    clip-path: inset(0 88% 0 0);
+  }
+  to {
+    clip-path: inset(0 11% 0 0);
   }
 }
 /* up for `motion.feedback`, home for `motion.settle` */

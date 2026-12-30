@@ -16,7 +16,8 @@
   --empty-state-breath-ring: 72px; --empty-state-breath-tile: 44px; --empty-state-breath-tile-radius: 14px; --empty-state-breath-tile-icon: 20px;
   --empty-state-breath-glow-size: 130px; --empty-state-breath-lift: 3px;
 }
-.k-button { --spacing-md: 6px; }
+:is(.k-button, .k-hold) { --spacing-md: 6px; }
+.k-hold { --icon-size-control: 17px; } /* so that it stands no taller than a button without a picture */
 .k-icon-button { --control-size-minimum-target: 34px; --control-size-compact: 34px; --k-fill: transparent; --control-border: transparent; }
 .k-segmented > * { --spacing-xs: 13px; }
 .glass > .k-segmented {
@@ -40,6 +41,8 @@
   --thick: light-dark(var(--glass-thick), color-mix(in srgb, var(--glass-solid) 84%, transparent));
   --shine: light-dark(rgb(255 255 255 / .95), rgb(255 255 255 / .62)); --shine-2: light-dark(rgb(255 255 255 / .3), rgb(255 255 255 / .1));
   --glow: light-dark(rgb(255 255 255 / .3), rgb(255 255 255 / .1)); --edge: light-dark(var(--border), transparent);
+  /* The recording's clock alone stands over the ladder's largest step, 34: it is what a glance from the meeting beside it looks for. */
+  --clock: 46px;
 }
 :root[data-scheme=light] { --lift: .99; }
 * { box-sizing: border-box; margin: 0; }
@@ -93,7 +96,7 @@ body > svg { position: absolute; width: 0; height: 0; }
 .glass:hover::after { opacity: 1; }
 
 /* This font leaves more room above the letters than below, so centred text sits low. Cut to the letters, 10px high, it is centred to the eye, also when the button lies between two pixels. */
-:is(.k-button, .k-segmented > *) > span { display: block; text-box: trim-both cap alphabetic; padding-top: calc(10px - 1cap); }
+:is(.k-button, .k-hold, .k-segmented > *) > span { display: block; text-box: trim-both cap alphabetic; padding-top: calc(10px - 1cap); }
 .k-icon-button > svg { grid-area: 1 / 1; }
 
 /* layout: the sidebar floats, the ground runs on behind it */
@@ -190,19 +193,20 @@ main { min-width: 0; height: 100%; overflow: hidden; }
   color: var(--text-secondary); font-size: var(--type-body-font-size); line-height: 22px; margin-top: 8px; max-width: 430px; min-height: 44px;
   text-wrap: balance;
 }
-.live { width: min(660px, 100%); display: grid; grid-template-rows: 0px 0px; opacity: 0; transition: opacity var(--motion-settle) var(--motion-web-ease); }
+.live { --clock-row: 62px; width: min(660px, 100%); display: grid; grid-template-rows: 0px 0px; opacity: 0; transition: opacity var(--motion-settle) var(--motion-web-ease); }
 .live > * { min-height: 0; overflow: hidden; }
-[data-phase=recording] .live, [data-phase=saving] .live { grid-template-rows: 132px 50px; opacity: 1; }
+[data-phase=recording] .live, [data-phase=saving] .live { grid-template-rows: 132px var(--clock-row); opacity: 1; }
 #wave { width: 100%; height: 100%; display: block; color: var(--text); outline-color: var(--primary); }
 #clock {
-  font: 300 var(--type-title-font-size)/50px 'Segoe UI Variable Display', 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.01em;
+  font: 300 var(--type-title-font-size)/38px 'Segoe UI Variable Display', 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.01em;
 }
+.live #clock { font-size: var(--clock); line-height: var(--clock-row); }
 /* what is being said: the words that may still change are paler */
 .spoken {
   width: min(660px, 100%); height: 124px; margin-top: 10px; padding: 12px 18px; border-radius: var(--radius-lg); background: var(--card); text-align: left;
   font-size: var(--type-body-font-size); line-height: 22px; overflow: hidden auto; mask: linear-gradient(transparent, #000 34px);
 }
-#home:has(.spoken:not([hidden])) .live { grid-template-rows: 88px 50px; }
+#home:has(.spoken:not([hidden])) .live { --clock-row: 50px; grid-template-rows: 88px var(--clock-row); }
 /* the start page with the live words and a warning of two lines is 769 high: the words give way while one stands */
 @media (max-height: 768px) {
   #home:has(#tips > :not([hidden])) .spoken { height: 84px; }
@@ -210,7 +214,8 @@ main { min-width: 0; height: 100%; overflow: hidden; }
 }
 @media (max-height: 600px) {
   .spoken { height: 84px; }
-  #home:has(.spoken:not([hidden])) .live { grid-template-rows: 0px 50px; }
+  .live { --clock-row: 50px; }
+  #home:has(.spoken:not([hidden])) .live { grid-template-rows: 0px var(--clock-row); }
 }
 .spoken p + p { margin-top: 5px; }
 .spoken b { font-weight: 600; margin-right: 7px; }
@@ -323,9 +328,9 @@ input[type=range]:active::-webkit-slider-thumb { transform: scale(1.25); }
 .scrolled .bar::before { opacity: 1; }
 .tools { display: flex; padding: 3px; border-radius: 20px; }
 #d-copy svg { transition: opacity var(--fade), transform var(--press); }
-#d-copy .b { opacity: 0; transform: scale(.5); color: var(--success); }
+#d-copy .b { opacity: 0; color: var(--success); }
 #d-copy.done .a { opacity: 0; transform: scale(.5); }
-#d-copy.done .b { opacity: 1; transform: none; }
+#d-copy.done .b { opacity: 1; transition: none; animation: k-write var(--success-mark-tick-ms) var(--motion-hover-lift-ease) var(--motion-feedback) backwards; }
 #people { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 4px; max-height: 116px; overflow: hidden auto; }
 #people span:last-child { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .face {
@@ -377,7 +382,6 @@ li:hover .del, li:focus-within .del { opacity: 1; }
 .strip small { display: block; font-size: var(--type-small-font-size); color: var(--text-secondary); }
 .strip b { font-weight: 600; }
 :is(.strip, .check) .k-button { flex: none; }
-.check .k-button { font-size: var(--type-small-font-size); font-weight: 400; }
 .foot.check { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 7px 0 0; }
 .steps { margin: 0; padding: 0 4px 0 24px; display: grid; gap: 14px; font-size: var(--type-body-font-size); line-height: 22px; }
 .steps li::marker { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
@@ -469,6 +473,10 @@ button.who:hover { background: var(--surface-strong); color: var(--text); }
 #toast .k-undo { flex-wrap: nowrap; } /* a phone puts two answers under the text, a window has the room */
 #toast span { overflow-wrap: anywhere; }
 
+/* A flag beside its language's name. Its edge is the control's own, or the white bar of one and the dark blue of the other would melt into the row. */
+.k-segmented > :has(> .flag) { display: flex; align-items: center; justify-content: center; gap: 7px; }
+.flag { width: 21px; height: 14px; border-radius: 3.5px; stroke: none; box-shadow: 0 0 0 .5px var(--control-border); }
+
 /* settings: a thick pane of glass over a dimmed window */
 dialog {
   --blur: 26px; --tint: var(--thick); border: 0; padding: 0; color: inherit; width: min(580px, 92vw); max-height: 86vh; margin: auto;
@@ -494,7 +502,9 @@ dialog h3 { font: 600 var(--type-label-font-size) 'Segoe UI Variable Text', 'Seg
 .row > div:not(.k-segmented) { min-width: 0; }
 .row p { font-size: var(--type-small-font-size); color: var(--text-secondary); overflow-wrap: anywhere; text-wrap: pretty; }
 .row.tall { display: block; padding-block: 10px 12px; }
-.row > .k-button { flex: none; }
+.row > :is(.k-button, .held) { flex: none; }
+.held { text-align: center; user-select: none; } /* a dialog's words may be selected, and a drag off the button would do it */
+.held > p { margin-top: 4px; }
 .actions { display: flex; gap: 8px; flex: none; }
 .foot { font-size: var(--type-small-font-size); color: var(--text-secondary); padding: 7px 4px 0; }
 .tiles { display: flex; gap: var(--spacing-md); margin-top: 8px; }
@@ -586,7 +596,7 @@ body.tray:is([data-phase=recording], [data-phase=saving]) { --corner: color-mix(
 .menu small:empty { display: none; }
 .menu .sides path { transition: transform var(--motion-feedback) linear, opacity var(--motion-feedback) linear; }
 .time { display: flex; align-items: center; gap: 14px; padding: 0 8px 8px; }
-.time #clock { flex: none; line-height: 38px; }
+.time #clock { flex: none; }
 .level { flex: 1; height: 6px; border-radius: 3px; background: var(--surface-strong); overflow: hidden; }
 .level i {
   display: block; height: 100%; border-radius: 3px; background: var(--primary); transform: scaleX(0); transform-origin: 0 50%;

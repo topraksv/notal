@@ -1,7 +1,9 @@
-// Choices one can see: a row with a sliding knob, small pictures of the window, a list, and words as chips. Each stands where a drop-down would.
-import { make, put } from './dom.mjs';
+// Choices one can see: a row with a sliding knob, small pictures of the window, flags, a list, and words as chips. Each stands where a drop-down would.
+import { icon, make, put } from './dom.mjs';
 
-export const TONGUES = ['tr', 'en'].map(value => ({ value })), TONGUE_NAMES = ['Türkçe', 'English'];
+// Drawn, because Windows shows a flag's emoji as the letters "TR".
+const flag = lang => { const e = icon(lang); e.classList.add('flag'); e.ariaHidden = 'true'; return e; };
+export const TONGUES = ['tr', 'en'].map(value => ({ value, art: () => [flag(value)] })), TONGUE_NAMES = ['Türkçe', 'English'];
 
 // A small screen in the look it chooses: { scheme: 'dark' } or { palette: 'clay' }.
 export const swatch = data => make('span', { className: 'k-swatch', data }, make('i'), make('i'), make('i'), make('i'));
