@@ -1,8 +1,8 @@
 {
   "src": 376684,
   "srcLines": 7466,
-  "tests": 78417,
-  "testsLines": 1446,
+  "tests": 78635,
+  "testsLines": 1448,
   "raised": [
     {
       "on": "2026-12-27",
@@ -75,6 +75,14 @@
       "tests": 78705,
       "testsLines": 1452,
       "reason": "Mac: Notal.app, toplantı algılama, izinler, bildirimler ve metinler; iki sistemde gerçek modellerle uçtan uca denetim; Electron 45 panosu"
+    },
+    {
+      "on": "2026-12-30",
+      "src": 376684,
+      "srcLines": 7466,
+      "tests": 78635,
+      "testsLines": 1448,
+      "reason": "Model denemesi işlemciyi de yazar"
     }
   ]
 }

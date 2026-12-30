@@ -10,6 +10,7 @@ import path from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileOf, inside, readInfo, readJson } from '../../src/main/library.mjs';
 import { SUMMARY, missing } from '../../src/transcribe/models.mjs';
+import { core } from '../../src/transcribe/runtime.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..'), SOUND = path.join(import.meta.dirname, 'iki ses.m4a'), summary = !process.argv.includes('--no-summary');
 // Four sentences read by two people, from Google's FLEURS (validation, tr_tr; CC BY 4.0), trimmed, levelled and set one after another. Numbers as Whisper writes them.
@@ -67,6 +68,7 @@ try {
   const ask = await openWindow(), look = async expression => (await ask('Runtime.evaluate', { expression, returnByValue: true })).result?.value;
   while (!over && !await look(`document.querySelector('#list')?.children.length`)) await wait(200);
   say('the window is open');
+  say(['FULL_DEVICE_NAME', 'OPTIMIZATION_CAPABILITIES', 'INFERENCE_PRECISION_HINT'].map(k => core.getProperty('CPU', k)).join(' · ')); // a processor may count less exactly than another
   const { root } = await ask('DOM.getDocument'), { nodeId } = await ask('DOM.querySelector', { nodeId: root.nodeId, selector: '#file' });
   await ask('DOM.setFileInputFiles', { nodeId, files: [SOUND] });
 
