@@ -87,6 +87,9 @@
   --motion-hover: 170ms;
   --motion-theme: 600ms;
   --motion-theme-circle: 650ms;
+  --motion-theme-cover: 340ms;
+  --motion-theme-lift: 260ms;
+  --motion-theme-rest: 1200ms;
   --motion-fade-tail: 50ms;
   --motion-feedback: 120ms;
   --motion-standard: 220ms;
